@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { Clause, ContractDocument, SampleTemplate, QuestionnaireAnswer, AuditResult } from '../types';
 import { runDocumentAudit } from '../services/auditService';
 import { stemsMatch } from '../utils/variableResolver';
+import { findContractField, writeContractField } from '../utils/contractFields';
 import { generateUniqueClauseId } from '../utils/idGenerator';
 import {
   generateContractId,
@@ -231,51 +232,10 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     if (!cleanKey) return;
 
     setDocument(prev => {
-      const nextCustom = { ...prev.customVariables, [cleanKey]: newValue };
-
-      const lowerKey = cleanKey.toLowerCase();
-      let nextCity = prev.city;
-      let nextDate = prev.date;
-      let nextNumber = prev.number;
-      let nextTitle = prev.title;
-      let nextPartyA = { ...prev.partyA };
-      let nextPartyB = { ...prev.partyB };
-
-      if (['город', 'место составления', 'город договора'].includes(lowerKey)) {
-        nextCity = newValue;
-      } else if (['дата договора', 'дата'].includes(lowerKey)) {
-        nextDate = newValue;
-      } else if (['номер договора', 'номер', '№ договора', '№'].includes(lowerKey)) {
-        nextNumber = newValue;
-        if (prev.number && prev.title.includes(prev.number)) {
-          nextTitle = prev.title.replace(prev.number, newValue);
-        }
-      } else if (['директор стороны а (род. падеж)', 'руководитель стороны а (род. падеж)'].includes(lowerKey)) {
-        nextPartyA.directorGenitive = newValue;
-      } else if (['директор стороны б (род. падеж)', 'руководитель стороны б (род. падеж)'].includes(lowerKey)) {
-        nextPartyB.directorGenitive = newValue;
-      } else if (['директор стороны а', 'руководитель стороны а'].includes(lowerKey)) {
-        nextPartyA.director = newValue;
-      } else if (['директор стороны б', 'руководитель стороны б'].includes(lowerKey)) {
-        nextPartyB.director = newValue;
-      } else if (['наименование стороны а', 'сторона а'].includes(lowerKey)) {
-        nextPartyA.name = newValue;
-        if (!nextPartyA.shortName) nextPartyA.shortName = newValue;
-      } else if (['наименование стороны б', 'сторона б'].includes(lowerKey)) {
-        nextPartyB.name = newValue;
-        if (!nextPartyB.shortName) nextPartyB.shortName = newValue;
-      }
-
-      return {
-        ...prev,
-        city: nextCity,
-        date: nextDate,
-        number: nextNumber,
-        title: nextTitle,
-        partyA: nextPartyA,
-        partyB: nextPartyB,
-        customVariables: nextCustom
-      };
+      const withVariable = { ...prev, customVariables: { ...prev.customVariables, [cleanKey]: newValue } };
+      // Variables bound to contract / party fields also update that field (utils/contractFields.ts)
+      const field = findContractField(cleanKey);
+      return field ? writeContractField(withVariable, field, newValue) : withVariable;
     });
 
     // Sync matching questionnaire answers

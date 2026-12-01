@@ -1,6 +1,7 @@
 import { ContractDocument, Clause } from '../types';
 import { getHierarchicalNumber, extractClauseSubItems, isClauseTitleVisible } from './numbering';
 import { evaluateConditionString } from './conditionParser';
+import { findContractField, readContractField, isContractFieldVariable } from './contractFields';
 
 export interface ClauseReferenceResult {
   found: boolean;
@@ -393,78 +394,12 @@ export function resolveVariableValue(
     }
   }
 
-  // 4. Explicit document metadata & Preamble Parties Resolution
-  if (doc) {
-    if (['номер договора', 'номер', '№ договора', '№'].includes(lowerKey) && doc.number) {
-      return doc.number;
-    }
-    if (['дата договора', 'дата'].includes(lowerKey) && doc.date) {
-      return doc.date;
-    }
-    if (['город', 'место составления', 'город договора'].includes(lowerKey) && doc.city) {
-      return doc.city;
-    }
-    if (['название договора', 'наименование договора'].includes(lowerKey) && doc.title) {
-      return doc.title;
-    }
-
-    if (['директор стороны а (род. падеж)', 'руководитель стороны а (род. падеж)'].includes(lowerKey) && doc.partyA?.directorGenitive) {
-      return doc.partyA.directorGenitive;
-    }
-    if (['директор стороны б (род. падеж)', 'руководитель стороны б (род. падеж)'].includes(lowerKey) && doc.partyB?.directorGenitive) {
-      return doc.partyB.directorGenitive;
-    }
-    if (['директор стороны а', 'руководитель стороны а', 'директор_стороны_а'].includes(lowerKey) && doc.partyA?.director) {
-      return doc.partyA.director;
-    }
-    if (['директор стороны б', 'руководитель стороны б', 'директор_стороны_б'].includes(lowerKey) && doc.partyB?.director) {
-      return doc.partyB.director;
-    }
-
-    // Party A Requisites
-    if (['адрес стороны а', 'адрес_стороны_а', 'местонахождение стороны а'].includes(lowerKey) && doc.partyA?.address) {
-      return doc.partyA.address;
-    }
-    if (['код стороны а', 'код_стороны_а', 'код егрпоу стороны а', 'инн стороны а'].includes(lowerKey) && doc.partyA?.code) {
-      return doc.partyA.code;
-    }
-    if (['банк стороны а', 'банк_стороны_а', 'наименование банка стороны а'].includes(lowerKey) && doc.partyA?.bankName) {
-      return doc.partyA.bankName;
-    }
-    if (['счет стороны а', 'счет_стороны_а', 'расчетный счет стороны а', 'iban стороны а'].includes(lowerKey) && doc.partyA?.bankAccount) {
-      return doc.partyA.bankAccount;
-    }
-    if (['роль стороны а', 'роль_стороны_а'].includes(lowerKey) && doc.partyA?.role) {
-      return doc.partyA.role;
-    }
-
-    // Party B Requisites
-    if (['адрес стороны б', 'адрес_стороны_б', 'местонахождение стороны б'].includes(lowerKey) && doc.partyB?.address) {
-      return doc.partyB.address;
-    }
-    if (['код стороны б', 'код_стороны_б', 'код егрпоу стороны б', 'инн стороны б'].includes(lowerKey) && doc.partyB?.code) {
-      return doc.partyB.code;
-    }
-    if (['банк стороны б', 'банк_стороны_б', 'наименование банка стороны б'].includes(lowerKey) && doc.partyB?.bankName) {
-      return doc.partyB.bankName;
-    }
-    if (['счет стороны б', 'счет_стороны_б', 'расчетный счет стороны б', 'iban стороны б'].includes(lowerKey) && doc.partyB?.bankAccount) {
-      return doc.partyB.bankAccount;
-    }
-    if (['роль стороны б', 'роль_стороны_б'].includes(lowerKey) && doc.partyB?.role) {
-      return doc.partyB.role;
-    }
-
-    const partyAName = doc.partyA?.shortName || doc.partyA?.name;
-    const partyBName = doc.partyB?.shortName || doc.partyB?.name;
-
-    // Generic "Сторона А/Б/В" aliases explicitly set in preamble
-    if (partyAName && ['сторона а', 'сторона1', 'сторона 1', 'сторона_а', 'сторона_1'].includes(lowerKey)) {
-      return partyAName;
-    }
-    if (partyBName && ['сторона б', 'сторона2', 'сторона 2', 'сторона_б', 'сторона_2'].includes(lowerKey)) {
-      return partyBName;
-    }
+  // 4. Contract fields & party requisites ([Город], [Номер договора], [Сторона А], [Адрес стороны Б]…)
+  //    — one dictionary shared with editing in the text (utils/contractFields.ts)
+  const contractField = findContractField(lowerKey);
+  if (contractField) {
+    const value = readContractField(doc, contractField);
+    if (value) return value;
   }
 
   // 5. Fallback for structural party role variables if no explicit customVariable was set.
@@ -665,18 +600,12 @@ export function resolveDocumentText(text: string, doc: ContractDocument): string
  * Aligns customVariables with party roles and document settings from Preamble.
  */
 export function alignPartyVariablesWithPreamble(doc: ContractDocument): Record<string, string> {
-  const partyAName = doc.partyA.shortName || doc.partyA.name;
-  const partyBName = doc.partyB.shortName || doc.partyB.name;
-
   const nextVars: Record<string, string> = { ...doc.customVariables };
-
-  if (partyAName) nextVars['Сторона А'] = partyAName;
-  if (partyBName) nextVars['Сторона Б'] = partyBName;
-
-  if (doc.number) nextVars['Номер договора'] = doc.number;
-  if (doc.date) nextVars['Дата договора'] = doc.date;
-  if (doc.city) nextVars['Город'] = doc.city;
-
+  for (const name of ['Сторона А', 'Сторона Б', 'Номер договора', 'Дата договора', 'Город']) {
+    const field = findContractField(name);
+    const value = field ? readContractField(doc, field) : undefined;
+    if (value) nextVars[name] = value;
+  }
   return nextVars;
 }
 
@@ -728,7 +657,7 @@ export function extractAllVariablesFromDocument(doc: ContractDocument): Variable
 
     // Is it from preamble / party roles / structural terms?
     if (
-      ['номер договора', 'номер', 'дата договора', 'дата', 'город', 'сторона а', 'сторона б', 'сторона 1', 'сторона 2'].includes(lower) ||
+      isContractFieldVariable(lower) ||
       isPartyRoleVariable(key, doc) ||
       (doc.partyA.role && (doc.partyA.role.toLowerCase() === lower || stemsMatch(key, doc.partyA.role))) ||
       (doc.partyB.role && (doc.partyB.role.toLowerCase() === lower || stemsMatch(key, doc.partyB.role)))
