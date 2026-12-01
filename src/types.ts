@@ -143,6 +143,22 @@ export interface ContractDocument {
   printTitle?: boolean; // Whether the main title is rendered on the paper
   showSystemPreamble?: boolean; // Whether default system preamble is rendered or fully custom clauses are used
   repeatingLists?: Record<string, string[]>; // e.g. {"#seller^company-name": ["ООО Ромашка", "ООО Одуванчик"]}
+  templateId?: string; // Template the contract was created from
+  qaAnswers?: Record<string, any>; // Q&A wizard answers, persisted with the contract
+  updatedAt?: FirestoreTimestampLike; // Server time of the last save (set by Firestore)
+  updatedBy?: string; // "web:<email>" of the last editor
+}
+
+/** Lightweight row for the "Мои договоры" list. */
+export interface ContractSummary {
+  id: string;
+  title: string;
+  number: string;
+  date: string;
+  partyAName: string;
+  partyBName: string;
+  updatedAtMs: number | null;
+  updatedBy: string;
 }
 
 export interface SampleTemplate {

@@ -21,6 +21,7 @@ import {
   Clause,
   ClauseConflict,
   ContractDocument,
+  ContractSummary,
   FirestoreTimestampLike,
   FolderNode,
   MetaSchemaDoc,
@@ -506,6 +507,7 @@ const CONTRACT_ALLOWED_KEYS = new Set([
   'bilingual', 'includeTitleInClause', 'includeNumbering',
   'bulletFormat', 'questionnaire', 'printTitle',
   'showSystemPreamble', 'repeatingLists',
+  'templateId', 'qaAnswers',
 ]);
 
 function prepareContractPayload(contract: ContractDocument): Record<string, any> {
@@ -1950,7 +1952,10 @@ export async function saveTemplateToDb(template: SampleTemplate) {
   const cleanData = prepareTemplatePayload(template);
   const path = `${TEMPLATES_COLLECTION}/${cleanData.id}`;
   try {
-    await setDoc(doc(db, TEMPLATES_COLLECTION, cleanData.id), cleanData, { merge: true });
+    // Full overwrite (no merge): with merge:true, keys removed from nested maps
+    // (customVariables, defaultAnswers) would silently survive in Firestore.
+    // The rules use hasOnly(), so there are no foreign fields to preserve.
+    await setDoc(doc(db, TEMPLATES_COLLECTION, cleanData.id), cleanData);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -1965,14 +1970,90 @@ export async function deleteTemplateFromDb(templateId: string) {
   }
 }
 
-export async function saveContractToDb(contract: ContractDocument) {
+/** Generates a new Firestore-safe contract id. */
+export function generateContractId(): string {
+  return `ctr_${generateRandomDocId(16)}`;
+}
+
+/**
+ * Serializes the contract exactly as it will be written (minus server fields).
+ * Used both for saving and for "has anything changed since last save?" checks.
+ */
+export function serializeContractForSave(contract: ContractDocument): string {
+  return JSON.stringify(prepareContractPayload(contract));
+}
+
+/**
+ * Saves the whole contract (full overwrite, so removed variables/clauses really disappear).
+ * Throws on failure — callers must handle the error.
+ */
+export async function saveContractToDb(contract: ContractDocument): Promise<void> {
   const cleanData = prepareContractPayload(contract);
   const path = `${CONTRACTS_COLLECTION}/${cleanData.id}`;
   try {
-    await setDoc(doc(db, CONTRACTS_COLLECTION, cleanData.id), cleanData, { merge: true });
+    await setDoc(doc(db, CONTRACTS_COLLECTION, cleanData.id), {
+      ...cleanData,
+      updatedAt: serverTimestamp(),
+      updatedBy: getWebAuthor().slice(0, 200),
+    });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
+}
+
+export async function getContractFromDb(contractId: string): Promise<ContractDocument | null> {
+  if (!VALID_ID_REGEX.test(contractId)) return null;
+  const path = `${CONTRACTS_COLLECTION}/${contractId}`;
+  try {
+    const snap = await getDoc(doc(db, CONTRACTS_COLLECTION, contractId));
+    if (!snap.exists()) return null;
+    return { ...(snap.data() as ContractDocument), id: snap.id };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function deleteContractFromDb(contractId: string): Promise<void> {
+  const path = `${CONTRACTS_COLLECTION}/${contractId}`;
+  try {
+    await deleteDoc(doc(db, CONTRACTS_COLLECTION, contractId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+/** Real-time list of contracts, most recently updated first. */
+export function subscribeToContracts(
+  callback: (contracts: ContractSummary[]) => void,
+  onError?: (err: Error) => void
+) {
+  const q = query(collection(db, CONTRACTS_COLLECTION));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: ContractSummary[] = [];
+      snapshot.forEach((docSnap) => {
+        const d = docSnap.data() as Partial<ContractDocument>;
+        items.push({
+          id: docSnap.id,
+          title: d.title || 'Без названия',
+          number: d.number || '',
+          date: d.date || '',
+          partyAName: d.partyA?.name || '',
+          partyBName: d.partyB?.name || '',
+          // Pending local writes have updatedAt === null until the server acks; treat as "now".
+          updatedAtMs: d.updatedAt ? toMillis(d.updatedAt) : Date.now(),
+          updatedBy: d.updatedBy || '',
+        });
+      });
+      items.sort((a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0));
+      callback(items);
+    },
+    (err) => {
+      console.error('Contracts subscription error:', err);
+      onError?.(err);
+    }
+  );
 }
 
 // =========================================================================

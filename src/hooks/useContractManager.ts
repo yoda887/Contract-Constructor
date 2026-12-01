@@ -1,7 +1,7 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { 
   Clause, ClauseConflict, FolderNode, ContractDocument, SampleTemplate, 
-  QuestionnaireAnswer, AuditResult 
+  QuestionnaireAnswer, AuditResult, ContractSummary
 } from '../types';
 import { runDocumentAudit } from '../services/auditService';
 import { stemsMatch } from '../utils/variableResolver';
@@ -27,9 +27,92 @@ import {
   sortByOrderAndName,
   saveTemplateToDb,
   deleteTemplateFromDb,
+  generateContractId,
+  serializeContractForSave,
+  saveContractToDb,
+  getContractFromDb,
+  deleteContractFromDb,
+  subscribeToContracts,
 } from '../services/firebaseService';
 
-export function useContractManager(isAuthorized: boolean = false) {
+/**
+ * Autosave state of the open contract:
+ * - pristine: freshly created from a template, nothing to save yet
+ * - dirty:    there are unsaved edits (save is scheduled)
+ * - saving:   write in flight
+ * - saved:    Firestore has the current version
+ * - error:    last write failed (will retry on next edit or via retry)
+ * - readonly: the user has no write access
+ */
+export type ContractSaveStatus = 'pristine' | 'dirty' | 'saving' | 'saved' | 'error' | 'readonly';
+
+const AUTOSAVE_DELAY_MS = 1500;
+const LAST_CONTRACT_KEY = 'contract-constructor:lastContractId';
+
+function readLastContractId(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_CONTRACT_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastContractId(id: string | null) {
+  try {
+    if (id) window.localStorage.setItem(LAST_CONTRACT_KEY, id);
+    else window.localStorage.removeItem(LAST_CONTRACT_KEY);
+  } catch {
+    // Storage can be unavailable (private mode, iframe) — not critical.
+  }
+}
+
+function errorMessage(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  try {
+    const parsed = JSON.parse(err.message);
+    return parsed?.error || err.message;
+  } catch {
+    return err.message;
+  }
+}
+
+function createBlankDocument(): ContractDocument {
+  const blankParty = (shortName: string, role: string) => ({
+    name: '',
+    shortName,
+    role,
+    code: '',
+    address: '',
+    director: '',
+    directorGenitive: '',
+    bankAccount: '',
+    bankName: '',
+    mfo: '',
+    email: '',
+    phone: ''
+  });
+  return {
+    id: generateContractId(),
+    title: 'НОВЫЙ ДОГОВОР',
+    number: 'Б/Н',
+    date: new Date().toISOString().split('T')[0],
+    city: 'г. Москва',
+    partyA: blankParty('Сторона А', 'Поставщик'),
+    partyB: blankParty('Сторона Б', 'Покупатель'),
+    clauses: [],
+    customVariables: {},
+    bilingual: false,
+    includeTitleInClause: true,
+    includeNumbering: true,
+    bulletFormat: false,
+    questionnaire: [],
+    printTitle: true,
+    showSystemPreamble: false,
+    repeatingLists: {}
+  };
+}
+
+export function useContractManager(isAuthorized: boolean = false, canWrite: boolean = false) {
   // Main Top Mode: 'drafting' (Конструктор шаблонов) vs 'qa' (Q&A Заполнение)
   const [mainMode, setActiveMainMode] = useState<'drafting' | 'qa'>('drafting');
 
@@ -68,6 +151,9 @@ export function useContractManager(isAuthorized: boolean = false) {
   // Sync with Firestore
   const [isDbLoaded, setIsDbLoaded] = useState<boolean>(false);
 
+  // Restore of the last opened contract: runs once per sign-in, before the default template is applied.
+  const [restoreState, setRestoreState] = useState<'pending' | 'restored' | 'none'>('pending');
+
   useEffect(() => {
     if (!isAuthorized) {
       setAllClauses([]);
@@ -75,6 +161,8 @@ export function useContractManager(isAuthorized: boolean = false) {
       setAllFolders([]);
       setSchemaWarning(null);
       setIsDbLoaded(false);
+      setRestoreState('pending');
+      setContracts([]);
       return;
     }
 
@@ -106,15 +194,42 @@ export function useContractManager(isAuthorized: boolean = false) {
       setAllFolders(dbFolders);
     });
 
+    const unsubContracts = subscribeToContracts(
+      (items) => setContracts(items),
+      () => setContracts([])
+    );
+
+    // Try to reopen the contract the user worked on last time.
+    const lastId = readLastContractId();
+    if (!lastId) {
+      setRestoreState('none');
+    } else {
+      getContractFromDb(lastId)
+        .then((loaded) => {
+          if (loaded) {
+            loadContractIntoState(loaded);
+            setIsDbLoaded(true);
+            setRestoreState('restored');
+          } else {
+            writeLastContractId(null);
+            setRestoreState('none');
+          }
+        })
+        .catch(() => setRestoreState('none'));
+    }
+
     return () => {
       unsubClauses();
       unsubTemplates();
       unsubFolders();
+      unsubContracts();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthorized]);
 
-  // On initial DB load ONLY, select default template from Firestore
+  // On initial DB load ONLY (and only if no saved contract was restored), select default template
   useEffect(() => {
+    if (restoreState !== 'none') return;
     if (templates.length === 0 || clauses.length === 0 || isDbLoaded) return;
 
     // Determine default template from DB on startup
@@ -172,56 +287,25 @@ export function useContractManager(isAuthorized: boolean = false) {
         if (q.value !== undefined) initialAns[q.id] = q.value;
       });
       setQaAnswers(initialAns);
+      baselinePendingRef.current = true; // fresh from template — don't save until edited
       setIsDbLoaded(true);
     }
-  }, [templates, clauses, isDbLoaded, selectedTemplateId]);
+  }, [templates, clauses, isDbLoaded, selectedTemplateId, restoreState]);
+
+  // Saved contracts list ("Мои договоры")
+  const [contracts, setContracts] = useState<ContractSummary[]>([]);
+
+  // Autosave bookkeeping
+  const [saveStatus, setSaveStatus] = useState<ContractSaveStatus>('pristine');
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveTick, setSaveTick] = useState(0); // bumps after each save to re-check for newer edits
+  const lastSavedJsonRef = useRef<string | null>(null);
+  const baselinePendingRef = useRef(false); // next payload becomes the baseline instead of being saved
+  const saveInFlightRef = useRef(false);
 
   // Active Draft / Document State
-  const [document, setDocument] = useState<ContractDocument>({
-    id: 'doc-1',
-    title: 'НОВЫЙ ДОГОВОР',
-    number: 'Б/Н',
-    date: new Date().toISOString().split('T')[0],
-    city: 'г. Москва',
-    partyA: {
-      name: '',
-      shortName: 'Сторона А',
-      role: 'Поставщик',
-      code: '',
-      address: '',
-      director: '',
-      directorGenitive: '',
-      bankAccount: '',
-      bankName: '',
-      mfo: '',
-      email: '',
-      phone: ''
-    },
-    partyB: {
-      name: '',
-      shortName: 'Сторона Б',
-      role: 'Покупатель',
-      code: '',
-      address: '',
-      director: '',
-      directorGenitive: '',
-      bankAccount: '',
-      bankName: '',
-      mfo: '',
-      email: '',
-      phone: ''
-    },
-    clauses: [],
-    customVariables: {},
-    bilingual: false,
-    includeTitleInClause: true,
-    includeNumbering: true,
-    bulletFormat: false,
-    questionnaire: [],
-    printTitle: true,
-    showSystemPreamble: false,
-    repeatingLists: {}
-  });
+  const [document, setDocument] = useState<ContractDocument>(createBlankDocument);
 
   // Selection state for active clause in template
   const [selectedClauseId, setSelectedClauseId] = useState<string | null>(null);
@@ -268,6 +352,170 @@ export function useContractManager(isAuthorized: boolean = false) {
     return templates.find(t => t.id === selectedTemplateId) || templates[0];
   }, [templates, selectedTemplateId]);
 
+  // ===========================================================================
+  // Contract persistence (autosave to /contracts/{id})
+  // ===========================================================================
+
+  /** Puts a contract loaded from Firestore into the editor without triggering a save. */
+  const loadContractIntoState = (loaded: ContractDocument) => {
+    const { qaAnswers: loadedAnswers, templateId, updatedAt: _u, updatedBy: _b, ...rest } = loaded;
+    const blank = createBlankDocument();
+    setDocument({
+      ...blank,
+      ...rest,
+      partyA: { ...blank.partyA, ...(rest.partyA || {}) },
+      partyB: { ...blank.partyB, ...(rest.partyB || {}) },
+    });
+    setQaAnswers(loadedAnswers || {});
+    setSelectedTemplateId(templateId || '');
+    setQaStepIndex(0);
+    baselinePendingRef.current = true;
+    setLastSavedAt(loaded.updatedAt ? Date.now() : null);
+    writeLastContractId(loaded.id);
+  };
+
+  const contractPayloadJson = useMemo(
+    () => serializeContractForSave({
+      ...document,
+      qaAnswers,
+      templateId: selectedTemplateId || undefined,
+    }),
+    [document, qaAnswers, selectedTemplateId]
+  );
+
+  // Always-fresh view of the current contract for async handlers
+  const latestContractRef = useRef<ContractDocument>(document);
+  latestContractRef.current = { ...document, qaAnswers, templateId: selectedTemplateId || undefined };
+  const latestJsonRef = useRef(contractPayloadJson);
+  latestJsonRef.current = contractPayloadJson;
+
+  const isContractHydrated = restoreState === 'restored' || (restoreState === 'none' && isDbLoaded);
+
+  const performSave = useCallback(async (): Promise<boolean> => {
+    if (saveInFlightRef.current) return false;
+    const snapshot = latestContractRef.current;
+    const json = latestJsonRef.current;
+    if (json === lastSavedJsonRef.current) return true;
+
+    saveInFlightRef.current = true;
+    setSaveStatus('saving');
+    try {
+      await saveContractToDb(snapshot);
+      lastSavedJsonRef.current = json;
+      setLastSavedAt(Date.now());
+      setSaveError(null);
+      setSaveStatus(latestJsonRef.current === json ? 'saved' : 'dirty');
+      writeLastContractId(snapshot.id);
+      return true;
+    } catch (err) {
+      setSaveError(errorMessage(err));
+      setSaveStatus('error');
+      return false;
+    } finally {
+      saveInFlightRef.current = false;
+      setSaveTick((t) => t + 1);
+    }
+  }, []);
+
+  // Debounced autosave
+  useEffect(() => {
+    if (!isContractHydrated) return;
+
+    if (baselinePendingRef.current) {
+      baselinePendingRef.current = false;
+      lastSavedJsonRef.current = contractPayloadJson;
+      setSaveStatus(canWrite ? (lastSavedAt ? 'saved' : 'pristine') : 'readonly');
+      return;
+    }
+    if (!canWrite) {
+      setSaveStatus('readonly');
+      return;
+    }
+    if (contractPayloadJson === lastSavedJsonRef.current) return;
+    if (saveInFlightRef.current) return; // re-checked via saveTick when the write finishes
+
+    setSaveStatus((prev) => (prev === 'error' ? 'error' : 'dirty'));
+    const timer = window.setTimeout(() => {
+      void performSave();
+    }, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contractPayloadJson, isContractHydrated, canWrite, saveTick, performSave]);
+
+  // Warn before closing the tab with unsaved edits
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (canWrite && isContractHydrated && latestJsonRef.current !== lastSavedJsonRef.current) {
+        void performSave();
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [canWrite, isContractHydrated, performSave]);
+
+  /** Saves pending edits of the current contract before switching to another one. */
+  const flushBeforeSwitch = async (): Promise<boolean> => {
+    if (!canWrite || latestJsonRef.current === lastSavedJsonRef.current) return true;
+    const ok = await performSave();
+    if (!ok) {
+      showToast('Не удалось сохранить текущий договор — переключение отменено');
+    }
+    return ok;
+  };
+
+  const handleOpenContract = async (contractId: string) => {
+    if (contractId === document.id) return;
+    if (!(await flushBeforeSwitch())) return;
+    try {
+      const loaded = await getContractFromDb(contractId);
+      if (!loaded) {
+        showToast('Договор не найден — возможно, он был удалён');
+        return;
+      }
+      loadContractIntoState(loaded);
+      setSaveStatus(canWrite ? 'saved' : 'readonly');
+      showToast(`Открыт договор «${loaded.title}»`);
+    } catch (err) {
+      showToast(`Ошибка загрузки договора: ${errorMessage(err)}`);
+    }
+  };
+
+  const handleNewContract = async () => {
+    if (!(await flushBeforeSwitch())) return;
+    setDocument(createBlankDocument());
+    setLastSavedAt(null);
+    if (activeTemplate) {
+      handleApplyTemplate(activeTemplate);
+    } else {
+      setQaAnswers({});
+      baselinePendingRef.current = true;
+    }
+    showToast('Создан новый договор');
+  };
+
+  const handleDeleteContract = async (contractId: string) => {
+    try {
+      await deleteContractFromDb(contractId);
+      if (contractId === document.id) {
+        writeLastContractId(null);
+        lastSavedJsonRef.current = null;
+        setDocument(createBlankDocument());
+        setLastSavedAt(null);
+        if (activeTemplate) handleApplyTemplate(activeTemplate);
+        else baselinePendingRef.current = true;
+      }
+      showToast('Договор удалён');
+    } catch (err) {
+      showToast(`Не удалось удалить договор: ${errorMessage(err)}`);
+    }
+  };
+
+  const handleRetrySave = () => {
+    void performSave();
+  };
+
   // Apply Template
   const handleApplyTemplate = (tpl: SampleTemplate) => {
     setSelectedTemplateId(tpl.id);
@@ -301,9 +549,12 @@ export function useContractManager(isAuthorized: boolean = false) {
       }
     });
 
+    // Applying a template starts a NEW contract (new id), so the previously
+    // filled contract stays intact in Firestore instead of being overwritten.
     setDocument(prev => ({
       ...prev,
-      title: `ДОГОВОР (${tpl.name.toUpperCase()}) № 2026/01`,
+      id: generateContractId(),
+      title: `ДОГОВОР (${tpl.name.toUpperCase()}) № ${new Date().getFullYear()}/01`,
       partyA: { ...prev.partyA, role: tpl.partyARole },
       partyB: { ...prev.partyB, role: tpl.partyBRole },
       clauses: templateClauses,
@@ -317,12 +568,14 @@ export function useContractManager(isAuthorized: boolean = false) {
     });
     setQaAnswers(initialAns);
     setQaStepIndex(0);
+    setLastSavedAt(null);
+    baselinePendingRef.current = true; // not saved until the user edits something
 
     showToast(`Загружен шаблон "${tpl.name}" из базы данных`);
   };
 
   // Save current document state (clauses & questionnaire) to active template in Firestore DB
-  const handleSaveCurrentDocToActiveTemplate = () => {
+  const handleSaveCurrentDocToActiveTemplate = async () => {
     if (!activeTemplate) return;
     const updatedTpl: SampleTemplate = {
       ...activeTemplate,
@@ -331,9 +584,13 @@ export function useContractManager(isAuthorized: boolean = false) {
       questionnaire: document.questionnaire,
       customVariables: document.customVariables
     };
-    saveTemplateToDb(updatedTpl);
-    setTemplates(prev => prev.map(t => t.id === updatedTpl.id ? updatedTpl : t));
-    showToast(`Шаблон "${activeTemplate.name}" сохранен в базе данных`);
+    try {
+      await saveTemplateToDb(updatedTpl);
+      setTemplates(prev => prev.map(t => t.id === updatedTpl.id ? updatedTpl : t));
+      showToast(`Шаблон "${activeTemplate.name}" сохранен в базе данных`);
+    } catch (err) {
+      showToast(`Не удалось сохранить шаблон: ${errorMessage(err)}`);
+    }
   };
 
   // Q&A Answer Change
@@ -708,7 +965,9 @@ export function useContractManager(isAuthorized: boolean = false) {
             clauses: nextTplClauses,
             questionnaire: syncQuestions(tpl.questionnaire || [], savedClause.questions)
           };
-          saveTemplateToDb(updatedTpl);
+          saveTemplateToDb(updatedTpl).catch((err) =>
+            showToast(`Не удалось синхронизировать шаблон "${tpl.name}": ${errorMessage(err)}`)
+          );
           return updatedTpl;
         }
 
@@ -1000,8 +1259,13 @@ export function useContractManager(isAuthorized: boolean = false) {
   };
 
   // Save template
-  const handleSaveTemplate = (tpl: SampleTemplate) => {
-    saveTemplateToDb(tpl);
+  const handleSaveTemplate = async (tpl: SampleTemplate) => {
+    try {
+      await saveTemplateToDb(tpl);
+    } catch (err) {
+      showToast(`Не удалось сохранить шаблон "${tpl.name}": ${errorMessage(err)}`);
+      return;
+    }
     setTemplates(prev => {
       const exists = prev.some(t => t.id === tpl.id);
       if (exists) {
@@ -1013,8 +1277,13 @@ export function useContractManager(isAuthorized: boolean = false) {
   };
 
   // Delete template
-  const handleDeleteTemplate = (templateId: string) => {
-    deleteTemplateFromDb(templateId);
+  const handleDeleteTemplate = async (templateId: string) => {
+    try {
+      await deleteTemplateFromDb(templateId);
+    } catch (err) {
+      showToast(`Не удалось удалить шаблон: ${errorMessage(err)}`);
+      return;
+    }
 
     const remaining = templates.filter(t => t.id !== templateId);
     setTemplates(remaining);
@@ -1112,6 +1381,15 @@ export function useContractManager(isAuthorized: boolean = false) {
     handleRunAudit,
     handleSaveTemplate,
     handleDeleteTemplate,
-    handleSaveCurrentDocToActiveTemplate
+    handleSaveCurrentDocToActiveTemplate,
+    // Contracts persistence
+    contracts,
+    saveStatus,
+    saveError,
+    lastSavedAt,
+    handleOpenContract,
+    handleNewContract,
+    handleDeleteContract,
+    handleRetrySave
   };
 }
