@@ -9,6 +9,7 @@ import {
 } from '../../utils/variableResolver';
 import { extractClauseVariablesFromClause, isQuestionFieldMissing, normalizeVariableRef } from '../../utils/clauseFields';
 import { PartyForm } from '../common/PartyForm';
+import { emitVariableHover, onVariableHover, variableHoverKey } from '../../utils/variableHover';
 
 interface QASurveyWizardProps {
   questionnaire: QuestionnaireAnswer[];
@@ -38,28 +39,13 @@ export const QASurveyWizard: React.FC<QASurveyWizardProps> = ({
   const [newVarVal, setNewVarVal] = useState('');
   const [hoveredVarKey, setHoveredVarKey] = useState<string | null>(null);
 
-  React.useEffect(() => {
-    const handleGlobalHover = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      if (customEvent.detail) {
-        setHoveredVarKey(customEvent.detail.hovered ? customEvent.detail.key : null);
-      }
-    };
-    window.addEventListener('variable-hover', handleGlobalHover);
-    return () => {
-      window.removeEventListener('variable-hover', handleGlobalHover);
-    };
-  }, []);
+  React.useEffect(
+    () => onVariableHover((key, hovered) => setHoveredVarKey(hovered ? key : null)),
+    []
+  );
 
-  const cleanKey = (key: string) => key.toLowerCase().trim().replace(/^\[/, '').replace(/\]$/, '').trim();
-
-  const triggerHover = (varKey: string, hovered: boolean) => {
-    window.dispatchEvent(
-      new CustomEvent('variable-hover', {
-        detail: { key: cleanKey(varKey), hovered }
-      })
-    );
-  };
+  const cleanKey = variableHoverKey;
+  const triggerHover = emitVariableHover;
 
   const total = questionnaire.length;
   const filledCount = questionnaire.filter(q => {

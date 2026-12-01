@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Trash2, GitBranch, ListOrdered, List, Indent, Outdent, ChevronDown, Split, Link2 } from 'lucide-react';
 import { Clause } from '../../../types';
 import { getHierarchicalNumber, extractClauseSubItems, isClauseTitleVisible } from '../../../utils/numbering';
 import { LivePreview } from './LivePreview';
+import { useClickOutside } from '../../../hooks/ui/useClickOutside';
 
 export type BodyLanguage = 'ru' | 'en';
 
@@ -140,18 +141,8 @@ export const ClauseBodyEditor: React.FC<ClauseBodyEditorProps> = ({
   const previewRef = useRef<HTMLDivElement>(null);
 
   // Close the dropdowns on a click outside them
-  useEffect(() => {
-    const clickOutside = (e: MouseEvent) => {
-      if (isDslOpen && dslDropdownRef.current && !dslDropdownRef.current.contains(e.target as Node)) {
-        setIsDslOpen(false);
-      }
-      if (isRefOpen && refDropdownRef.current && !refDropdownRef.current.contains(e.target as Node)) {
-        setIsRefOpen(false);
-      }
-    };
-    window.document.addEventListener('mousedown', clickOutside);
-    return () => window.document.removeEventListener('mousedown', clickOutside);
-  }, [isDslOpen, isRefOpen]);
+  useClickOutside(dslDropdownRef, () => setIsDslOpen(false), isDslOpen);
+  useClickOutside(refDropdownRef, () => setIsRefOpen(false), isRefOpen);
 
   // Keep the highlighted preview scrolled together with the textarea
   const syncScroll = () => {

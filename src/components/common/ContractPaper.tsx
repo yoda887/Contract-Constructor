@@ -27,6 +27,40 @@ interface ContractPaperProps {
   onConvertClauseToAdHoc?: (clauseId: string) => void;
 }
 
+/** Clause heading "3. TITLE" (empty when there is no title). */
+const ClauseTitle: React.FC<{ title?: string; num: string; clauseLevel: number; extraClass?: string }> = ({ title, num, clauseLevel, extraClass }) => (
+  <h3
+    className={`clause-title font-bold text-[14px] leading-[1.5] text-slate-900 uppercase${extraClass ? ` ${extraClass}` : ''} ${clauseLevel > 0 ? `level-${Math.min(clauseLevel, 4)}` : 'level-0'}`}
+    style={{
+      paddingLeft: clauseLevel > 0 ? `calc(var(--clause-indent-unit, 24px) * ${clauseLevel})` : undefined
+    }}
+  >
+    {title ? `${num ? `${num}. ` : ''}${title}` : ''}
+  </h3>
+);
+
+/** Clause text; without a title the clause number goes in front of the first line. */
+const ClauseBody: React.FC<{
+  text: string;
+  title?: string;
+  num: string;
+  clause: Clause;
+  document: ContractDocument;
+  clauseLevel: number;
+  onVariableChange?: (varKey: string, newValue: string) => void;
+}> = ({ text, title, num, clause, document, clauseLevel, onVariableChange }) => (
+  <HighlightedClauseText
+    text={text}
+    document={document}
+    prefix={!title && num ? <span className="font-bold">{num}. </span> : null}
+    clauseNum={num}
+    hasTitle={Boolean(title)}
+    disableAutoSubnumbers={clause.noAutoSubnumbers}
+    clauseLevel={clauseLevel}
+    onVariableChange={onVariableChange}
+  />
+);
+
 export const ContractPaper: React.FC<ContractPaperProps> = ({
   document,
   readOnly = false,
@@ -302,76 +336,28 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                             <>
                               {(title || titleEn) ? (
                                 <div className="grid grid-cols-2 gap-4 tracking-wide pb-1">
-                                  <h3 
-                                    className={`clause-title font-bold text-[14px] leading-[1.5] text-slate-900 uppercase ${clauseLevel > 0 ? `level-${Math.min(clauseLevel, 4)}` : 'level-0'}`}
-                                    style={{
-                                      paddingLeft: clauseLevel > 0 ? `calc(var(--clause-indent-unit, 24px) * ${clauseLevel})` : undefined
-                                    }}
-                                  >
-                                    {title ? `${num ? `${num}. ` : ''}${title}` : ''}
-                                  </h3>
-                                  <h3 
-                                    className={`clause-title font-bold text-[14px] leading-[1.5] text-slate-900 uppercase italic ${clauseLevel > 0 ? `level-${Math.min(clauseLevel, 4)}` : 'level-0'}`}
-                                    style={{
-                                      paddingLeft: clauseLevel > 0 ? `calc(var(--clause-indent-unit, 24px) * ${clauseLevel})` : undefined
-                                    }}
-                                  >
-                                    {titleEn ? `${num ? `${num}. ` : ''}${titleEn}` : ''}
-                                  </h3>
+                                  <ClauseTitle title={title} num={num} clauseLevel={clauseLevel} />
+                                  <ClauseTitle title={titleEn} num={num} clauseLevel={clauseLevel} extraClass="italic" />
                                 </div>
                               ) : null}
 
                               <div className="grid grid-cols-2 gap-4 text-[14px] leading-[1.5] font-contract-serif pt-0.5">
                                 <div className="text-justify border-r border-slate-100 pr-3 leading-[1.5] text-slate-800">
-                                  <HighlightedClauseText
-                                    text={clause.contentRu || clause.contentEn || clause.contentUk || ''}
-                                    document={tempDoc}
-                                    prefix={!title && num ? <span className="font-bold">{num}. </span> : null}
-                                    clauseNum={num}
-                                    hasTitle={Boolean(title)}
-                                    disableAutoSubnumbers={clause.noAutoSubnumbers}
-                                    clauseLevel={clauseLevel}
-                                    onVariableChange={onVariableChange}
-                                  />
+                                  <ClauseBody text={clause.contentRu || clause.contentEn || clause.contentUk || ''} title={title} num={num} clause={clause} document={tempDoc} clauseLevel={clauseLevel} onVariableChange={onVariableChange} />
                                 </div>
                                 <div className="text-justify text-slate-600 italic leading-[1.5]">
-                                  <HighlightedClauseText
-                                    text={clause.contentEn || 'English translation pending...'}
-                                    document={tempDoc}
-                                    prefix={!titleEn && num ? <span className="font-bold">{num}. </span> : null}
-                                    clauseNum={num}
-                                    hasTitle={Boolean(titleEn)}
-                                    disableAutoSubnumbers={clause.noAutoSubnumbers}
-                                    clauseLevel={clauseLevel}
-                                    onVariableChange={onVariableChange}
-                                  />
+                                  <ClauseBody text={clause.contentEn || 'English translation pending...'} title={titleEn} num={num} clause={clause} document={tempDoc} clauseLevel={clauseLevel} onVariableChange={onVariableChange} />
                                 </div>
                               </div>
                             </>
                           ) : (
                             <>
                               {title ? (
-                                <h3 
-                                  className={`clause-title font-bold text-[14px] leading-[1.5] text-slate-900 uppercase tracking-wide ${clauseLevel > 0 ? `level-${Math.min(clauseLevel, 4)}` : 'level-0'}`}
-                                  style={{
-                                    paddingLeft: clauseLevel > 0 ? `calc(var(--clause-indent-unit, 24px) * ${clauseLevel})` : undefined
-                                  }}
-                                >
-                                  {num ? `${num}. ` : ''}{title}
-                                </h3>
+                                <ClauseTitle title={title} num={num} clauseLevel={clauseLevel} extraClass="tracking-wide" />
                               ) : null}
 
                               <div className="clause-content text-[14px] text-justify leading-[1.5] text-slate-800 font-contract-serif">
-                                <HighlightedClauseText
-                                  text={clause.contentRu || clause.contentEn || clause.contentUk || ''}
-                                  document={tempDoc}
-                                  prefix={!title && num ? <span className="font-bold">{num}. </span> : null}
-                                  clauseNum={num}
-                                  hasTitle={Boolean(title)}
-                                  disableAutoSubnumbers={clause.noAutoSubnumbers}
-                                  clauseLevel={clauseLevel}
-                                  onVariableChange={onVariableChange}
-                                />
+                                <ClauseBody text={clause.contentRu || clause.contentEn || clause.contentUk || ''} title={title} num={num} clause={clause} document={tempDoc} clauseLevel={clauseLevel} onVariableChange={onVariableChange} />
                               </div>
                             </>
                           )}

@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Check, X } from 'lucide-react';
+import { emitVariableHover, onVariableHover, variableHoverKey } from '../../utils/variableHover';
 
 interface EditableVariableSpanProps {
   varKey: string;
@@ -11,8 +12,6 @@ interface EditableVariableSpanProps {
   className?: string;
   title?: string;
 }
-
-const cleanKey = (key: string) => key.toLowerCase().trim().replace(/^\[/, '').replace(/\]$/, '').trim();
 
 export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
   varKey,
@@ -41,26 +40,13 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
   }, [isEditing]);
 
   useEffect(() => {
-    const targetKey = cleanKey(varKey);
-    const handleGlobalHover = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      if (customEvent.detail && customEvent.detail.key === targetKey) {
-        setIsHoveredExternally(customEvent.detail.hovered);
-      }
-    };
-    window.addEventListener('variable-hover', handleGlobalHover);
-    return () => {
-      window.removeEventListener('variable-hover', handleGlobalHover);
-    };
+    const targetKey = variableHoverKey(varKey);
+    return onVariableHover((key, hovered) => {
+      if (key === targetKey) setIsHoveredExternally(hovered);
+    });
   }, [varKey]);
 
-  const triggerHover = (hovered: boolean) => {
-    window.dispatchEvent(
-      new CustomEvent('variable-hover', {
-        detail: { key: cleanKey(varKey), hovered }
-      })
-    );
-  };
+  const triggerHover = (hovered: boolean) => emitVariableHover(varKey, hovered);
 
   const handleSave = () => {
     const trimmed = tempValue.trim();

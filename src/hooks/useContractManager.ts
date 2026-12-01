@@ -539,16 +539,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
         nextClauses.splice(insertIdx, 0, savedClause);
       }
 
-      const nextQuestions = [...prev.questionnaire];
-      const newClauseQuestions = savedClause.questions || [];
-      newClauseQuestions.forEach(q => {
-        const existingIdx = nextQuestions.findIndex(existing => existing.id === q.id);
-        if (existingIdx >= 0) {
-          nextQuestions[existingIdx] = q;
-        } else {
-          nextQuestions.push(q);
-        }
-      });
+      const nextQuestions = upsertQuestions(prev.questionnaire, savedClause.questions);
 
       return {
         ...prev,

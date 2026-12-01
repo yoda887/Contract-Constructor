@@ -1,8 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ArrowUp, ArrowDown, ArrowUpToLine, ArrowDownToLine, Plus, Star, ChevronUp, ChevronDown, Pencil } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { Plus, Star, ChevronUp, ChevronDown, Pencil } from 'lucide-react';
+import { motion } from 'motion/react';
 import { Clause } from '../../types';
 import { ClauseBodyView } from './ClauseBodyView';
+import { highlightMatches } from '../../utils/highlightMatches';
+import { InsertPositionMenu } from '../common/InsertPositionMenu';
+import { useClickOutside } from '../../hooks/ui/useClickOutside';
 
 interface ClauseCardProps {
   clause: Clause;
@@ -25,22 +28,6 @@ interface ClauseCardProps {
   lang?: 'ru' | 'en';
   /** Показать весь текст без сворачивания */
   expanded?: boolean;
-}
-
-function hl(text: string, re: RegExp | null | undefined): React.ReactNode {
-  if (!re || !text) return text;
-  const out: React.ReactNode[] = [];
-  let last = 0;
-  let m: RegExpExecArray | null;
-  re.lastIndex = 0;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) out.push(text.substring(last, m.index));
-    out.push(<span key={m.index} className="cb-hit">{m[0]}</span>);
-    last = m.index + m[0].length;
-    if (!m[0].length) re.lastIndex++;
-  }
-  if (last < text.length) out.push(text.substring(last));
-  return out;
 }
 
 /**
@@ -76,15 +63,8 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
 
   useEffect(() => setOpen(expanded), [expanded]);
 
-  useEffect(() => {
-    if (!showPopover && !showMenu) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) setShowPopover(false);
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setShowMenu(false);
-    };
-    window.document.addEventListener('mousedown', handleClickOutside);
-    return () => window.document.removeEventListener('mousedown', handleClickOutside);
-  }, [showPopover, showMenu]);
+  useClickOutside(popoverRef, () => setShowPopover(false), showPopover);
+  useClickOutside(menuRef, () => setShowMenu(false), showMenu);
 
   // Длинный текст сворачивается, как в Word («Показать полностью ▾»)
   useEffect(() => {
@@ -124,95 +104,23 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
           <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
         </button>
         {/* Popover choice menu when document has clauses */}
-        <AnimatePresence>
-          {showPopover && (hasClauses || selectedClause) && (
-            <motion.div
-              key="clause-popover"
-              initial={{ opacity: 0, scale: 0.95, y: -4 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -4 }}
-              transition={{ duration: 0.12 }}
-              className="absolute top-4 left-0 z-50 w-56 bg-white rounded-xl shadow-2xl border border-slate-200 p-1.5 text-xs text-slate-800 font-sans"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {selectedClause ? (
-                <>
-                  <div className="px-2 py-1 bg-blue-50/80 rounded-lg border border-blue-100 mb-1">
-                    <div className="text-[10px] font-bold text-blue-900 truncate">
-                      {selectedClauseNumber ? `Выделен пункт № ${selectedClauseNumber}` : 'Выделен пункт'}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowPopover(false);
-                      onToggleAdd(clause, 'above', selectedClause.id);
-                    }}
-                    className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs"
-                  >
-                    <ArrowUp className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>Выше пункта № {selectedClauseNumber || ''}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setShowPopover(false);
-                      onToggleAdd(clause, 'below', selectedClause.id);
-                    }}
-                    className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs"
-                  >
-                    <ArrowDown className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>Ниже пункта № {selectedClauseNumber || ''}</span>
-                  </button>
-
-                  <div className="h-px bg-slate-100 my-1" />
-                </>
-              ) : (
-                <div className="px-2 py-1 bg-slate-50 rounded-lg border border-slate-200 mb-1">
-                  <div className="text-[10px] font-bold text-slate-600 truncate">
-                    Выберите позицию в договоре
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowPopover(false);
-                  onToggleAdd(clause, 'start');
-                }}
-                className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-900 flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs"
-              >
-                <ArrowUpToLine className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                <span>В начало договора</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowPopover(false);
-                  onToggleAdd(clause, 'end');
-                }}
-                className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-slate-100 hover:text-slate-900 flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs"
-              >
-                <ArrowDownToLine className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                <span>В конец договора</span>
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        <InsertPositionMenu
+          open={showPopover && Boolean(hasClauses || selectedClause)}
+          variant="card"
+          motionKey="clause-popover"
+          selectedClauseId={selectedClause?.id}
+          selectedClauseNumber={selectedClauseNumber}
+          onChoose={(position, relativeTo) => {
+            setShowPopover(false);
+            onToggleAdd(clause, position, relativeTo);
+          }}
+        />
       </div>
 
       <div className="cb-card">
         <div className="cb-card-head" onDoubleClick={insert} title="Двойной щелчок — вставить в договор">
           {clause.isFavorite && <Star className="cb-fav" />}
-          <span className="cb-card-name">{hl(clause.name || clause.titleRu || `Пункт #${clause.id}`, highlight)}</span>
+          <span className="cb-card-name">{highlightMatches(clause.name || clause.titleRu || `Пункт #${clause.id}`, highlight)}</span>
           {typeof clause.rev === 'number' && clause.rev > 0 && (
             <span className="cb-rev" title={clause.updatedBy ? `Изменил: ${clause.updatedBy}` : undefined}>v{clause.rev}</span>
           )}
@@ -250,7 +158,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
             {desc.split(/\r?\n/).map((l, i) => (
               <React.Fragment key={i}>
                 {i > 0 && <br />}
-                {hl(l, highlight)}
+                {highlightMatches(l, highlight)}
               </React.Fragment>
             ))}
           </div>
@@ -275,7 +183,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
           </div>
           {(title || noEn) && (
             <div className="cb-card-title" onDoubleClick={insert}>
-              {hl(title, highlight)}
+              {highlightMatches(title, highlight)}
               {noEn && <span className="cb-no-en">нет EN</span>}
             </div>
           )}

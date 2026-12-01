@@ -30,6 +30,7 @@ import {
 import { INITIAL_CLAUSES, SAMPLE_TEMPLATES, INITIAL_FOLDERS } from '../data/initialData';
 import { generateRandomDocId } from '../utils/idGenerator';
 import { extractClauseVariablesFromClause } from '../utils/clauseFields';
+import { formatDateTimeRu } from '../utils/dates';
 
 const CLAUSES_COLLECTION = 'clauses';
 const TEMPLATES_COLLECTION = 'templates';
@@ -163,18 +164,7 @@ export function toMillis(ts: FirestoreTimestampLike | null | undefined): number 
 export function formatTimestampRu(ts: FirestoreTimestampLike): string {
   const ms = toMillis(ts);
   if (ms === null) return '—';
-  try {
-    return new Date(ms).toLocaleString('ru-RU', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
-  } catch {
-    return new Date(ms).toISOString();
-  }
+  return formatDateTimeRu(ms, { seconds: true });
 }
 
 export function isItemPurgeable(item: { deleted?: boolean; deletedAt?: FirestoreTimestampLike | null }): boolean {

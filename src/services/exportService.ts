@@ -19,6 +19,8 @@ import {
   XmlComponent,
   type ParagraphChild
 } from 'docx';
+import { downloadBlob } from '../utils/download';
+import { escapeXml } from '../utils/xml';
 
 export interface DocxExportOptions {
   exportAsContentControls?: boolean;
@@ -1204,15 +1206,6 @@ export async function exportDocumentToDocx(
       }
     });
 
-    // Escape XML special characters
-    const escapeXml = (str: string) => {
-      return str
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&apos;');
-    };
 
     let variablesXmlNodes = '';
     variableMap.forEach((val, key) => {
@@ -1262,13 +1255,6 @@ export async function exportDocumentToDocx(
     blob = await Packer.toBlob(wordDoc);
   }
 
-  const downloadUrl = URL.createObjectURL(blob);
-  const downloadAnchor = document.createElement('a');
-  downloadAnchor.setAttribute('href', downloadUrl);
   const sanitizedTitle = (doc.title || 'Договор').replace(/[/\\?%*:|"<>]/g, '_').trim();
-  downloadAnchor.setAttribute('download', `${sanitizedTitle}.docx`);
-  document.body.appendChild(downloadAnchor);
-  downloadAnchor.click();
-  downloadAnchor.remove();
-  URL.revokeObjectURL(downloadUrl);
+  downloadBlob(blob, `${sanitizedTitle}.docx`);
 }

@@ -20,6 +20,7 @@ import {
   inspectMigrationStatus,
   runMigrationToV2,
 } from '../../services/firebaseService';
+import { downloadBlob } from '../../utils/download';
 
 interface MigrationModalProps {
   isOpen: boolean;
@@ -71,15 +72,10 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
     try {
       const backup = await exportFullDatabaseBackup();
       const json = JSON.stringify(backup, null, 2);
-      const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = window.document.createElement('a');
-      a.href = url;
-      a.download = `firestore-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-      window.document.body.appendChild(a);
-      a.click();
-      window.document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBlob(
+        new Blob([json], { type: 'application/json;charset=utf-8' }),
+        `firestore-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+      );
       setBackupDone(true);
       if (showToast) showToast('Резервная копия JSON скачана');
     } catch (err: any) {
