@@ -1,8 +1,45 @@
+export type FirestoreTimestampLike =
+  | { toDate: () => Date; toMillis: () => number; seconds: number; nanoseconds: number }
+  | { seconds: number; nanoseconds: number }
+  | string
+  | Date
+  | null
+  | undefined;
+
+export interface AttributeDef {
+  name: string;
+  type: 'stars' | 'yesno' | 'tag' | 'number' | string;
+}
+
+export interface AttributeDefsDoc {
+  defs: AttributeDef[];
+  rev: number;
+  updatedAt?: FirestoreTimestampLike;
+  updatedBy?: string;
+  deleted: boolean;
+}
+
+export interface MetaSchemaDoc {
+  schemaVersion: number;
+  updatedAt?: FirestoreTimestampLike;
+}
+
+export interface ClauseConflict {
+  clauseId: string;
+  localClause: Clause;
+  remoteClause: Clause;
+  baseRev: number;
+  remoteRev: number;
+  remoteUpdatedBy: string;
+  remoteUpdatedAt: string;
+}
+
 export interface Clause {
   id: string;
   name: string;
   category: string;
-  folderId?: string;
+  folderId: string; // "" = no folder (root)
+  order?: number; // Sort order inside folder, ascending
   titleRu: string;
   titleUk?: string;
   titleEn?: string;
@@ -14,27 +51,53 @@ export interface Clause {
   isFavorite: boolean;
   variables?: string[];
   tags?: string[];
-  conditionRule?: string; // Condition when this clause is enabled
+  keywords?: string[]; // From XML <keywords>
+  rate?: string; // From XML <rate>
+  description?: string; // From XML <description>
+  attributes?: Record<string, string>; // From XML <attributes><attr name="..." value="..."/></attributes>
+  conditionRule?: string; // Condition when this clause is enabled (XML <condition>)
   dependsOnClauseId?: string; // ID of master clause this clause depends on
   questions?: QuestionnaireAnswer[];
   isAdHoc?: boolean; // If true, it is an independent ad-hoc clause
-  isLinkedToLibrary?: boolean; // If true, linked with parent library clause (auto-updated when library clause changes, locked for editing inside template)
+  isLinkedToLibrary?: boolean; // If true, linked with parent library clause
   libraryClauseId?: string; // ID of parent library clause
   formatAsTitle?: boolean; // Advanced layout: Format as document title
   repeatClauseField?: string; // Advanced layout: Repeating list variable (e.g. company-name)
   enabledCondition?: string; // Advanced: Enabled? Condition (e.g. @assigned(#seller^company-name))
   position?: 'default' | 'very_beginning' | 'towards_beginning'; // Automatic positioning property
-  hideNumber?: boolean; // If true, clause is unnumbered (e.g. custom preamble) and does not increment counter
-  noAutoSubnumbers?: boolean; // If true, paragraphs inside clause body will not get automatic subnumbers (1.1, 1.2)
-  columnsCount?: number; // Multi-column layout: 1, 2, or 3 columns (e.g. requisites & signatures)
-  isMultiColumn?: boolean; // If true, body is split into columns via separator (=== or |||)
+  hideNumber?: boolean; // If true, clause is unnumbered
+  noAutoSubnumbers?: boolean; // If true, paragraphs inside clause body will not get automatic subnumbers
+  columnsCount?: number; // Multi-column layout: 1, 2, or 3 columns
+  isMultiColumn?: boolean; // If true, body is split into columns via separator
+  comments?: string; // Internal notes and guidance for clause usage in library (XML <comments>)
+  // ClauseBuddy <-> Firestore v2 sync & soft-delete fields
+  rev?: number; // Integer revision counter (starts at 1, increments by 1 on every write)
+  createdAt?: FirestoreTimestampLike; // Firestore Timestamp (immutable after create)
+  updatedAt?: FirestoreTimestampLike; // Firestore server Timestamp
+  updatedBy?: string; // "web:<email>" or "word:<windows-user>"
+  deleted?: boolean; // true = in Trash
+  deletedAt?: FirestoreTimestampLike; // Timestamp or null
+  deletedBy?: string; // Who deleted
+  deleteGroup?: string; // Shared random ID for batch delete/restore
+  purgeAt?: FirestoreTimestampLike; // Optional deletedAt + 30d TTL field
 }
 
 export interface FolderNode {
   id: string;
   name: string;
-  parentId: string | null;
+  parentId: string; // "" = top-level folder
+  order?: number; // Sort order among siblings with same parentId
+  level?: number; // Folder nesting depth from XML (<folder-1>, <folder-2>, <folder-3>)
   children?: FolderNode[];
+  // ClauseBuddy <-> Firestore v2 sync & soft-delete fields
+  rev?: number;
+  updatedAt?: FirestoreTimestampLike;
+  updatedBy?: string;
+  deleted?: boolean;
+  deletedAt?: FirestoreTimestampLike;
+  deletedBy?: string;
+  deleteGroup?: string;
+  purgeAt?: FirestoreTimestampLike;
 }
 
 export interface ContractParty {

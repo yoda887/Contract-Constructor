@@ -1,0 +1,34 @@
+# Security Specification — Clause9 Contract Studio & ClauseBuddy (Schema v2)
+
+## Data Invariants
+1. **Default-Deny Baseline**: Any path not explicitly matched is denied for all reads and writes.
+2. **Owner Admin Identity**: Only the verified owner account (`dedust1980@gmail.com` with `email_verified == true`) can manage `/api_access/{clientUid}`.
+3. **Delegated Bot/Service Access (ClauseBuddy)**: An external bot or service account authenticated via Firebase Auth (Email/Password) is granted access to `/clauses`, `/folders`, `/meta`, `/templates`, and `/contracts` ONLY if `/api_access/$(request.auth.uid)` exists and has `active == true`. Write operations additionally require `role == 'read_write'`.
+4. **Revocation**: Deleting `/api_access/{clientUid}` or setting `active = false` immediately revokes all access for that bot/service UID.
+5. **Optimistic Concurrency & Server Time (`validWrite` + `nextRev`)**:
+   - Every create on `/clauses`, `/folders`, `/meta/attributeDefs` MUST set `rev == 1`, `updatedAt == request.time`, `updatedBy is string`, `deleted is bool`, and `id == docId` (where applicable).
+   - Every update on `/clauses`, `/folders`, `/meta/attributeDefs` (including by Owner Admin) MUST satisfy `incoming().rev == existing().rev + 1` (`nextRev()`) and `incoming().updatedAt == request.time`. Client-forged timestamps or missing `rev` increments are rejected.
+6. **Soft Delete & 30-Day Purge Protection (`purgeable`)**:
+   - Physical `delete` on `/clauses/{id}` and `/folders/{id}` is rejected unless `existing().deleted == true && existing().deletedAt is timestamp && existing().deletedAt < request.time - duration.value(30, 'd')`.
+   - Protects offline ClauseBuddy local copies and edit queues from losing delete markers.
+7. **Schema Immutability (`/meta/schema`)**:
+   - Readable by all authorized clients (`canReadWorkspace()`).
+   - Permanently read-only (`allow write: if false;`) for all clients including Owner Admin and bots.
+8. **Path ID Hardening & Field Bounds**:
+   - All document IDs match `^[a-zA-Z0-9_\-]+$` (1..128 chars).
+   - Required v2 fields (`id`, `name`, `folderId`/`parentId`, `order`, `titleRu`, `contentRu`, `titleEn`, `contentEn`, `description`, `comments`, `isFavorite`, `tags`, `keywords`, `attributes`, `rev`, `updatedAt`, `updatedBy`, `deleted`, `deletedAt`, `createdAt`) are strictly type- and size-checked. Unknown fields added by ClauseBuddy are preserved without wiping (`merge: true` / `updateMask`).
+9. **PII & Access-List Isolation (`/api_access`)**: Non-owners cannot list `/api_access`; a client may only `get` its own `/api_access/$(request.auth.uid)` document.
+
+## The "Dirty Dozen" Adversarial Payloads (Must Return PERMISSION_DENIED)
+1. **Unauthenticated Read**: Anonymous `GET /clauses/71` with `request.auth == null`.
+2. **Unauthenticated Write**: Anonymous `CREATE /clauses/evil-1`.
+3. **Email Spoofing Attack**: `GET /clauses/71` with `token.email == 'dedust1980@gmail.com'` and `token.email_verified == false`.
+4. **Unauthorized Signed-In User**: Authenticated user not in `/api_access` attempting `LIST /clauses`.
+5. **Self-Assigned API Access**: Non-owner attempting `CREATE /api_access/$(uid)`.
+6. **Access List Scraping**: Authorized bot attempting `LIST /api_access` or `GET /api_access/other-uid`.
+7. **Read-Only Bot Escalation**: Bot with `role == 'read_only'` attempting `CREATE` or `UPDATE` on `/clauses`.
+8. **Revoked Bot Access**: Bot with `active == false` attempting `GET /clauses/71`.
+9. **Missing rev + 1 Increment**: Authorized client (owner or bot) attempting `UPDATE /clauses/71` with `rev == existing.rev` (silent overwrite attempt).
+10. **Client-Forged Timestamp**: Authorized client attempting `UPDATE /clauses/71` with client `updatedAt != request.time`.
+11. **Premature Physical Delete (< 30 days)**: Authorized client attempting `DELETE /clauses/71` when `deleted == false` or `deletedAt` is newer than 30 days.
+12. **Schema Tampering**: Any client (including owner or bot) attempting `CREATE`, `UPDATE`, or `DELETE` on `/meta/schema`.

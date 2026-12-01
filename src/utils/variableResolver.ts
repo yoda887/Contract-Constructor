@@ -485,6 +485,15 @@ export function evaluateConditionExpression(
 ): boolean {
   if (!exprStr) return false;
   const trimmed = exprStr.trim();
+  if (!trimmed) return false;
+
+  // Support compound OR (||) and AND (&&) conditions (e.g. from XML <condition> imports)
+  if (trimmed.includes('||')) {
+    return trimmed.split('||').some(part => evaluateConditionExpression(part, customVariables, doc));
+  }
+  if (trimmed.includes('&&')) {
+    return trimmed.split('&&').every(part => evaluateConditionExpression(part, customVariables, doc));
+  }
   
   // Support Clause9 @assigned(...) function
   const isAssignedMatch = trimmed.match(/^@assigned\(([^)]+)\)$/i);
@@ -752,20 +761,28 @@ export function alignPartyVariablesWithPreamble(doc: ContractDocument): Record<s
 export function extractAllVariablesFromDocument(doc: ContractDocument): VariableDescriptor[] {
   const foundMap: Record<string, { count: number }> = {};
 
-  // Scan clauses content
+  // Scan clauses titles & content (excluding [ref:...] and [a|b] variants)
   doc.clauses.forEach(clause => {
-    const text = (clause.contentRu || '') + ' ' + (clause.contentEn || '');
-    const matches = text.match(/\[([^\]]+)\]/g);
-    if (matches) {
-      matches.forEach(m => {
+    const parts = [
+      clause.titleRu,
+      clause.contentRu,
+      clause.titleEn,
+      clause.contentEn,
+      clause.titleUk,
+      clause.contentUk,
+    ];
+    for (const part of parts) {
+      if (!part) continue;
+      const matches = part.match(/\[([^\[\]]+)\]/g);
+      if (!matches) continue;
+      for (const m of matches) {
         const key = m.slice(1, -1).trim();
-        if (key) {
-          if (!foundMap[key]) {
-            foundMap[key] = { count: 0 };
-          }
-          foundMap[key].count += 1;
+        if (!key || /^ref\s*:/i.test(key) || key.startsWith('#') || key.includes('|')) continue;
+        if (!foundMap[key]) {
+          foundMap[key] = { count: 0 };
         }
-      });
+        foundMap[key].count += 1;
+      }
     }
   });
 
@@ -824,23 +841,35 @@ export function extractAllVariablesFromDocument(doc: ContractDocument): Variable
 /**
  * Checks if a clause is enabled/rendered under the current document context conditions
  */
-export function isClauseRendered(clause: Clause, doc: ContractDocument): boolean {
+export function isClauseRendered(
+  clause: Clause,
+  doc: ContractDocument,
+  visited: Set<string> = new Set()
+): boolean {
+  if (clause.id && visited.has(clause.id)) {
+    return true;
+  }
+  if (clause.id) {
+    visited.add(clause.id);
+  }
+
   // Check Clause9 specific enabled condition (such as @assigned)
-  if (clause.enabledCondition) {
+  if (clause.enabledCondition && clause.enabledCondition.trim()) {
     const met = evaluateConditionExpression(clause.enabledCondition, doc.customVariables || {}, doc);
     if (!met) return false;
   }
   
   // Check standard rule condition
-  if (clause.conditionRule) {
+  if (clause.conditionRule && clause.conditionRule.trim()) {
     const met = evaluateConditionExpression(clause.conditionRule, doc.customVariables || {}, doc);
     if (!met) return false;
   }
   
-  // Check parent Master clause dependency
-  if (clause.dependsOnClauseId) {
-    const parentClause = doc.clauses.find(c => c.id === clause.dependsOnClauseId);
-    if (!parentClause || !isClauseRendered(parentClause, doc)) {
+  // Check parent Master clause dependency (match by instance id OR libraryClauseId)
+  if (clause.dependsOnClauseId && clause.dependsOnClauseId.trim()) {
+    const depId = clause.dependsOnClauseId.trim();
+    const parentClause = doc.clauses.find(c => c.id === depId || c.libraryClauseId === depId);
+    if (!parentClause || !isClauseRendered(parentClause, doc, visited)) {
       return false;
     }
   }
@@ -848,23 +877,34 @@ export function isClauseRendered(clause: Clause, doc: ContractDocument): boolean
   return true;
 }
 
+export interface ExpandedClauseItem {
+  clause: Clause;
+  instanceIndex: number;
+  totalInstances: number;
+  resolvedTextRu: string;
+  resolvedTextEn?: string;
+  isConditionMet: boolean;
+}
+
 /**
  * Returns the fully expanded list of clause instances including repeated clauses
  */
-export function getExpandedRenderedClauses(doc: ContractDocument) {
-  const result: {
-    clause: Clause;
-    instanceIndex: number;
-    totalInstances: number;
-    resolvedTextRu: string;
-    resolvedTextEn?: string;
-  }[] = [];
+export function getExpandedRenderedClauses(
+  doc: ContractDocument,
+  options?: { includeDisabled?: boolean }
+): ExpandedClauseItem[] {
+  const result: ExpandedClauseItem[] = [];
+  if (!doc || !doc.clauses) return result;
   
   doc.clauses.forEach(clause => {
-    // First check if clause is enabled
-    if (!isClauseRendered(clause, doc)) {
+    const isConditionMet = isClauseRendered(clause, doc);
+    
+    // In preview / export mode (options?.includeDisabled not true), filter out disabled clauses
+    if (!isConditionMet && !options?.includeDisabled) {
       return;
     }
+
+    const rawRu = clause.contentRu || clause.contentEn || clause.contentUk || '';
     
     const repeatField = clause.repeatClauseField;
     if (repeatField) {
@@ -894,7 +934,7 @@ export function getExpandedRenderedClauses(doc: ContractDocument) {
           customVariables: localVars
         };
         
-        const textRu = resolveDocumentText(clause.contentRu, tempDoc);
+        const textRu = resolveDocumentText(rawRu, tempDoc);
         const textEn = clause.contentEn ? resolveDocumentText(clause.contentEn, tempDoc) : undefined;
         
         result.push({
@@ -902,11 +942,12 @@ export function getExpandedRenderedClauses(doc: ContractDocument) {
           instanceIndex: idx,
           totalInstances: valuesList!.length,
           resolvedTextRu: textRu,
-          resolvedTextEn: textEn
+          resolvedTextEn: textEn,
+          isConditionMet
         });
       });
     } else {
-      const textRu = resolveDocumentText(clause.contentRu, doc);
+      const textRu = resolveDocumentText(rawRu, doc);
       const textEn = clause.contentEn ? resolveDocumentText(clause.contentEn, doc) : undefined;
       
       result.push({
@@ -914,10 +955,12 @@ export function getExpandedRenderedClauses(doc: ContractDocument) {
         instanceIndex: 0,
         totalInstances: 1,
         resolvedTextRu: textRu,
-        resolvedTextEn: textEn
+        resolvedTextEn: textEn,
+        isConditionMet
       });
     }
   });
   
   return result;
 }
+

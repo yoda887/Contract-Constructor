@@ -47,12 +47,12 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
-  const expandedItems = getExpandedRenderedClauses(document);
+  const expandedItems = getExpandedRenderedClauses(document, { includeDisabled: !readOnly });
   const clausesForNumbering = expandedItems.map(item => {
     const cl = { ...item.clause };
     if (item.totalInstances > 1) {
       cl.id = `${item.clause.id}-repeat-${item.instanceIndex}`;
-      cl.titleRu = `${item.clause.titleRu} (${item.instanceIndex + 1})`;
+      cl.titleRu = `${item.clause.titleRu || item.clause.titleEn || item.clause.name} (${item.instanceIndex + 1})`;
       if (cl.titleEn) cl.titleEn = `${item.clause.titleEn} (${item.instanceIndex + 1})`;
     }
     return cl;
@@ -91,15 +91,15 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/90 p-8 sm:p-12 min-h-[900px] font-contract-serif text-slate-900 text-[14.5px] leading-relaxed space-y-6 transition-all duration-200">
+    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/90 p-8 sm:p-12 min-h-[900px] contract-paper font-contract-serif text-slate-900 text-[14px] leading-[1.5] space-y-6 transition-all duration-200">
       
       {/* HEADER */}
       {document.printTitle !== false && (
-        <div className="text-center space-y-2 border-b border-slate-200/80 pb-6 font-ui-sans">
-          <h2 className="text-xl font-extrabold tracking-tight text-slate-900 uppercase">
+        <div className="text-center space-y-2 border-b border-slate-200/80 pb-6 font-contract-serif">
+          <h2 className="text-[14px] font-extrabold tracking-tight text-slate-900 uppercase">
             {document.title}
           </h2>
-          <div className="flex justify-between items-center text-xs text-slate-500 font-semibold pt-2">
+          <div className="flex justify-between items-center text-[14px] text-slate-700 font-semibold pt-2 font-contract-serif">
             <span>
               <EditableVariableSpan
                 varKey="Город"
@@ -120,7 +120,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
 
       {/* PREAMBLE (Only if showSystemPreamble is true) */}
       {document.showSystemPreamble === true && (
-        <div className="text-justify text-xs leading-relaxed text-slate-800 font-sans border-b border-slate-100 pb-4">
+        <div className="text-justify text-[14px] leading-[1.5] text-slate-800 font-contract-serif border-b border-slate-100 pb-4">
           <p>
             <strong className="font-bold text-slate-900">{document.partyA.name}</strong> ({document.partyA.role}), в лице{' '}
             <EditableVariableSpan
@@ -156,7 +156,8 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                 const clauseLevel = clause.level || 0;
                 const isFormatAsTitle = clause.formatAsTitle;
                 const isTitleVisible = isClauseTitleVisible(clause, document.includeTitleInClause) && !isFormatAsTitle;
-                const title = isFormatAsTitle ? '' : getClauseTitle(clause, document.includeTitleInClause);
+                const title = isFormatAsTitle ? '' : getClauseTitle(clause, document.includeTitleInClause, 'ru');
+                const titleEn = isFormatAsTitle ? '' : getClauseTitle(clause, document.includeTitleInClause, 'en');
                 const isSelected = !readOnly && selectedClauseId === clause.id;
 
                 const isDragging = !readOnly && draggedIdx === idx;
@@ -234,9 +235,18 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                         </div>
                       )}
 
-                      {/* Origin and repeats visual metadata tag indicators */}
+                      {/* Origin, condition and repeats visual metadata tag indicators */}
                       {!readOnly && (
                         <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] select-none pb-1 font-ui-sans">
+                          {!item.isConditionMet && (
+                            <span 
+                              className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold border border-amber-300 shadow-2xs"
+                              title={`Условие: "${clause.conditionRule || clause.enabledCondition || 'Зависит от мастер-пункта'}" — пункт временно не активен при текущих ответах Q&A`}
+                            >
+                              <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
+                              <span>Условие не выполнено ({clause.conditionRule || clause.enabledCondition || 'зависимость'})</span>
+                            </span>
+                          )}
                           {Boolean(clause.isAdHoc || clause.id?.startsWith('adhoc-') || clause.isLinkedToLibrary === false) ? (
                             <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold border border-amber-200/80 shadow-2xs" title="Автономный пункт (Ad-hoc) — редактируется свободно прямо в шаблоне">
                               <Edit3 className="w-3 h-3 text-amber-600 shrink-0" />
@@ -274,9 +284,9 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                       )}
 
                       {isFormatAsTitle ? (
-                        <div className="text-center font-black text-slate-900 text-sm tracking-wide uppercase border-b border-slate-100 pb-2">
+                        <div className="text-center font-bold text-slate-900 text-[14px] leading-[1.5] tracking-wide uppercase border-b border-slate-100 pb-2">
                           <HighlightedClauseText
-                            text={clause.contentRu}
+                            text={clause.contentRu || clause.contentEn || clause.contentUk || ''}
                             document={tempDoc}
                             prefix={null}
                             clauseNum={''}
@@ -288,57 +298,82 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                         </div>
                       ) : (
                         <>
-                          {title ? (
-                            <h3 
-                              className={`clause-title font-extrabold text-xs text-slate-900 uppercase tracking-wide ${clauseLevel > 0 ? `level-${Math.min(clauseLevel, 4)}` : 'level-0'}`}
-                              style={{
-                                paddingLeft: clauseLevel > 0 ? `calc(var(--clause-indent-unit, 24px) * ${clauseLevel})` : undefined
-                              }}
-                            >
-                              {num ? `${num}. ` : ''}{title}
-                            </h3>
-                          ) : null}
-
                           {document.bilingual ? (
-                            <div className="grid grid-cols-2 gap-4 text-xs font-serif pt-0.5">
-                              <div className="text-justify border-r border-slate-100 pr-3 leading-relaxed text-slate-800">
-                                <HighlightedClauseText
-                                  text={clause.contentRu}
-                                  document={tempDoc}
-                                  prefix={!title && num ? <span className="font-bold">{num}. </span> : null}
-                                  clauseNum={num}
-                                  hasTitle={Boolean(title)}
-                                  disableAutoSubnumbers={clause.noAutoSubnumbers}
-                                  clauseLevel={clauseLevel}
-                                  onVariableChange={onVariableChange}
-                                />
+                            <>
+                              {(title || titleEn) ? (
+                                <div className="grid grid-cols-2 gap-4 tracking-wide pb-1">
+                                  <h3 
+                                    className={`clause-title font-bold text-[14px] leading-[1.5] text-slate-900 uppercase ${clauseLevel > 0 ? `level-${Math.min(clauseLevel, 4)}` : 'level-0'}`}
+                                    style={{
+                                      paddingLeft: clauseLevel > 0 ? `calc(var(--clause-indent-unit, 24px) * ${clauseLevel})` : undefined
+                                    }}
+                                  >
+                                    {title ? `${num ? `${num}. ` : ''}${title}` : ''}
+                                  </h3>
+                                  <h3 
+                                    className={`clause-title font-bold text-[14px] leading-[1.5] text-slate-900 uppercase italic ${clauseLevel > 0 ? `level-${Math.min(clauseLevel, 4)}` : 'level-0'}`}
+                                    style={{
+                                      paddingLeft: clauseLevel > 0 ? `calc(var(--clause-indent-unit, 24px) * ${clauseLevel})` : undefined
+                                    }}
+                                  >
+                                    {titleEn ? `${num ? `${num}. ` : ''}${titleEn}` : ''}
+                                  </h3>
+                                </div>
+                              ) : null}
+
+                              <div className="grid grid-cols-2 gap-4 text-[14px] leading-[1.5] font-contract-serif pt-0.5">
+                                <div className="text-justify border-r border-slate-100 pr-3 leading-[1.5] text-slate-800">
+                                  <HighlightedClauseText
+                                    text={clause.contentRu || clause.contentEn || clause.contentUk || ''}
+                                    document={tempDoc}
+                                    prefix={!title && num ? <span className="font-bold">{num}. </span> : null}
+                                    clauseNum={num}
+                                    hasTitle={Boolean(title)}
+                                    disableAutoSubnumbers={clause.noAutoSubnumbers}
+                                    clauseLevel={clauseLevel}
+                                    onVariableChange={onVariableChange}
+                                  />
+                                </div>
+                                <div className="text-justify text-slate-600 italic leading-[1.5]">
+                                  <HighlightedClauseText
+                                    text={clause.contentEn || 'English translation pending...'}
+                                    document={tempDoc}
+                                    prefix={!titleEn && num ? <span className="font-bold">{num}. </span> : null}
+                                    clauseNum={num}
+                                    hasTitle={Boolean(titleEn)}
+                                    disableAutoSubnumbers={clause.noAutoSubnumbers}
+                                    clauseLevel={clauseLevel}
+                                    onVariableChange={onVariableChange}
+                                  />
+                                </div>
                               </div>
-                              <div className="text-justify text-slate-600 italic leading-relaxed">
-                                <HighlightedClauseText
-                                  text={clause.contentEn || 'English translation pending...'}
-                                  document={tempDoc}
-                                  prefix={!title && num ? <span className="font-bold">{num}. </span> : null}
-                                  clauseNum={num}
-                                  hasTitle={Boolean(title)}
-                                  disableAutoSubnumbers={clause.noAutoSubnumbers}
-                                  clauseLevel={clauseLevel}
-                                  onVariableChange={onVariableChange}
-                                />
-                              </div>
-                            </div>
+                            </>
                           ) : (
-                            <div className="clause-content text-xs text-justify leading-relaxed text-slate-800 font-serif">
-                              <HighlightedClauseText
-                                text={clause.contentRu}
-                                document={tempDoc}
-                                prefix={!title && num ? <span className="font-bold">{num}. </span> : null}
-                                clauseNum={num}
-                                hasTitle={Boolean(title)}
-                                disableAutoSubnumbers={clause.noAutoSubnumbers}
-                                clauseLevel={clauseLevel}
-                                onVariableChange={onVariableChange}
-                              />
-                            </div>
+                            <>
+                              {title ? (
+                                <h3 
+                                  className={`clause-title font-bold text-[14px] leading-[1.5] text-slate-900 uppercase tracking-wide ${clauseLevel > 0 ? `level-${Math.min(clauseLevel, 4)}` : 'level-0'}`}
+                                  style={{
+                                    paddingLeft: clauseLevel > 0 ? `calc(var(--clause-indent-unit, 24px) * ${clauseLevel})` : undefined
+                                  }}
+                                >
+                                  {num ? `${num}. ` : ''}{title}
+                                </h3>
+                              ) : null}
+
+                              <div className="clause-content text-[14px] text-justify leading-[1.5] text-slate-800 font-contract-serif">
+                                <HighlightedClauseText
+                                  text={clause.contentRu || clause.contentEn || clause.contentUk || ''}
+                                  document={tempDoc}
+                                  prefix={!title && num ? <span className="font-bold">{num}. </span> : null}
+                                  clauseNum={num}
+                                  hasTitle={Boolean(title)}
+                                  disableAutoSubnumbers={clause.noAutoSubnumbers}
+                                  clauseLevel={clauseLevel}
+                                  onVariableChange={onVariableChange}
+                                />
+                              </div>
+                            </>
                           )}
                         </>
                       )}
@@ -460,7 +495,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
         c.contentRu?.includes('|||') ||
         (c.category === 'Реквизиты' || (c.titleRu && (c.titleRu.toLowerCase().includes('реквизит') || c.titleRu.toLowerCase().includes('подпис'))))
       ) && (
-        <div className="pt-8 border-t border-slate-200 grid grid-cols-2 gap-6 text-[11px] font-sans text-slate-800">
+        <div className="pt-8 border-t border-slate-200 grid grid-cols-2 gap-6 text-[14px] font-contract-serif leading-[1.5] text-slate-800">
           <div className="space-y-1.5">
             <h4 className="font-bold uppercase text-slate-900 border-b pb-1 border-slate-200">
               {document.partyA.role.toUpperCase()}

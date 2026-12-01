@@ -1,4 +1,5 @@
 import { Clause } from '../types';
+import { isPipeTableLine } from './clauseTables';
 
 /**
  * Computes hierarchical numbering (e.g., "1", "1.1", "1.1.1", "2", "2.1")
@@ -65,8 +66,8 @@ export function getHierarchicalNumber(
           }
           cleanLine = cleanLine.trimStart();
 
-          // Skip lines marked with ~ (no numbering) or lines with existing custom prefix
-          if (cleanLine.startsWith('~')) continue;
+          // Skip lines marked with ~ (no numbering), pipe-table rows, or lines with existing custom prefix
+          if (cleanLine.startsWith('~') || isPipeTableLine(cleanLine)) continue;
           const hasPrefix = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/.test(cleanLine);
           if (hasPrefix) continue;
 
@@ -128,7 +129,7 @@ export function getHierarchicalNumber(
           }
           cleanLine = cleanLine.trimStart();
 
-          if (cleanLine.startsWith('~')) continue;
+          if (cleanLine.startsWith('~') || isPipeTableLine(cleanLine)) continue;
           const hasPrefix = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/.test(cleanLine);
           if (hasPrefix) continue;
 
@@ -174,9 +175,16 @@ export function isClauseTitleVisible(clause: Clause, defaultIncludeTitle: boolea
 /**
  * Gets the title text for a clause if visible, otherwise empty string.
  */
-export function getClauseTitle(clause: Clause, defaultIncludeTitle: boolean = true): string {
+export function getClauseTitle(
+  clause: Clause,
+  defaultIncludeTitle: boolean = true,
+  lang: 'ru' | 'en' = 'ru'
+): string {
   if (!isClauseTitleVisible(clause, defaultIncludeTitle)) {
     return '';
+  }
+  if (lang === 'en') {
+    return clause.titleEn || clause.titleRu || clause.name || '';
   }
   return clause.titleRu || clause.name || '';
 }
@@ -215,6 +223,11 @@ export function formatContentWithSubnumbers(
         cleanLine = cleanLine.substring(2);
       }
       cleanLine = cleanLine.trimStart();
+
+      // Keep pipe-table rows intact without auto-numbering
+      if (isPipeTableLine(cleanLine)) {
+        return rawLine.trim();
+      }
 
       // Check for explicit unnumbered paragraph marker: ~ or ~\s
       if (cleanLine.startsWith('~')) {
@@ -325,7 +338,7 @@ export function extractClauseSubItems(
     const bookmarkName = bookmarkMatch ? bookmarkMatch[1] : undefined;
     const cleanWithoutBookmark = cleanLine.replace(/\{#[a-zA-Z0-9_\-]+\}/g, '').trim();
 
-    if (cleanWithoutBookmark.startsWith('~')) {
+    if (cleanWithoutBookmark.startsWith('~') || isPipeTableLine(cleanWithoutBookmark)) {
       return;
     }
 

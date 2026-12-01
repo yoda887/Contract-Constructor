@@ -1,14 +1,16 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { initializeFirestore, getFirestore } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
+import { initializeFirestore, getFirestore, doc, getDocFromServer } from "firebase/firestore";
 import firebaseConfigData from "../../firebase-applet-config.json";
 
-const firebaseConfig = {
+export const firebaseConfig = {
   apiKey: firebaseConfigData.apiKey,
   authDomain: firebaseConfigData.authDomain,
   projectId: firebaseConfigData.projectId,
   storageBucket: firebaseConfigData.storageBucket,
   messagingSenderId: firebaseConfigData.messagingSenderId,
   appId: firebaseConfigData.appId,
+  firestoreDatabaseId: firebaseConfigData.firestoreDatabaseId,
 };
 
 // Initialize Firebase
@@ -27,4 +29,18 @@ try {
 }
 
 export const db = firestoreDb;
+export const auth = getAuth(app);
+
+// Validate connection to Firestore on startup
+async function testConnection() {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error("Please check your Firebase configuration.");
+    }
+  }
+}
+testConnection();
+
 export default app;

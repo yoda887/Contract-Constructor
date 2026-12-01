@@ -1,5 +1,5 @@
 import React from 'react';
-import { FileText, Layers, CloudCheck, Maximize2, Minimize2 } from 'lucide-react';
+import { FileText, Layers, CloudCheck, Maximize2, Minimize2, KeyRound, LogOut, Database } from 'lucide-react';
 import { ContractDocument } from '../../types';
 
 interface HeaderProps {
@@ -12,13 +12,23 @@ interface HeaderProps {
   showToast?: (msg: string) => void;
   isZenMode?: boolean;
   onToggleZenMode?: () => void;
+  userEmail?: string | null;
+  isOwnerAdmin?: boolean;
+  onOpenApiAccessModal?: () => void;
+  onOpenMigrationModal?: () => void;
+  onLogout?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   mainMode,
   onModeChange,
   isZenMode = false,
-  onToggleZenMode
+  onToggleZenMode,
+  userEmail,
+  isOwnerAdmin = false,
+  onOpenApiAccessModal,
+  onOpenMigrationModal,
+  onLogout
 }) => {
   return (
     <header className="bg-slate-900 text-white border-b border-slate-800 shadow-sm shrink-0 font-ui-sans">
@@ -75,31 +85,69 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         </div>
 
-        {/* ZEN MODE TOGGLE BUTTON */}
-        {onToggleZenMode && (
-          <button
-            type="button"
-            onClick={onToggleZenMode}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer border ${
-              isZenMode
-                ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-sm'
-                : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 border-slate-700'
-            }`}
-            title={isZenMode ? "Выйти из режима фокуса (Zen Mode)" : "Развернуть лист договора на весь экран (Zen Mode)"}
-          >
-            {isZenMode ? (
-              <>
-                <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
-                <span>Обычный режим</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="w-3.5 h-3.5 text-slate-300" />
-                <span className="hidden md:inline">Zen Mode</span>
-              </>
-            )}
-          </button>
-        )}
+        {/* RIGHT CONTROLS: MIGRATION, API ACCESS, ZEN MODE, ACCOUNT */}
+        <div className="flex items-center space-x-2">
+          {isOwnerAdmin && onOpenMigrationModal && (
+            <button
+              type="button"
+              onClick={onOpenMigrationModal}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer border bg-slate-800 text-emerald-300 hover:text-white hover:bg-slate-700 border-slate-700"
+              title="Резервная копия и миграция Firestore на Schema v2 (ClauseBuddy)"
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Миграция v2</span>
+            </button>
+          )}
+
+          {isOwnerAdmin && onOpenApiAccessModal && (
+            <button
+              type="button"
+              onClick={onOpenApiAccessModal}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer border bg-slate-800 text-blue-300 hover:text-white hover:bg-slate-700 border-slate-700"
+              title="Управление API доступом и ботами"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">API доступ</span>
+            </button>
+          )}
+
+          {onToggleZenMode && (
+            <button
+              type="button"
+              onClick={onToggleZenMode}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-2 cursor-pointer border ${
+                isZenMode
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-400/50 shadow-sm'
+                  : 'bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 border-slate-700'
+              }`}
+              title={isZenMode ? "Выйти из режима фокуса (Zen Mode)" : "Развернуть лист договора на весь экран (Zen Mode)"}
+            >
+              {isZenMode ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Обычный режим</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5 text-slate-300" />
+                  <span className="hidden md:inline">Zen Mode</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="px-2.5 py-1.5 rounded-xl text-xs font-medium transition-all flex items-center space-x-1.5 cursor-pointer border bg-slate-800/80 text-slate-300 hover:text-white hover:bg-rose-600/80 hover:border-rose-500 border-slate-700"
+              title={userEmail ? `Выйти (${userEmail})` : 'Выйти из аккаунта'}
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline max-w-[140px] truncate">{userEmail || 'Выйти'}</span>
+            </button>
+          )}
+        </div>
 
       </div>
     </header>

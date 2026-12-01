@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { BookOpen, GitFork, Minimize2 } from 'lucide-react';
+import { AlertTriangle, BookOpen, GitFork, Minimize2 } from 'lucide-react';
 import { useContractManager } from './hooks/useContractManager';
 import { Header } from './components/common/Header';
 import { ToastContainer } from './components/common/ToastContainer';
@@ -13,9 +13,19 @@ import { ClauseEditModal } from './components/modals/ClauseEditModal';
 import { TemplateManagerModal } from './components/modals/TemplateManagerModal';
 import { InsertClauseModal } from './components/modals/InsertClauseModal';
 import { DocxImportModal } from './components/modals/DocxImportModal';
+import { XmlImportModal } from './components/modals/XmlImportModal';
+import { ApiAccessModal } from './components/modals/ApiAccessModal';
+import { ConflictModal } from './components/modals/ConflictModal';
+import { TrashModal } from './components/modals/TrashModal';
+import { MigrationModal } from './components/modals/MigrationModal';
+import { LoginScreen } from './components/auth/LoginScreen';
+import { useAuth } from './contexts/AuthContext';
 import { Clause, SampleTemplate } from './types';
+import { exportClausesToXml } from './services/xmlImportService';
 
 export default function App() {
+  const { user, isAuthReady, isOwnerAdmin, isAuthorized, logout } = useAuth();
+
   const {
     mainMode,
     setActiveMainMode,
@@ -27,8 +37,15 @@ export default function App() {
     document,
     setDocument,
     folders,
+    deletedFolders,
     clauses,
-    setClauses,
+    deletedClauses,
+    schemaWarning,
+    activeConflict,
+    setActiveConflict,
+    handleResolveConflictTakeRemote,
+    handleResolveConflictOverwrite,
+    handleResolveConflictSaveCopy,
     selectedFolderId,
     setSelectedFolderId,
     selectedCategory,
@@ -65,18 +82,28 @@ export default function App() {
     handleSaveClauseToLibrary,
     handleSaveClauseToDocument,
     handleDeleteClauseFromLibrary,
-    handleToggleFavorite,
+    handleCreateFolder,
+    handleRenameFolder,
+    handleDeleteFolderCascade,
+    handleReorderLibraryClause,
+    handleRestoreTrashGroup,
+    handlePurgeTrashItem,
+    handlePurgeAllExpired,
     handleRunAudit,
     handleSaveTemplate,
     handleDeleteTemplate,
     handleSaveCurrentDocToActiveTemplate,
     handleConvertClauseToAdHoc
-  } = useContractManager();
+  } = useContractManager(isAuthReady && isAuthorized);
 
   // Modals visibility state
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [templateModalMode, setTemplateModalMode] = useState<'select' | 'create'>('select');
   const [showDocxImportModal, setShowDocxImportModal] = useState(false);
+  const [showXmlImportModal, setShowXmlImportModal] = useState(false);
+  const [showApiAccessModal, setShowApiAccessModal] = useState(false);
+  const [showTrashModal, setShowTrashModal] = useState(false);
+  const [showMigrationModal, setShowMigrationModal] = useState(false);
   const [showInsertClauseModal, setShowInsertClauseModal] = useState(false);
   const [clauseToInsert, setClauseToInsert] = useState<Clause | null>(null);
   const [editModalTarget, setEditModalTarget] = useState<'library' | 'document'>('document');
@@ -177,6 +204,26 @@ export default function App() {
     );
   };
 
+  // Export library clauses and folders to XML matching clauses.xml structure
+  const handleExportXml = () => {
+    try {
+      const xml = exportClausesToXml(folders, clauses, { rootName: 'Boiler Plate' });
+      const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = window.document.createElement('a');
+      a.href = url;
+      a.download = 'clauses.xml';
+      window.document.body.appendChild(a);
+      a.click();
+      window.document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Экспортировано ${clauses.length} клауз в clauses.xml`);
+    } catch (err) {
+      console.error('XML Export Error:', err);
+      showToast('Не удалось экспортировать XML');
+    }
+  };
+
   // AI AutoFill mock generator for demo
   const handleAutoFillAI = () => {
     const sampleValues: Record<string, any> = {
@@ -221,11 +268,16 @@ export default function App() {
 
     // 2. Add clause with title formatting adjustments and linking configuration
     const isLinked = settings.isLinkedToLibrary !== false;
+    const fallbackTitle = clause.titleRu || clause.titleEn || clause.titleUk || clause.name;
+    const fallbackContent = clause.contentRu || clause.contentEn || clause.contentUk || '';
+
     const modifiedClause: Clause = {
       ...clause,
-      titleRu: settings.showTitle ? (clause.titleRu || clause.name) : '',
-      titleUk: settings.showTitle ? (clause.titleUk || clause.name) : '',
-      titleEn: settings.showTitle ? (clause.titleEn || clause.name) : '',
+      titleRu: settings.showTitle ? (clause.titleRu || fallbackTitle) : '',
+      titleUk: settings.showTitle ? (clause.titleUk || fallbackTitle) : '',
+      titleEn: settings.showTitle ? (clause.titleEn || fallbackTitle) : '',
+      contentRu: clause.contentRu || fallbackContent,
+      contentEn: clause.contentEn || fallbackContent,
       isLinkedToLibrary: isLinked,
       libraryClauseId: isLinked ? clause.id : undefined,
       isAdHoc: !isLinked
@@ -273,6 +325,10 @@ export default function App() {
 
   const documentClauseIds = document.clauses.map(c => c.id);
 
+  if (!isAuthReady || !user || !isAuthorized) {
+    return <LoginScreen />;
+  }
+
   return (
     <div className="h-screen overflow-hidden bg-slate-100 flex flex-col font-ui-sans text-slate-900 antialiased selection:bg-blue-500 selection:text-white">
       
@@ -290,7 +346,19 @@ export default function App() {
         showToast={showToast}
         isZenMode={isZenMode}
         onToggleZenMode={() => setIsZenMode(!isZenMode)}
+        userEmail={user.email}
+        isOwnerAdmin={isOwnerAdmin}
+        onOpenApiAccessModal={() => setShowApiAccessModal(true)}
+        onOpenMigrationModal={() => setShowMigrationModal(true)}
+        onLogout={logout}
       />
+
+      {schemaWarning && (
+        <div className="bg-amber-500 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 shrink-0">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{schemaWarning}</span>
+        </div>
+      )}
 
       {/* MAIN FLEX WORKSPACE WITH RESIZABLE SPLITTER */}
       <main
@@ -325,6 +393,7 @@ export default function App() {
             onAddClause={handleStartCreateClause}
             selectedClause={selectedClauseInDoc}
             selectedClauseNumber={selectedClauseNumber}
+            includeDisabledClauses={mainMode === 'drafting'}
             showToast={showToast}
           />
           <div className="flex-1 overflow-y-auto pr-1">
@@ -445,6 +514,7 @@ export default function App() {
                     <ClauseLibrary
                       clauses={clauses}
                       folders={folders}
+                      trashCount={deletedFolders.length + deletedClauses.length}
                       documentClauseIds={documentClauseIds}
                       selectedCategory={selectedCategory}
                       onSelectCategory={setSelectedCategory}
@@ -465,11 +535,18 @@ export default function App() {
                         setShowEditModal(true);
                       }}
                       onDeleteClause={handleDeleteClauseFromLibrary}
+                      onCreateFolder={handleCreateFolder}
+                      onRenameFolder={handleRenameFolder}
+                      onDeleteFolder={handleDeleteFolderCascade}
+                      onReorderLibraryClause={handleReorderLibraryClause}
+                      onOpenTrashModal={() => setShowTrashModal(true)}
                       onOpenNewClauseModal={() => {
                         setClauseToEdit(null);
                         setEditModalTarget('library');
                         setShowEditModal(true);
                       }}
+                      onOpenXmlImportModal={() => setShowXmlImportModal(true)}
+                      onExportXml={handleExportXml}
                     />
                   ) : (
                     <TemplateClauseEditor
@@ -567,6 +644,12 @@ export default function App() {
         showToast={showToast}
       />
 
+      <XmlImportModal
+        isOpen={showXmlImportModal}
+        onClose={() => setShowXmlImportModal(false)}
+        showToast={showToast}
+      />
+
       <InsertClauseModal
         isOpen={showInsertClauseModal}
         clause={clauseToInsert}
@@ -581,6 +664,41 @@ export default function App() {
         isOpen={showAuditModal}
         onClose={() => setShowAuditModal(false)}
         result={auditResult}
+      />
+
+      {isOwnerAdmin && (
+        <ApiAccessModal
+          isOpen={showApiAccessModal}
+          onClose={() => setShowApiAccessModal(false)}
+          showToast={showToast}
+        />
+      )}
+
+      {isOwnerAdmin && (
+        <MigrationModal
+          isOpen={showMigrationModal}
+          onClose={() => setShowMigrationModal(false)}
+          onExportXml={handleExportXml}
+          showToast={showToast}
+        />
+      )}
+
+      <TrashModal
+        isOpen={showTrashModal}
+        onClose={() => setShowTrashModal(false)}
+        deletedFolders={deletedFolders}
+        deletedClauses={deletedClauses}
+        onRestoreGroup={handleRestoreTrashGroup}
+        onPurgeItem={handlePurgeTrashItem}
+        onPurgeAllExpired={handlePurgeAllExpired}
+      />
+
+      <ConflictModal
+        conflict={activeConflict}
+        onTakeRemote={handleResolveConflictTakeRemote}
+        onOverwrite={handleResolveConflictOverwrite}
+        onSaveCopy={handleResolveConflictSaveCopy}
+        onCancel={() => setActiveConflict(null)}
       />
 
       <ToastContainer message={toastMessage} />

@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { ContractDocument, Clause, QuestionnaireAnswer } from '../../types';
 import { alignPartyVariablesWithPreamble } from '../../utils/variableResolver';
+import { extractClauseVariablesFromClause, extractClauseVariablesFromText } from '../../utils/clauseFields';
 import { PartyForm } from '../common/PartyForm';
 
 interface TemplateClauseEditorProps {
@@ -46,6 +47,10 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
   const [ruleVarOperator, setRuleVarOperator] = useState<string>('==');
   const [ruleVarValue, setRuleVarValue] = useState<string>('');
   const [ruleTargetClauseId, setRuleTargetClauseId] = useState<string>('');
+  const [editingRuleInfo, setEditingRuleInfo] = useState<{
+    originalClauseId: string;
+    originalType: 'clause' | 'variable';
+  } | null>(null);
 
   // --- QUESTION BUILDER STATE ---
   const [newQText, setNewQText] = useState('');
@@ -104,32 +109,18 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     document.clauses.forEach(clause => {
       const title = clause.titleRu || clause.name;
       
-      // Text variables
-      const matchesRu = (clause.contentRu || '').match(/\[([A-Za-z0-9_А-Яа-яЁё]+)\]/g) || [];
-      const matchesUk = (clause.contentUk || '').match(/\[([A-Za-z0-9_А-Яа-яЁё]+)\]/g) || [];
-      const matchesEn = (clause.contentEn || '').match(/\[([A-Za-z0-9_А-Яа-яЁё]+)\]/g) || [];
-      const allTextMatches = Array.from(new Set([...matchesRu, ...matchesUk, ...matchesEn]));
-
-      allTextMatches.forEach(m => {
-        const item = getOrCreate(m);
+      // Text variables strictly derived from titleRu/titleEn/contentRu/contentEn (+ Uk), excluding [ref:..] and [a|b]
+      const textVars = extractClauseVariablesFromClause(clause);
+      textVars.forEach(vName => {
+        const item = getOrCreate(vName);
         if (item && !item.clauseUsages.some(c => c.id === clause.id)) {
           item.clauseUsages.push({ id: clause.id, title });
         }
       });
 
-      // Declared variables
-      if (clause.variables) {
-        clause.variables.forEach(vName => {
-          const item = getOrCreate(vName);
-          if (item && !item.clauseUsages.some(c => c.id === clause.id)) {
-            item.clauseUsages.push({ id: clause.id, title });
-          }
-        });
-      }
-
       // Condition rules
       if (clause.conditionRule) {
-        const condMatches = clause.conditionRule.match(/\[([A-Za-z0-9_А-Яа-яЁё]+)\]/g) || [];
+        const condMatches = extractClauseVariablesFromText(clause.conditionRule);
         condMatches.forEach(m => {
           const item = getOrCreate(m);
           if (item && !item.conditionUsages.some(c => c.id === clause.id)) {
@@ -209,13 +200,14 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
     // 1. Update clauses
     const updatedClauses = document.clauses.map(clause => {
+      let titleRu = clause.titleRu ? clause.titleRu.replace(bracketOldRegex, `[${cleanNew}]`) : clause.titleRu;
+      let titleUk = clause.titleUk ? clause.titleUk.replace(bracketOldRegex, `[${cleanNew}]`) : clause.titleUk;
+      let titleEn = clause.titleEn ? clause.titleEn.replace(bracketOldRegex, `[${cleanNew}]`) : clause.titleEn;
       let contentRu = clause.contentRu ? clause.contentRu.replace(bracketOldRegex, `[${cleanNew}]`) : clause.contentRu;
       let contentUk = clause.contentUk ? clause.contentUk.replace(bracketOldRegex, `[${cleanNew}]`) : clause.contentUk;
       let contentEn = clause.contentEn ? clause.contentEn.replace(bracketOldRegex, `[${cleanNew}]`) : clause.contentEn;
 
       let conditionRule = clause.conditionRule ? clause.conditionRule.replace(bracketOldRegex, `[${cleanNew}]`) : clause.conditionRule;
-
-      let variables = clause.variables ? clause.variables.map(v => v.toUpperCase() === cleanOld ? cleanNew : v) : undefined;
 
       let questions = clause.questions ? clause.questions.map(q => {
         if (q.affectsVariable && q.affectsVariable.toUpperCase() === cleanOld) {
@@ -224,15 +216,19 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
         return q;
       }) : undefined;
 
-      return {
+      const updated: Clause = {
         ...clause,
+        titleRu,
+        titleUk,
+        titleEn,
         contentRu,
         contentUk,
         contentEn,
         conditionRule,
-        variables,
         questions
       };
+      updated.variables = extractClauseVariablesFromClause(updated);
+      return updated;
     });
 
     // 2. Update document questionnaire
@@ -313,12 +309,67 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     });
   };
 
-  // Add rule
+  // Start editing existing rule
+  const handleStartEditRule = (clause: Clause, type: 'clause' | 'variable') => {
+    setEditingRuleInfo({
+      originalClauseId: clause.id,
+      originalType: type
+    });
+
+    setRuleTargetClauseId(clause.id);
+    setRuleSourceType(type);
+
+    if (type === 'clause') {
+      setRuleSourceClauseId(clause.dependsOnClauseId || '');
+    } else {
+      const cond = clause.conditionRule || '';
+      const match = cond.match(/^\[([^\]]+)\]\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
+      if (match) {
+        setRuleVarName(match[1].trim());
+        setRuleVarOperator(match[2].trim());
+        let val = match[3].trim();
+        if ((val.startsWith("'") && val.endsWith("'")) || (val.startsWith('"') && val.endsWith('"'))) {
+          val = val.slice(1, -1);
+        }
+        setRuleVarValue(val);
+      } else {
+        const singleMatch = cond.match(/^\[([^\]]+)\]$/);
+        if (singleMatch) {
+          setRuleVarName(singleMatch[1].trim());
+          setRuleVarOperator('==');
+          setRuleVarValue('true');
+        } else {
+          setRuleVarName(cond);
+          setRuleVarOperator('==');
+          setRuleVarValue('');
+        }
+      }
+    }
+  };
+
+  const handleCancelEditRule = () => {
+    setEditingRuleInfo(null);
+    setRuleSourceClauseId('');
+    setRuleVarName('');
+    setRuleVarValue('');
+    setRuleTargetClauseId('');
+  };
+
+  // Add or update rule
   const handleAddRule = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ruleTargetClauseId) {
       if (showToast) showToast('Выберите целевую клаузу для применения правила');
       return;
+    }
+
+    // If editing and target clause changed, clear old rule from original clause
+    if (editingRuleInfo && editingRuleInfo.originalClauseId !== ruleTargetClauseId) {
+      if (editingRuleInfo.originalType === 'clause') {
+        handleUpdateClause(editingRuleInfo.originalClauseId, { dependsOnClauseId: undefined });
+      } else {
+        handleUpdateClause(editingRuleInfo.originalClauseId, { conditionRule: undefined });
+      }
     }
 
     if (ruleSourceType === 'clause') {
@@ -329,7 +380,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       handleUpdateClause(ruleTargetClauseId, {
         dependsOnClauseId: ruleSourceClauseId
       });
-      if (showToast) showToast('Зависимость между клаузами создана');
+      if (showToast) showToast(editingRuleInfo ? 'Зависимость между клаузами обновлена' : 'Зависимость между клаузами создана');
     } else {
       if (!ruleVarName.trim()) {
         if (showToast) showToast('Укажите имя переменной');
@@ -340,10 +391,11 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       handleUpdateClause(ruleTargetClauseId, {
         conditionRule: formattedRule
       });
-      if (showToast) showToast('Условие для клаузы сохранено');
+      if (showToast) showToast(editingRuleInfo ? 'Условие для клаузы обновлено' : 'Условие для клаузы сохранено');
     }
 
     // Reset inputs
+    setEditingRuleInfo(null);
     setRuleSourceClauseId('');
     setRuleVarName('');
     setRuleVarValue('');
@@ -623,12 +675,34 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             </div>
           </div>
 
-          {/* ADD NEW SCENARIO RULE FORM */}
-          <form onSubmit={handleAddRule} className="p-3.5 bg-white border border-purple-200 rounded-xl space-y-3 shadow-2xs">
-            <h4 className="font-bold text-xs text-purple-950 flex items-center space-x-1.5">
-              <Plus className="w-3.5 h-3.5 text-purple-600" />
-              <span>Создать правило сценария</span>
-            </h4>
+          {/* ADD / EDIT SCENARIO RULE FORM */}
+          <form onSubmit={handleAddRule} className={`p-3.5 bg-white border rounded-xl space-y-3 shadow-2xs transition-all ${
+            editingRuleInfo ? 'border-purple-400 ring-2 ring-purple-500/20' : 'border-purple-200'
+          }`}>
+            <div className="flex items-center justify-between">
+              <h4 className="font-bold text-xs text-purple-950 flex items-center space-x-1.5">
+                {editingRuleInfo ? (
+                  <>
+                    <Edit3 className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Редактировать правило сценария</span>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Создать правило сценария</span>
+                  </>
+                )}
+              </h4>
+              {editingRuleInfo && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditRule}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer"
+                >
+                  Отмена
+                </button>
+              )}
+            </div>
 
             {/* TYPE SWITCHER */}
             <div className="grid grid-cols-2 gap-2 text-xs">
@@ -769,7 +843,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
               className="w-full py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-lg transition-colors shadow-xs cursor-pointer flex items-center justify-center space-x-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Сохранить правило сценария</span>
+              <span>{editingRuleInfo ? 'Сохранить изменения в правиле' : 'Сохранить правило сценария'}</span>
             </button>
           </form>
 
@@ -802,14 +876,24 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                               <span className="text-amber-900 font-semibold">ВКЛ «{clause.titleRu || clause.name}»</span>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateClause(clause.id, { dependsOnClauseId: undefined })}
-                            className="text-slate-400 hover:text-red-600 p-1 cursor-pointer shrink-0"
-                            title="Удалить зависимость"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center space-x-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditRule(clause, 'clause')}
+                              className="text-slate-400 hover:text-purple-600 p-1 cursor-pointer"
+                              title="Редактировать зависимость"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateClause(clause.id, { dependsOnClauseId: undefined })}
+                              className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
+                              title="Удалить зависимость"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       )}
 
@@ -824,14 +908,24 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                               <span className="text-blue-900 font-semibold">ВКЛ «{clause.titleRu || clause.name}»</span>
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => handleUpdateClause(clause.id, { conditionRule: undefined })}
-                            className="text-slate-400 hover:text-red-600 p-1 cursor-pointer shrink-0"
-                            title="Удалить правило"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center space-x-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditRule(clause, 'variable')}
+                              className="text-slate-400 hover:text-purple-600 p-1 cursor-pointer"
+                              title="Редактировать правило"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleUpdateClause(clause.id, { conditionRule: undefined })}
+                              className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
+                              title="Удалить правило"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>

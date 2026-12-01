@@ -1,8 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, HelpCircle, Star, Trash2, GitBranch, ListOrdered, List, Indent, Outdent, ChevronDown, Columns2, Columns3, Split, Link2, Variable, Sparkles, Check } from 'lucide-react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { X, HelpCircle, Star, Trash2, GitBranch, ListOrdered, List, Indent, Outdent, ChevronDown, Columns2, Columns3, Split, Link2, Variable, Sparkles, Check, Plus, AlertTriangle } from 'lucide-react';
 import { Clause, FolderNode } from '../../types';
-import { generateUniqueClauseId } from '../../utils/idGenerator';
+import { generateRandomDocId, generateUniqueClauseId } from '../../utils/idGenerator';
+import { formatTimestampRu } from '../../services/firebaseService';
 import { getHierarchicalNumber, extractClauseSubItems, isClauseTitleVisible } from '../../utils/numbering';
+import { extractClauseVariablesFromClause, findOrphanedQuestions } from '../../utils/clauseFields';
 import { ClauseQuestionsModal } from './ClauseQuestionsModal';
 import { DslConditionBuilderModal } from './DslConditionBuilderModal';
 
@@ -11,9 +13,9 @@ interface ClauseEditModalProps {
   onClose: () => void;
   clause: Clause | null;
   folders: FolderNode[];
-  onSave: (clause: Clause) => void;
+  onSave: (clause: Clause, originalSnapshot?: Clause | null) => Promise<boolean | void> | boolean | void;
   targetMode?: 'library' | 'document';
-  onSaveToLibrary?: (clause: Clause) => void;
+  onSaveToLibrary?: (clause: Clause, originalSnapshot?: Clause | null) => Promise<boolean | void> | boolean | void;
   documentClauses?: Clause[];
 }
 
@@ -38,8 +40,19 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
     category: 'Поставка',
     folderId: '3',
     questions: [],
-    isFavorite: false
+    isFavorite: false,
+    conditionRule: '',
+    rate: '',
+    description: '',
+    tags: [],
+    keywords: [],
+    attributes: {},
+    comments: ''
   });
+  const [tagsInput, setTagsInput] = useState('');
+  const [keywordsInput, setKeywordsInput] = useState('');
+  const [newAttrName, setNewAttrName] = useState('');
+  const [newAttrValue, setNewAttrValue] = useState('');
 
   const [isQuestionsModalOpen, setIsQuestionsModalOpen] = useState(false);
   const [isDslBuilderOpen, setIsDslBuilderOpen] = useState(false);
@@ -48,6 +61,9 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
   const [showEnglishBody, setShowEnglishBody] = useState(false);
   const [locationMode, setLocationMode] = useState<'path' | 'tree'>('path');
   const [isTreeDropdownOpen, setIsTreeDropdownOpen] = useState(false);
+  // Default to raw plain-text textarea to guarantee byte-for-byte ClauseBuddy markup preservation (Section 5)
+  const [textEditorMode, setTextEditorMode] = useState<'rich' | 'plain'>('plain');
+  const [isSaving, setIsSaving] = useState(false);
 
   // Focus and Active Editor state for showing toolbar ONLY on focus
   const [activeEditor, setActiveEditor] = useState<'contentRu' | 'contentEn' | null>(null);
@@ -70,8 +86,16 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
 
   useEffect(() => {
     setSaveAlsoToLibrary(false);
+    setNewAttrName('');
+    setNewAttrValue('');
     if (clause) {
-      setForm(clause);
+      setForm({
+        ...clause,
+        // Always derive variables from current text (ClauseBuddy may have edited text without updating variables)
+        variables: extractClauseVariablesFromClause(clause),
+      });
+      setTagsInput((clause.tags || []).join(', '));
+      setKeywordsInput((clause.keywords || []).join(', '));
       setShowEnglishTitle(!!clause.titleEn);
       setShowEnglishBody(!!clause.contentEn);
     } else {
@@ -86,22 +110,38 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
           category: 'Общие условия',
           folderId: '3',
           isFavorite: false,
-          questions: []
+          questions: [],
+          conditionRule: '',
+          rate: '',
+          description: '',
+          tags: [],
+          keywords: [],
+          attributes: {},
+          comments: ''
         });
       } else {
         setForm({
-          id: `c-${Date.now()}`,
+          id: generateRandomDocId(16),
           name: 'Новый пункт библиотеки',
           titleRu: 'Ответственность сторон',
           titleEn: '',
           contentRu: 'В случае нарушения [Поставщиком] сроков поставки [Продукции], [Поставщик] уплачивает [Покупателю] неустойку в размере 0,5% за каждый день просрочки.',
           contentEn: '',
           category: 'Поставка',
-          folderId: '3',
+          folderId: folders[0]?.id || '',
           isFavorite: false,
-          questions: []
+          questions: [],
+          conditionRule: '',
+          rate: '',
+          description: '',
+          tags: [],
+          keywords: [],
+          attributes: {},
+          comments: ''
         });
       }
+      setTagsInput('');
+      setKeywordsInput('');
       setShowEnglishTitle(false);
       setShowEnglishBody(false);
     }
@@ -162,36 +202,150 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
     return () => clearTimeout(timer);
   }, [form.contentRu, form.contentEn, isOpen, showEnglishBody]);
 
+  const folderTree = useMemo(() => {
+    const active = folders.filter((f) => !f.deleted);
+    const byParent = new Map<string, FolderNode[]>();
+    for (const f of active) {
+      const pid = f.parentId || '';
+      const arr = byParent.get(pid) || [];
+      arr.push(f);
+      byParent.set(pid, arr);
+    }
+    const buildNodes = (parentId: string, visited = new Set<string>()): FolderNode[] => {
+      const list = byParent.get(parentId) || [];
+      return list
+        .filter((f) => !visited.has(f.id))
+        .map((f) => {
+          const nextVisited = new Set(visited);
+          nextVisited.add(f.id);
+          return {
+            ...f,
+            children: buildNodes(f.id, nextVisited),
+          };
+        });
+    };
+    return buildNodes('');
+  }, [folders]);
+
+  const currentFolderName = useMemo(() => {
+    if (!form.folderId) return 'Без папки (корень)';
+    const found = folders.find((f) => f.id === form.folderId);
+    return found ? found.name : form.category || form.folderId;
+  }, [folders, form.folderId, form.category]);
+
+  // Derived strictly from text (titleRu/titleEn/contentRu/contentEn + optional Uk), excluding [ref:..] and [a|b]
+  const extractedVariables = useMemo(
+    () => extractClauseVariablesFromClause(form),
+    [form.titleRu, form.titleEn, form.contentRu, form.contentEn, form.titleUk, form.contentUk]
+  );
+
+  // Detect any Q&A questions whose affectsVariable no longer exists in the clause text
+  const orphanedQuestions = useMemo(
+    () => findOrphanedQuestions(form.questions, extractedVariables),
+    [form.questions, extractedVariables]
+  );
+
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.contentRu) return;
+    if (isSaving) return;
+    if ((!form.name && !form.titleRu) || form.contentRu === undefined) return;
 
     const isAdHoc = targetMode === 'document' || form.isAdHoc || form.id?.startsWith('adhoc-');
+    const originalTagsJoined = (clause?.tags || []).join(', ');
+    const originalKeywordsJoined = (clause?.keywords || []).join(', ');
+    const parsedTags =
+      clause && tagsInput === originalTagsJoined
+        ? (clause.tags || [])
+        : tagsInput
+            .split(/[,;]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+    const parsedKeywords =
+      clause && keywordsInput === originalKeywordsJoined
+        ? (clause.keywords || [])
+        : keywordsInput
+            .split(/[,;]+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+
+    // Byte-for-byte preservation (Section 5): NEVER trim or alter titleRu/contentRu/titleEn/contentEn/description/comments!
+    const titleRu = form.titleRu ?? '';
+    const titleEn = form.titleEn ?? '';
+    const contentRu = form.contentRu ?? '';
+    const contentEn = form.contentEn ?? '';
+    const description = form.description ?? '';
+    const comments = form.comments ?? '';
+
     const fullClause: Clause = {
       ...form,
-      id: form.id || generateUniqueClauseId(targetMode === 'document' ? 'adhoc' : 'c'),
-      name: form.name,
-      titleRu: form.titleRu || form.name,
-      titleEn: form.titleEn,
-      contentRu: form.contentRu,
-      contentEn: form.contentEn,
-      category: form.category || 'Поставка',
-      folderId: form.folderId,
-      isFavorite: form.isFavorite || false,
-      isAdHoc: isAdHoc,
-      questions: form.questions || [],
-      hideNumber: Boolean(form.hideNumber),
-      noAutoSubnumbers: Boolean(form.noAutoSubnumbers)
+      id: form.id || (targetMode === 'document' ? generateUniqueClauseId('adhoc') : generateRandomDocId(16)),
+      name: form.name ?? '',
+      titleRu,
+      titleEn,
+      contentRu,
+      contentEn,
+      category: form.category !== undefined ? form.category : (clause ? undefined : ''),
+      folderId: form.folderId ?? '',
+      isFavorite: Boolean(form.isFavorite),
+      showTitle:
+        form.showTitle !== undefined
+          ? form.showTitle
+          : (clause ? undefined : Boolean(titleRu.trim() || titleEn.trim())),
+      conditionRule: form.conditionRule !== undefined ? form.conditionRule : (clause ? undefined : ''),
+      rate: form.rate !== undefined ? form.rate : (clause ? undefined : ''),
+      description,
+      tags: parsedTags,
+      keywords: parsedKeywords,
+      attributes: form.attributes || {},
+      comments,
+      isAdHoc: isAdHoc ? true : form.isAdHoc,
+      questions: form.questions !== undefined ? form.questions : (clause ? undefined : []),
+      hideNumber: form.hideNumber !== undefined ? form.hideNumber : (clause ? undefined : false),
+      noAutoSubnumbers: form.noAutoSubnumbers !== undefined ? form.noAutoSubnumbers : (clause ? undefined : false),
     };
+    // Recompute in-memory variables strictly from the saved text (firebaseService does not persist variables)
+    fullClause.variables = extractClauseVariablesFromClause(fullClause);
 
-    if (targetMode === 'document' && saveAlsoToLibrary && onSaveToLibrary) {
-      onSaveToLibrary(fullClause);
+    setIsSaving(true);
+    try {
+      if (targetMode === 'document' && saveAlsoToLibrary && onSaveToLibrary) {
+        const libResult = await onSaveToLibrary(fullClause, null);
+        if (libResult === false) {
+          return;
+        }
+      }
+
+      const saveResult = await onSave(fullClause, clause);
+      if (saveResult !== false) {
+        onClose();
+      }
+    } finally {
+      setIsSaving(false);
     }
+  };
 
-    onSave(fullClause);
-    onClose();
+  const handleAddCustomAttribute = () => {
+    const key = newAttrName.trim();
+    if (!key) return;
+    setForm(prev => ({
+      ...prev,
+      attributes: {
+        ...(prev.attributes || {}),
+        [key]: newAttrValue.trim()
+      }
+    }));
+    setNewAttrName('');
+    setNewAttrValue('');
+  };
+
+  const handleRemoveCustomAttribute = (keyToRemove: string) => {
+    setForm(prev => {
+      const next = { ...(prev.attributes || {}) };
+      delete next[keyToRemove];
+      return { ...prev, attributes: next };
+    });
   };
 
   // Synchronize scroll position between textarea and live preview layer
@@ -535,8 +689,8 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
   // Helper to parse line text into formatted JSX elements (yellow highlight for variables & HTML tags)
   // Ensures exact 1:1 font metrics and zero horizontal padding so that the overlay aligns pixel-for-pixel with the textarea
   const renderPreviewLineContent = (lineText: string) => {
-    // Regex splits variables [...], DSL condition tags {...}, and formatting tags <b>, <i>, <u>, etc.
-    const parts = lineText.split(/(\{[^}]+\}|\[[^\]]+\]|<\/?b>|<\/?i>|<\/?u>|<\/?del>|<\/?s>)/gi);
+    // Regex splits variables [...], DSL condition tags {...}, and formatting tags <b>, <i>, <u>, <sup>, etc.
+    const parts = lineText.split(/(\{[^}]+\}|\[[^\]]+\]|<\/?b>|<\/?i>|<\/?u>|<\/?sup>|<\/?del>|<\/?s>)/gi);
 
     return parts.map((part, index) => {
       if (!part) return null;
@@ -597,7 +751,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
         }
       }
 
-      if (/^<\/?(b|i|u|del|s)>$/i.test(part)) {
+      if (/^<\/?(b|i|u|sup|del|s)>$/i.test(part)) {
         return (
           <span
             key={`tag-${index}`}
@@ -688,7 +842,28 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
   // Recursive tree renderer for folder selection
   const renderFolderTreeNodes = (nodes: FolderNode[], level = 0) => {
     return (
-      <ul className={level === 0 ? "treeview" : "pl-4 space-y-1"}>
+      <ul className={level === 0 ? "treeview space-y-0.5" : "pl-4 space-y-0.5"}>
+        {level === 0 && (
+          <li className="py-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                setForm(prev => ({ ...prev, folderId: '' }));
+                setIsTreeDropdownOpen(false);
+              }}
+              className={`w-full text-left px-2 py-1 rounded text-xs transition-colors flex items-center justify-between cursor-pointer ${
+                !form.folderId
+                  ? 'bg-[#2a6db5] text-white font-bold'
+                  : 'hover:bg-slate-100 text-slate-700'
+              }`}
+            >
+              <span className="flex items-center space-x-1.5">
+                <span>📂</span>
+                <span>Без папки (корень)</span>
+              </span>
+            </button>
+          </li>
+        )}
         {nodes.map(node => (
           <li key={node.id} className="py-0.5">
             <button
@@ -698,7 +873,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                 setIsTreeDropdownOpen(false);
               }}
               className={`w-full text-left px-2 py-1 rounded text-xs transition-colors flex items-center justify-between cursor-pointer ${
-                form.category === node.name || form.folderId === node.id
+                form.folderId === node.id
                   ? 'bg-[#2a6db5] text-white font-bold'
                   : 'hover:bg-slate-100 text-slate-700'
               }`}
@@ -735,9 +910,39 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
               </div>
             )
           ) : (
-            <div className="bg-blue-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-between shadow-xs">
-              <span>📚 Редактирование пункта библиотеки клауз — изменения сохранятся в общую библиотеку</span>
-              <span className="text-[11px] opacity-90 font-bold">Общая библиотека</span>
+            <div className="bg-blue-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-between gap-2 flex-wrap shadow-xs">
+              <span>📚 Редактирование пункта библиотеки клауз — изменения сохранятся транзакцией (rev + 1)</span>
+              <span className="text-[11px] opacity-95 font-mono">
+                {clause && typeof clause.rev === 'number' && clause.rev > 0
+                  ? `rev ${clause.rev}${clause.updatedBy ? ` • ${clause.updatedBy}` : ''}${clause.updatedAt ? ` • ${formatTimestampRu(clause.updatedAt)}` : ''}`
+                  : 'Новый пункт (rev 1)'}
+              </span>
+            </div>
+          )}
+
+          {/* Orphaned Q&A Questions Warning Banner */}
+          {orphanedQuestions.length > 0 && (
+            <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 flex items-start justify-between gap-3 text-xs text-amber-950">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <div>
+                  <span className="font-bold">
+                    Несоответствие вопросов анкеты и текста пункта ({orphanedQuestions.length}):
+                  </span>{' '}
+                  вопросы ссылаются на поля{' '}
+                  <span className="font-mono font-bold text-amber-900">
+                    {Array.from(new Set(orphanedQuestions.map((o) => `[${o.missingField}]`))).join(', ')}
+                  </span>
+                  , которых больше нет в тексте (возможно, текст редактировался в ClauseBuddy).
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQuestionsModalOpen(true)}
+                className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-md font-bold text-[11px] shrink-0 transition-colors cursor-pointer"
+              >
+                Проверить вопросы
+              </button>
             </div>
           )}
 
@@ -795,15 +1000,15 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                         onClick={() => setIsTreeDropdownOpen(!isTreeDropdownOpen)}
                         className="flex items-center bg-white border border-[#2a6db5] rounded px-2.5 py-1 text-xs text-[#2a6db5] font-bold shadow-xs cursor-pointer"
                       >
-                        <span>📁 {form.category || 'Поставка'}</span>
+                        <span>📁 {currentFolderName}</span>
                         <span className="ml-1 text-[10px]">▼</span>
                       </button>
                     </div>
 
                     {isTreeDropdownOpen && (
                       <div className="absolute top-8 left-0 z-40 bg-white border border-slate-300 rounded-md shadow-xl w-72 max-h-60 overflow-y-auto p-2">
-                        {folders && folders.length > 0 ? (
-                          renderFolderTreeNodes(folders)
+                        {folderTree.length > 0 ? (
+                          renderFolderTreeNodes(folderTree)
                         ) : (
                           <div className="space-y-1">
                             {categories.map(cat => (
@@ -829,8 +1034,8 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                   </div>
                 ) : (
                   <div className="border border-slate-200 rounded p-2 bg-[#fafafa] max-h-48 overflow-y-auto text-xs">
-                    {folders && folders.length > 0 ? (
-                      renderFolderTreeNodes(folders)
+                    {folderTree.length > 0 ? (
+                      renderFolderTreeNodes(folderTree)
                     ) : (
                       <div className="space-y-1">
                         {categories.map(cat => (
@@ -1011,6 +1216,37 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                 {/* Numbering & Layout Mode Toggles for Body */}
                 <div className="flex flex-wrap items-center justify-between gap-3 p-2 bg-[#f8fafc] rounded-lg border border-slate-200/80 text-xs">
                   <div className="flex flex-wrap items-center gap-3">
+                    {/* Mode Switcher: Rich Highlighted vs Plain Text */}
+                    <div className="inline-flex items-center bg-[#dce8f5] rounded-lg p-0.5 border border-[#b8d0ea]">
+                      <button
+                        type="button"
+                        onClick={() => setTextEditorMode('rich')}
+                        className={`px-2 py-0.5 text-xs rounded-md transition-all flex items-center gap-1 cursor-pointer select-none ${
+                          textEditorMode === 'rich'
+                            ? 'bg-white text-[#2a6db5] font-bold shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                        title="Интерактивный вид с подсветкой переменных, условий и автонумерацией"
+                      >
+                        <Sparkles className="w-3 h-3 text-amber-500" />
+                        <span>С подсветкой</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTextEditorMode('plain')}
+                        className={`px-2 py-0.5 text-xs rounded-md transition-all flex items-center gap-1 cursor-pointer select-none ${
+                          textEditorMode === 'plain'
+                            ? 'bg-white text-[#2a6db5] font-bold shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                        title="Отображение чистого текста без наложения разметки и подсветки"
+                      >
+                        <span>📄 Чистый текст</span>
+                      </button>
+                    </div>
+
+                    <div className="h-3.5 w-px bg-slate-300" />
+
                     <label className="flex items-center space-x-1.5 cursor-pointer text-slate-700 font-medium select-none hover:text-slate-900">
                       <input
                         type="checkbox"
@@ -1173,6 +1409,14 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                             title="Подчеркнутый"
                           >
                             <u>U</u>
+                          </button>
+                          <button
+                            type="button"
+                            onMouseDown={(e) => { e.preventDefault(); formatText('<sup>', '</sup>'); }}
+                            className="px-1.5 py-0.5 text-slate-700 hover:bg-[#cbd5e1] rounded font-semibold"
+                            title="Надстрочный (<sup>)"
+                          >
+                            x<sup>2</sup>
                           </button>
                         </div>
                         <div ref={ruRefDropdownRef} className="border-r border-[#cbd5e1] pr-1.5 space-x-1 flex items-center relative">
@@ -1391,54 +1635,76 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                       </div>
                     )}
 
-                    {/* Double Layer: Live Preview behind + Transparent Textarea in front */}
-                    <div className="editor-wrapper">
-                      <div
-                        ref={previewRuRef}
-                        className={`live-preview ${
-                          form.hideNumber ||
-                          form.noAutoSubnumbers ||
-                          form.isMultiColumn ||
-                          (form.columnsCount && form.columnsCount >= 2) ||
-                          form.contentRu?.includes('===') ||
-                          form.contentRu?.includes('|||')
-                            ? 'no-numbering'
-                            : ''
-                        }`}
-                      >
-                        {renderLivePreview(form.contentRu || '')}
-                      </div>
-
+                    {/* Body Textarea: Either Plain Text or Double Layer with Live Preview */}
+                    {textEditorMode === 'plain' ? (
                       <textarea
                         ref={contentRuRef}
-                        required
+                        required={!form.contentEn}
                         value={form.contentRu || ''}
                         onFocus={() => setActiveEditor('contentRu')}
                         onBlur={() => {
-                          // Slight delay to allow clicking formatting buttons
                           setTimeout(() => {
                             setActiveEditor(prev => prev === 'contentRu' ? null : prev);
                           }, 150);
                         }}
-                        onScroll={() => handleScroll(contentRuRef, previewRuRef)}
                         onKeyDown={(e) => handleKeyDown(e, 'contentRu')}
                         onChange={(e) => {
                           setForm(prev => ({ ...prev, contentRu: e.target.value }));
                           adjustTextareaHeight(e.target);
                         }}
-                        className={`textarea-body ${
-                          form.hideNumber ||
-                          form.noAutoSubnumbers ||
-                          form.isMultiColumn ||
-                          (form.columnsCount && form.columnsCount >= 2) ||
-                          form.contentRu?.includes('===') ||
-                          form.contentRu?.includes('|||')
-                            ? 'no-numbering'
-                            : ''
-                        }`}
+                        rows={6}
+                        className="w-full p-3 border border-slate-300 rounded-lg bg-[#fafafa] focus:bg-white text-sm text-slate-800 font-mono resize-y min-h-[140px] focus:outline-none focus:border-[#2a6db5] focus:ring-1 focus:ring-[#2a6db5] leading-relaxed shadow-inner"
                         placeholder="Укажите текст условия клаузы..."
                       />
-                    </div>
+                    ) : (
+                      <div className="editor-wrapper">
+                        <div
+                          ref={previewRuRef}
+                          className={`live-preview ${
+                            form.hideNumber ||
+                            form.noAutoSubnumbers ||
+                            form.isMultiColumn ||
+                            (form.columnsCount && form.columnsCount >= 2) ||
+                            form.contentRu?.includes('===') ||
+                            form.contentRu?.includes('|||')
+                              ? 'no-numbering'
+                              : ''
+                          }`}
+                        >
+                          {renderLivePreview(form.contentRu || '')}
+                        </div>
+
+                        <textarea
+                          ref={contentRuRef}
+                          required={!form.contentEn}
+                          value={form.contentRu || ''}
+                          onFocus={() => setActiveEditor('contentRu')}
+                          onBlur={() => {
+                            // Slight delay to allow clicking formatting buttons
+                            setTimeout(() => {
+                              setActiveEditor(prev => prev === 'contentRu' ? null : prev);
+                            }, 150);
+                          }}
+                          onScroll={() => handleScroll(contentRuRef, previewRuRef)}
+                          onKeyDown={(e) => handleKeyDown(e, 'contentRu')}
+                          onChange={(e) => {
+                            setForm(prev => ({ ...prev, contentRu: e.target.value }));
+                            adjustTextareaHeight(e.target);
+                          }}
+                          className={`textarea-body ${
+                            form.hideNumber ||
+                            form.noAutoSubnumbers ||
+                            form.isMultiColumn ||
+                            (form.columnsCount && form.columnsCount >= 2) ||
+                            form.contentRu?.includes('===') ||
+                            form.contentRu?.includes('|||')
+                              ? 'no-numbering'
+                              : ''
+                          }`}
+                          placeholder="Укажите текст условия клаузы..."
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1535,6 +1801,14 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                               className="px-2 py-0.5 text-slate-700 hover:bg-[#cbd5e1] rounded underline"
                             >
                               <u>U</u>
+                            </button>
+                            <button
+                              type="button"
+                              onMouseDown={(e) => { e.preventDefault(); formatText('<sup>', '</sup>'); }}
+                              className="px-1.5 py-0.5 text-slate-700 hover:bg-[#cbd5e1] rounded font-semibold"
+                              title="Superscript (<sup>)"
+                            >
+                              x<sup>2</sup>
                             </button>
                           </div>
                           <div ref={enRefDropdownRef} className="border-r border-[#cbd5e1] pr-1.5 space-x-1 flex items-center relative">
@@ -1751,23 +2025,8 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                         </div>
                       )}
 
-                      <div className="editor-wrapper">
-                        <div
-                          ref={previewEnRef}
-                          className={`live-preview ${
-                            form.hideNumber ||
-                            form.noAutoSubnumbers ||
-                            form.isMultiColumn ||
-                            (form.columnsCount && form.columnsCount >= 2) ||
-                            form.contentEn?.includes('===') ||
-                            form.contentEn?.includes('|||')
-                              ? 'no-numbering'
-                              : ''
-                          }`}
-                        >
-                          {renderLivePreview(form.contentEn || '')}
-                        </div>
-
+                      {/* EN Body Textarea: Either Plain Text or Double Layer */}
+                      {textEditorMode === 'plain' ? (
                         <textarea
                           ref={contentEnRef}
                           value={form.contentEn || ''}
@@ -1777,25 +2036,62 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                               setActiveEditor(prev => prev === 'contentEn' ? null : prev);
                             }, 150);
                           }}
-                          onScroll={() => handleScroll(contentEnRef, previewEnRef)}
                           onKeyDown={(e) => handleKeyDown(e, 'contentEn')}
                           onChange={(e) => {
                             setForm(prev => ({ ...prev, contentEn: e.target.value }));
                             adjustTextareaHeight(e.target);
                           }}
-                          className={`textarea-body ${
-                            form.hideNumber ||
-                            form.noAutoSubnumbers ||
-                            form.isMultiColumn ||
-                            (form.columnsCount && form.columnsCount >= 2) ||
-                            form.contentEn?.includes('===') ||
-                            form.contentEn?.includes('|||')
-                              ? 'no-numbering'
-                              : ''
-                          }`}
+                          rows={6}
+                          className="w-full p-3 border border-slate-300 rounded-lg bg-[#fafafa] focus:bg-white text-sm text-slate-800 font-mono resize-y min-h-[140px] focus:outline-none focus:border-[#2a6db5] focus:ring-1 focus:ring-[#2a6db5] leading-relaxed shadow-inner"
                           placeholder="Clause body text in English..."
                         />
-                      </div>
+                      ) : (
+                        <div className="editor-wrapper">
+                          <div
+                            ref={previewEnRef}
+                            className={`live-preview ${
+                              form.hideNumber ||
+                              form.noAutoSubnumbers ||
+                              form.isMultiColumn ||
+                              (form.columnsCount && form.columnsCount >= 2) ||
+                              form.contentEn?.includes('===') ||
+                              form.contentEn?.includes('|||')
+                                ? 'no-numbering'
+                                : ''
+                            }`}
+                          >
+                            {renderLivePreview(form.contentEn || '')}
+                          </div>
+
+                          <textarea
+                            ref={contentEnRef}
+                            value={form.contentEn || ''}
+                            onFocus={() => setActiveEditor('contentEn')}
+                            onBlur={() => {
+                              setTimeout(() => {
+                                setActiveEditor(prev => prev === 'contentEn' ? null : prev);
+                              }, 150);
+                            }}
+                            onScroll={() => handleScroll(contentEnRef, previewEnRef)}
+                            onKeyDown={(e) => handleKeyDown(e, 'contentEn')}
+                            onChange={(e) => {
+                              setForm(prev => ({ ...prev, contentEn: e.target.value }));
+                              adjustTextareaHeight(e.target);
+                            }}
+                            className={`textarea-body ${
+                              form.hideNumber ||
+                              form.noAutoSubnumbers ||
+                              form.isMultiColumn ||
+                              (form.columnsCount && form.columnsCount >= 2) ||
+                              form.contentEn?.includes('===') ||
+                              form.contentEn?.includes('|||')
+                                ? 'no-numbering'
+                                : ''
+                            }`}
+                            placeholder="Clause body text in English..."
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -1814,43 +2110,221 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
               </div>
             </div>
 
-            {/* ATTRIBUTES SECTION */}
+            {/* DESCRIPTION SECTION (<description>) */}
+            <div className="flex bg-white">
+              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8]">
+                Description
+              </div>
+              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8]">
+                <input
+                  type="text"
+                  value={form.description || ''}
+                  onChange={(e) => setForm(prev => ({ ...prev, description: e.target.value }))}
+                  placeholder="Краткое описание назначения клаузы (например: Более «легкий» пункт для простых договоров)..."
+                  className="w-full bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* CONDITION & RATE SECTION (<condition>, <rate>) */}
+            <div className="flex bg-white">
+              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8]">
+                Condition
+              </div>
+              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="sm:col-span-2">
+                  <input
+                    type="text"
+                    value={form.conditionRule || ''}
+                    onChange={(e) => setForm(prev => ({ ...prev, conditionRule: e.target.value }))}
+                    placeholder="Условие включения (<condition>)"
+                    className="w-full bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1.5 text-xs font-mono text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 transition-colors"
+                  />
+                </div>
+                <div className="flex items-center space-x-2">
+                  <span className="text-[11px] font-bold text-slate-500 shrink-0">Rate:</span>
+                  <input
+                    type="text"
+                    value={form.rate || ''}
+                    onChange={(e) => setForm(prev => ({ ...prev, rate: e.target.value }))}
+                    placeholder="Оценка (<rate>)"
+                    className="w-full bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 transition-colors"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* TAGS & KEYWORDS SECTION (<tag>, <keywords>) */}
+            <div className="flex bg-white">
+              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8]">
+                Tags &amp; Keys
+              </div>
+              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={tagsInput}
+                  onChange={(e) => setTagsInput(e.target.value)}
+                  placeholder="Теги через запятую (<tag>)"
+                  className="w-full bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 transition-colors"
+                />
+                <input
+                  type="text"
+                  value={keywordsInput}
+                  onChange={(e) => setKeywordsInput(e.target.value)}
+                  placeholder="Ключевые слова через запятую (<keywords>)"
+                  className="w-full bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 transition-colors"
+                />
+              </div>
+            </div>
+
+            {/* ATTRIBUTES SECTION (<favorite> & <attributes><attr .../></attributes>) */}
             <div className="flex bg-white">
               <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8]">
                 Attributes
               </div>
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] flex items-center space-x-3">
-                <button
-                  type="button"
-                  onClick={() => setForm(prev => ({ ...prev, isFavorite: !prev.isFavorite }))}
-                  className={`px-3 py-1.5 rounded text-xs font-bold transition-all flex items-center space-x-1.5 border cursor-pointer ${
-                    form.isFavorite
-                      ? 'bg-[#fff3cd] border-[#f5a623] text-[#856404]'
-                      : 'bg-[#fafafa] border-slate-300 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <Star className={`w-4 h-4 ${form.isFavorite ? 'fill-[#f5a623] text-[#f5a623]' : 'text-slate-400'}`} />
-                  <span>Избранное</span>
-                </button>
+              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] space-y-2.5">
+                <div className="flex items-center flex-wrap gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setForm(prev => ({ ...prev, isFavorite: !prev.isFavorite }))}
+                    className={`px-3 py-1.5 rounded text-xs font-bold transition-all flex items-center space-x-1.5 border cursor-pointer ${
+                      form.isFavorite
+                        ? 'bg-[#fff3cd] border-[#f5a623] text-[#856404]'
+                        : 'bg-[#fafafa] border-slate-300 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Star className={`w-4 h-4 ${form.isFavorite ? 'fill-[#f5a623] text-[#f5a623]' : 'text-slate-400'}`} />
+                    <span>Избранное</span>
+                  </button>
 
-                {form.questions && form.questions.length > 0 && (
-                  <span className="text-xs bg-blue-50 border border-blue-200 text-blue-700 px-2.5 py-1 rounded-full font-bold flex items-center space-x-1">
-                    <HelpCircle className="w-3.5 h-3.5" />
-                    <span>Привязано вопросов Q&A: {form.questions.length}</span>
-                  </span>
+                  {form.questions && form.questions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsQuestionsModalOpen(true)}
+                      className={`text-xs px-2.5 py-1 rounded-full font-bold flex items-center space-x-1 border cursor-pointer transition-colors ${
+                        orphanedQuestions.length > 0
+                          ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
+                          : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
+                      }`}
+                      title={
+                        orphanedQuestions.length > 0
+                          ? 'Некоторые вопросы ссылаются на поля, отсутствующие в тексте пункта'
+                          : 'Открыть список вопросов анкеты'
+                      }
+                    >
+                      {orphanedQuestions.length > 0 ? (
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                      ) : (
+                        <HelpCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>
+                        Вопросов Q&A: {form.questions.length}
+                        {orphanedQuestions.length > 0 ? ` (устаревших: ${orphanedQuestions.length})` : ''}
+                      </span>
+                    </button>
+                  )}
+
+                  {targetMode === 'document' && onSaveToLibrary && (
+                    <label className="flex items-center space-x-2 text-xs font-semibold text-slate-700 cursor-pointer bg-slate-50 border border-slate-300 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors ml-auto">
+                      <input
+                        type="checkbox"
+                        checked={saveAlsoToLibrary}
+                        onChange={(e) => setSaveAlsoToLibrary(e.target.checked)}
+                        className="rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                      />
+                      <span>Сохранить также в общую библиотеку</span>
+                    </label>
+                  )}
+                </div>
+
+                {/* Dynamically computed [fields] from clause text */}
+                {extractedVariables.length > 0 && (
+                  <div className="flex items-center flex-wrap gap-1.5 pt-0.5">
+                    <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mr-0.5">
+                      <Variable className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Поля из текста ({extractedVariables.length}):</span>
+                    </span>
+                    {extractedVariables.map((fieldName) => (
+                      <span
+                        key={fieldName}
+                        className="px-2 py-0.5 bg-amber-50 border border-amber-200 rounded text-[11px] font-mono text-amber-900"
+                      >
+                        [{fieldName}]
+                      </span>
+                    ))}
+                  </div>
                 )}
 
-                {targetMode === 'document' && onSaveToLibrary && (
-                  <label className="flex items-center space-x-2 text-xs font-semibold text-slate-700 cursor-pointer bg-slate-50 border border-slate-300 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors ml-auto">
-                    <input
-                      type="checkbox"
-                      checked={saveAlsoToLibrary}
-                      onChange={(e) => setSaveAlsoToLibrary(e.target.checked)}
-                      className="rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-                    />
-                    <span>Сохранить также в общую библиотеку</span>
-                  </label>
+                {/* Custom XML <attributes><attr name="..." value="..."/></attributes> */}
+                {form.attributes && Object.keys(form.attributes).length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {Object.entries(form.attributes).map(([attrKey, attrVal]) => (
+                      <div
+                        key={attrKey}
+                        className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md text-xs text-slate-700"
+                      >
+                        <span className="font-bold text-slate-800">{attrKey}:</span>
+                        <span>{attrVal}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCustomAttribute(attrKey)}
+                          className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                          title="Удалить атрибут"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
+
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={newAttrName}
+                    onChange={(e) => setNewAttrName(e.target.value)}
+                    placeholder="Имя атрибута"
+                    className="flex-1 bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500"
+                  />
+                  <input
+                    type="text"
+                    value={newAttrValue}
+                    onChange={(e) => setNewAttrValue(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddCustomAttribute();
+                      }
+                    }}
+                    placeholder="Значение (напр. 5)"
+                    className="flex-1 bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomAttribute}
+                    disabled={!newAttrName.trim()}
+                    className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 border border-slate-300 rounded text-xs font-bold flex items-center space-x-1 cursor-pointer transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Атрибут</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* COMMENTS SECTION (<comments>) */}
+            <div className="flex bg-white">
+              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333]">
+                Comments
+              </div>
+              <div className="flex-1 bg-white p-3 px-4">
+                <textarea
+                  value={form.comments || ''}
+                  onChange={(e) => setForm(prev => ({ ...prev, comments: e.target.value }))}
+                  placeholder="Внутренние заметки и комментарии юриста по применению данной клаузы (<comments>)..."
+                  rows={2}
+                  className="w-full bg-[#fafafa] border border-slate-300 rounded p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500 transition-colors resize-y leading-relaxed font-sans"
+                />
               </div>
             </div>
 
@@ -1862,6 +2336,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
           isOpen={isQuestionsModalOpen}
           onClose={() => setIsQuestionsModalOpen(false)}
           questions={form.questions || []}
+          availableVariables={extractedVariables}
           onSave={(updatedQuestions) => {
             setForm(prev => ({ ...prev, questions: updatedQuestions }));
           }}
@@ -1872,7 +2347,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
         <DslConditionBuilderModal
           isOpen={isDslBuilderOpen}
           onClose={() => setIsDslBuilderOpen(false)}
-          availableVariables={Array.from(new Set(((form.contentRu || '') + ' ' + (form.contentEn || '')).match(/\[([^\]]+)\]/g) || [])).map(v => v.replace(/^\[|\]$/g, ''))}
+          availableVariables={extractedVariables}
           initialSelectedText={
             activeEditor === 'contentEn'
               ? (contentEnRef.current?.value.substring(contentEnRef.current.selectionStart, contentEnRef.current.selectionEnd) || '')
@@ -1889,13 +2364,15 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             <button
               type="submit"
               form="clause-form"
-              className="bg-[#2a6db5] hover:bg-[#205896] text-white font-bold text-sm px-6 py-1.5 rounded transition-colors shadow-xs cursor-pointer"
+              disabled={isSaving}
+              className="bg-[#2a6db5] hover:bg-[#205896] disabled:opacity-50 text-white font-bold text-sm px-6 py-1.5 rounded transition-colors shadow-xs cursor-pointer"
             >
-              Save
+              {isSaving ? 'Сохранение...' : 'Save'}
             </button>
             <button
               type="button"
               onClick={onClose}
+              disabled={isSaving}
               className="bg-white hover:bg-slate-100 text-[#333] border border-[#bbb] font-medium text-sm px-6 py-1.5 rounded transition-colors cursor-pointer"
             >
               Cancel

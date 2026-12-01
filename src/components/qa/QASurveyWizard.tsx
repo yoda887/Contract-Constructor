@@ -1,12 +1,13 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
-  CheckCircle2, Sparkles, HelpCircle, Layers, RefreshCw, FileEdit, Plus, Trash2, Users 
+  CheckCircle2, Sparkles, HelpCircle, Layers, RefreshCw, FileEdit, Plus, Trash2, Users, AlertTriangle
 } from 'lucide-react';
 import { QuestionnaireAnswer, ContractDocument } from '../../types';
 import { 
   extractAllVariablesFromDocument, 
   alignPartyVariablesWithPreamble 
 } from '../../utils/variableResolver';
+import { extractClauseVariablesFromClause, isQuestionFieldMissing, normalizeVariableRef } from '../../utils/clauseFields';
 import { PartyForm } from '../common/PartyForm';
 
 interface QASurveyWizardProps {
@@ -98,6 +99,21 @@ export const QASurveyWizard: React.FC<QASurveyWizardProps> = ({
     setNewVarVal('');
     if (showToast) showToast(`Добавлена переменная [${cleanKey}]`);
   };
+
+  const documentTextFields = useMemo(() => {
+    if (!document?.clauses) return [];
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const c of document.clauses) {
+      for (const f of extractClauseVariablesFromClause(c)) {
+        if (!seen.has(f)) {
+          seen.add(f);
+          out.push(f);
+        }
+      }
+    }
+    return out;
+  }, [document]);
 
   const variables = document ? extractAllVariablesFromDocument(document) : [];
   const directVariables = variables.filter(v => v.source !== 'questionnaire');
@@ -306,9 +322,17 @@ export const QASurveyWizard: React.FC<QASurveyWizardProps> = ({
 
                     {/* METADATA VARIABLE TAG */}
                     {q.affectsVariable && (
-                      <p className="text-[10px] text-slate-400 font-mono mt-1.5">
-                        Переменная: <span className="bg-amber-100/80 text-amber-900 px-1 rounded font-bold">[{q.affectsVariable}]</span>
-                      </p>
+                      <div className="mt-1.5 flex items-center flex-wrap gap-1.5">
+                        <p className="text-[10px] text-slate-400 font-mono">
+                          Переменная: <span className="bg-amber-100/80 text-amber-900 px-1 rounded font-bold">[{normalizeVariableRef(q.affectsVariable)}]</span>
+                        </p>
+                        {document && isQuestionFieldMissing(q, documentTextFields) && (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded">
+                            <AlertTriangle className="w-3 h-3 shrink-0" />
+                            <span>Поля нет в тексте договора</span>
+                          </span>
+                        )}
+                      </div>
                     )}
                   </div>
                 );

@@ -1,6 +1,8 @@
 import { ContractDocument } from '../types';
-import { resolveDocumentText, getExpandedRenderedClauses } from '../utils/variableResolver';
+import { resolveDocumentText, getExpandedRenderedClauses, resolveVariableValue, evaluateInlineConditions, formatListsWithAndOr } from '../utils/variableResolver';
 import { getHierarchicalNumber, getClauseTitle, formatContentWithSubnumbers, isClauseTitleVisible } from '../utils/numbering';
+import { isPipeTableLine, buildTableMatrix } from '../utils/clauseTables';
+import JSZip from 'jszip';
 import {
   Document,
   Paragraph,
@@ -11,8 +13,182 @@ import {
   WidthType,
   AlignmentType,
   BorderStyle,
-  Packer
+  ShadingType,
+  VerticalMergeType,
+  Packer,
+  XmlComponent
 } from 'docx';
+
+export interface DocxExportOptions {
+  exportAsContentControls?: boolean;
+  includeQuestionnairePage?: boolean;
+  includeDisabled?: boolean;
+}
+
+/**
+ * Strips XML 1.0 illegal control characters (e.g. vertical tab \x0B from Word Shift+Enter)
+ * and inline bookmark anchors ({#...}) so Word never rejects or truncates exported paragraphs.
+ */
+function sanitizeXmlText(str: string): string {
+  if (!str) return '';
+  return str
+    .replace(/\{#[a-zA-Z0-9_\-]+\}/g, '')
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+}
+
+/**
+ * Ensures an array of TableCell children ends with a Paragraph (required by OOXML when a cell contains a nested Table).
+ */
+function ensureCellEndsWithParagraph(blocks: (Paragraph | Table)[], fallbackSize: number = 22): (Paragraph | Table)[] {
+  if (blocks.length === 0) {
+    return [new Paragraph({ children: [new TextRun({ text: '', size: fallbackSize, font: 'Times New Roman' })] })];
+  }
+  const last = blocks[blocks.length - 1];
+  if (last instanceof Table) {
+    return [
+      ...blocks,
+      new Paragraph({ spacing: { before: 0, after: 0 }, children: [new TextRun({ text: '', size: 2, font: 'Times New Roman' })] }),
+    ];
+  }
+  return blocks;
+}
+
+export const CUSTOM_XML_STORE_ITEM_ID = '{E5652514-A287-434F-8408-726488734299}';
+export const CUSTOM_XML_NS_URI = 'http://schemas.clause9.com/variables';
+
+/**
+ * Custom Word OpenXML Structured Document Tag (Content Control / SDT) element
+ * with Custom XML 2-way data binding (w:dataBinding), so all Content Controls
+ * referencing the same variable key update simultaneously in Microsoft Word.
+ */
+export class SdtRun extends XmlComponent {
+  constructor(
+    alias: string,
+    tag: string,
+    text: string,
+    isBold: boolean = false,
+    isItalic: boolean = false,
+    isUnderline: boolean = false,
+    defaultSize: number = 24
+  ) {
+    super('w:sdt');
+
+    const rPrChildren: XmlComponent[] = [
+      new (class extends XmlComponent {
+        constructor() {
+          super('w:rFonts');
+          this.root.push({
+            _attr: {
+              'w:ascii': 'Times New Roman',
+              'w:hAnsi': 'Times New Roman',
+              'w:cs': 'Times New Roman'
+            }
+          });
+        }
+      })(),
+      new (class extends XmlComponent {
+        constructor() {
+          super('w:sz');
+          this.root.push({ _attr: { 'w:val': defaultSize } });
+        }
+      })(),
+      new (class extends XmlComponent {
+        constructor() {
+          super('w:szCs');
+          this.root.push({ _attr: { 'w:val': defaultSize } });
+        }
+      })(),
+      new (class extends XmlComponent {
+        constructor() {
+          super('w:highlight');
+          this.root.push({ _attr: { 'w:val': 'yellow' } });
+        }
+      })()
+    ];
+
+    if (isBold) {
+      rPrChildren.push(new (class extends XmlComponent { constructor() { super('w:b'); } })());
+    }
+    if (isItalic) {
+      rPrChildren.push(new (class extends XmlComponent { constructor() { super('w:i'); } })());
+    }
+    if (isUnderline) {
+      rPrChildren.push(new (class extends XmlComponent { constructor() { super('w:u'); this.root.push({ _attr: { 'w:val': 'single' } }); } })());
+    }
+
+    const sdtPr = new (class extends XmlComponent {
+      constructor() {
+        super('w:sdtPr');
+        this.root.push(
+          new (class extends XmlComponent {
+            constructor() {
+              super('w:alias');
+              this.root.push({ _attr: { 'w:val': alias || tag } });
+            }
+          })(),
+          new (class extends XmlComponent {
+            constructor() {
+              super('w:tag');
+              this.root.push({ _attr: { 'w:val': tag } });
+            }
+          })(),
+          new (class extends XmlComponent {
+            constructor() {
+              super('w:id');
+              this.root.push({ _attr: { 'w:val': Math.floor(Math.random() * 1000000000) } });
+            }
+          })(),
+          new (class extends XmlComponent {
+            constructor() {
+              super('w:dataBinding');
+              const safeTag = (tag || '').replace(/'/g, '');
+              this.root.push({
+                _attr: {
+                  'w:prefixMappings': `xmlns:ns0='${CUSTOM_XML_NS_URI}'`,
+                  'w:xpath': `/ns0:variables[1]/ns0:variable[@name='${safeTag}'][1]`,
+                  'w:storeItemID': CUSTOM_XML_STORE_ITEM_ID
+                }
+              });
+            }
+          })(),
+          new (class extends XmlComponent {
+            constructor() {
+              super('w:text');
+            }
+          })()
+        );
+      }
+    })();
+
+    const sdtContent = new (class extends XmlComponent {
+      constructor() {
+        super('w:sdtContent');
+        const run = new (class extends XmlComponent {
+          constructor() {
+            super('w:r');
+            const rPr = new (class extends XmlComponent {
+              constructor() {
+                super('w:rPr');
+                this.root.push(...rPrChildren);
+              }
+            })();
+            const t = new (class extends XmlComponent {
+              constructor() {
+                super('w:t');
+                this.root.push({ _attr: { 'xml:space': 'preserve' } });
+                this.root.push(text);
+              }
+            })();
+            this.root.push(rPr, t);
+          }
+        })();
+        this.root.push(run);
+      }
+    })();
+
+    this.root.push(sdtPr, sdtContent);
+  }
+}
 
 export function exportDocumentToJson(doc: ContractDocument) {
   const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
@@ -26,13 +202,20 @@ export function exportDocumentToJson(doc: ContractDocument) {
   downloadAnchor.remove();
 }
 
-function parseHtmlFormattedLineToTextRuns(line: string, defaultSize: number = 24): TextRun[] {
-  const tagRegex = /(<\/?(?:b|strong|i|em|u)>)/gi;
-  const parts = line.split(tagRegex);
-  const runs: TextRun[] = [];
+function parseHtmlFormattedLineToTextRuns(
+  line: string,
+  defaultSize: number = 24,
+  asContentControls: boolean = false,
+  doc?: ContractDocument
+): (TextRun | SdtRun)[] {
+  const safeLine = sanitizeXmlText(line);
+  const tagRegex = /(<\/?(?:b|strong|i|em|u|sup)>)/gi;
+  const parts = safeLine.split(tagRegex);
+  const runs: (TextRun | SdtRun)[] = [];
   let isBold = false;
   let isItalic = false;
   let isUnderline = false;
+  let isSup = false;
 
   for (const part of parts) {
     if (!part) continue;
@@ -49,17 +232,85 @@ function parseHtmlFormattedLineToTextRuns(line: string, defaultSize: number = 24
       isUnderline = true;
     } else if (lower === '</u>') {
       isUnderline = false;
+    } else if (lower === '<sup>') {
+      isSup = true;
+    } else if (lower === '</sup>') {
+      isSup = false;
     } else {
-      runs.push(
-        new TextRun({
-          text: part,
-          bold: isBold,
-          italics: isItalic,
-          underline: isUnderline ? {} : undefined,
-          size: defaultSize,
-          font: 'Times New Roman'
-        })
-      );
+      if (asContentControls && doc && /\[([^\]]+)\]/.test(part)) {
+        const tokenRegex = /(\[([^\]]+)\])/g;
+        let lastIdx = 0;
+        let match: RegExpExecArray | null;
+
+        while ((match = tokenRegex.exec(part)) !== null) {
+          if (match.index > lastIdx) {
+            const textBefore = part.substring(lastIdx, match.index);
+            if (textBefore) {
+              runs.push(
+                new TextRun({
+                  text: textBefore,
+                  bold: isBold,
+                  italics: isItalic,
+                  underline: isUnderline ? {} : undefined,
+                  superScript: isSup || undefined,
+                  size: defaultSize,
+                  font: 'Times New Roman'
+                })
+              );
+            }
+          }
+
+          const rawVarToken = match[1]; // e.g. "[Сумма]"
+          const varKey = match[2].trim(); // e.g. "Сумма"
+
+          // Check if this variable has a resolved value
+          const resolvedVal = resolveVariableValue(varKey, doc.customVariables, doc);
+          const displayVal = sanitizeXmlText((resolvedVal !== undefined && resolvedVal !== '') ? resolvedVal : rawVarToken);
+
+          runs.push(
+            new SdtRun(
+              sanitizeXmlText(varKey),
+              sanitizeXmlText(varKey),
+              displayVal,
+              isBold,
+              isItalic,
+              isUnderline,
+              defaultSize
+            )
+          );
+
+          lastIdx = tokenRegex.lastIndex;
+        }
+
+        if (lastIdx < part.length) {
+          const tail = part.substring(lastIdx);
+          if (tail) {
+            runs.push(
+              new TextRun({
+                text: tail,
+                bold: isBold,
+                italics: isItalic,
+                underline: isUnderline ? {} : undefined,
+                superScript: isSup || undefined,
+                size: defaultSize,
+                font: 'Times New Roman'
+              })
+            );
+          }
+        }
+      } else {
+        runs.push(
+          new TextRun({
+            text: part,
+            bold: isBold,
+            italics: isItalic,
+            underline: isUnderline ? {} : undefined,
+            superScript: isSup || undefined,
+            size: defaultSize,
+            font: 'Times New Roman'
+          })
+        );
+      }
     }
   }
 
@@ -70,7 +321,12 @@ function parseHtmlFormattedLineToTextRuns(line: string, defaultSize: number = 24
   return runs;
 }
 
-export async function exportDocumentToDocx(doc: ContractDocument): Promise<void> {
+export async function exportDocumentToDocx(
+  doc: ContractDocument,
+  options: DocxExportOptions = {}
+): Promise<void> {
+  const asContentControls = Boolean(options.exportAsContentControls);
+  const includeQuestionnaire = Boolean(options.includeQuestionnairePage);
   const noBorder = { style: BorderStyle.NONE, size: 0, color: 'auto' };
   const noBorders = {
     top: noBorder,
@@ -81,7 +337,274 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
     insideVertical: noBorder,
   };
 
+  const tableBorder = { style: BorderStyle.SINGLE, size: 4, color: 'D1D5DB' };
+  const standardTableBorders = {
+    top: tableBorder,
+    bottom: tableBorder,
+    left: tableBorder,
+    right: tableBorder,
+    insideHorizontal: tableBorder,
+    insideVertical: tableBorder,
+  };
+
+  /**
+   * Converts consecutive ClauseBuddy pipe-table rows into a real Word Table
+   * with borders, colSpan (>), verticalMerge (^), and subtle header shading on row 0.
+   */
+  const buildDocxPipeTable = (tableLines: string[], fontSize: number): Table => {
+    const matrix = buildTableMatrix(tableLines);
+    const colCount = Math.max(1, matrix[0]?.length || 1);
+
+    const rows = matrix.map((row, rIdx) => {
+      const cells: TableCell[] = [];
+      row.forEach((cell) => {
+        if (cell.isHorizontalMergeSkip) return;
+
+        const widthPercent = Math.round((cell.colSpan / colCount) * 100);
+        const verticalMerge = cell.isVerticalMergeContinuation
+          ? VerticalMergeType.CONTINUE
+          : cell.rowSpan > 1
+            ? VerticalMergeType.RESTART
+            : undefined;
+
+        const cellRuns = cell.isVerticalMergeContinuation
+          ? [new TextRun({ text: '', size: fontSize, font: 'Times New Roman' })]
+          : parseHtmlFormattedLineToTextRuns(
+              rIdx === 0 && cell.text && !/<b>/i.test(cell.text) ? `<b>${cell.text}</b>` : cell.text,
+              fontSize,
+              asContentControls,
+              doc
+            );
+
+        cells.push(
+          new TableCell({
+            width: { size: widthPercent, type: WidthType.PERCENTAGE },
+            columnSpan: cell.colSpan > 1 ? cell.colSpan : undefined,
+            verticalMerge,
+            borders: standardTableBorders,
+            shading: rIdx === 0 ? { type: ShadingType.CLEAR, fill: 'F8FAFC' } : undefined,
+            margins: { top: 80, bottom: 80, left: 120, right: 120 },
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.LEFT,
+                spacing: { before: 20, after: 20, line: 240 },
+                children: cellRuns,
+              }),
+            ],
+          })
+        );
+      });
+
+      return new TableRow({
+        tableHeader: rIdx === 0,
+        children: cells,
+      });
+    });
+
+    return new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: standardTableBorders,
+      rows,
+    });
+  };
+
   const childrenElements: (Paragraph | Table)[] = [];
+
+  // 0. OPTIONAL QUESTIONNAIRE / PARAMETERS PAGE (VARIANT 1)
+  if (includeQuestionnaire) {
+    // Collect all variables to show in the questionnaire table
+    const questionnaireVariables = new Map<string, string>();
+
+    // Add existing customVariables
+    if (doc.customVariables) {
+      Object.entries(doc.customVariables).forEach(([k, v]) => {
+        questionnaireVariables.set(k, String(v ?? ''));
+      });
+    }
+
+    // Scan clauses for any template variables
+    const varPattern = /\[([^\]]+)\]/g;
+    doc.clauses.forEach(cl => {
+      const matchRu = cl.contentRu?.matchAll(varPattern);
+      if (matchRu) {
+        for (const m of matchRu) {
+          const varKey = m[1].trim();
+          if (!questionnaireVariables.has(varKey)) {
+            const resolved = resolveVariableValue(varKey, doc.customVariables, doc);
+            questionnaireVariables.set(varKey, resolved !== undefined ? resolved : m[0]);
+          }
+        }
+      }
+      const matchEn = cl.contentEn?.matchAll(varPattern);
+      if (matchEn) {
+        for (const m of matchEn) {
+          const varKey = m[1].trim();
+          if (!questionnaireVariables.has(varKey)) {
+            const resolved = resolveVariableValue(varKey, doc.customVariables, doc);
+            questionnaireVariables.set(varKey, resolved !== undefined ? resolved : m[0]);
+          }
+        }
+      }
+    });
+
+    childrenElements.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 80, after: 120 },
+        children: [
+          new TextRun({
+            text: 'ОПРОСНИК / ПАРАМЕТРЫ ДОГОВОРА',
+            bold: true,
+            size: 26, // 13pt
+            font: 'Times New Roman'
+          })
+        ]
+      }),
+      new Paragraph({
+        alignment: AlignmentType.LEFT,
+        spacing: { before: 40, after: 140 },
+        children: [
+          new TextRun({
+            text: 'Инструкция: Заполните или измените значения в правой колонке таблицы ниже. Благодаря встроенной привязке (XML DataBinding) все измененные данные автоматически обновятся в соответствующих пунктах договора на следующих страницах.',
+            italics: true,
+            size: 20, // 10pt
+            font: 'Times New Roman',
+            color: '4B5563'
+          })
+        ]
+      })
+    );
+
+    const questionTableRows: TableRow[] = [
+      new TableRow({
+        tableHeader: true,
+        children: [
+          new TableCell({
+            width: { size: 40, type: WidthType.PERCENTAGE },
+            borders: standardTableBorders,
+            shading: { fill: 'F3F4F6' },
+            children: [
+              new Paragraph({
+                spacing: { before: 80, after: 80 },
+                children: [
+                  new TextRun({
+                    text: 'Параметр / Переменная',
+                    bold: true,
+                    size: 20,
+                    font: 'Times New Roman'
+                  })
+                ]
+              })
+            ]
+          }),
+          new TableCell({
+            width: { size: 60, type: WidthType.PERCENTAGE },
+            borders: standardTableBorders,
+            shading: { fill: 'F3F4F6' },
+            children: [
+              new Paragraph({
+                spacing: { before: 80, after: 80 },
+                children: [
+                  new TextRun({
+                    text: 'Значение (поле ввода Content Control)',
+                    bold: true,
+                    size: 20,
+                    font: 'Times New Roman'
+                  })
+                ]
+              })
+            ]
+          })
+        ]
+      })
+    ];
+
+    if (questionnaireVariables.size === 0) {
+      questionTableRows.push(
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: 40, type: WidthType.PERCENTAGE },
+              borders: standardTableBorders,
+              children: [
+                new Paragraph({
+                  spacing: { before: 60, after: 60 },
+                  children: [new TextRun({ text: 'Переменные не обнаружены', size: 20, font: 'Times New Roman' })]
+                })
+              ]
+            }),
+            new TableCell({
+              width: { size: 60, type: WidthType.PERCENTAGE },
+              borders: standardTableBorders,
+              children: [
+                new Paragraph({
+                  spacing: { before: 60, after: 60 },
+                  children: [new TextRun({ text: '—', size: 20, font: 'Times New Roman' })]
+                })
+              ]
+            })
+          ]
+        })
+      );
+    } else {
+      questionnaireVariables.forEach((val, key) => {
+        const displayVal = val !== '' ? val : `[${key}]`;
+        const valueCellChild = asContentControls
+          ? new SdtRun(key, key, displayVal, false, false, false, 20)
+          : new TextRun({ text: displayVal, size: 20, font: 'Times New Roman' });
+
+        questionTableRows.push(
+          new TableRow({
+            children: [
+              new TableCell({
+                width: { size: 40, type: WidthType.PERCENTAGE },
+                borders: standardTableBorders,
+                children: [
+                  new Paragraph({
+                    spacing: { before: 60, after: 60 },
+                    children: [
+                      new TextRun({
+                        text: key,
+                        bold: true,
+                        size: 20,
+                        font: 'Times New Roman'
+                      })
+                    ]
+                  })
+                ]
+              }),
+              new TableCell({
+                width: { size: 60, type: WidthType.PERCENTAGE },
+                borders: standardTableBorders,
+                children: [
+                  new Paragraph({
+                    spacing: { before: 60, after: 60 },
+                    children: [valueCellChild]
+                  })
+                ]
+              })
+            ]
+          })
+        );
+      });
+    }
+
+    childrenElements.push(
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: standardTableBorders,
+        rows: questionTableRows
+      })
+    );
+
+    // Add page break after the questionnaire page before the contract starts
+    childrenElements.push(
+      new Paragraph({
+        pageBreakBefore: true,
+        children: []
+      })
+    );
+  }
 
   // 1. DOCUMENT HEADER & TITLE
   if (doc.printTitle !== false) {
@@ -178,13 +701,13 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
     );
   }
 
-  // 3. EXPANDED RENDERED CLAUSES
-  const expandedItems = getExpandedRenderedClauses(doc);
+  // 3. EXPANDED RENDERED CLAUSES (mirrors ContractPaper: includeDisabled matches drafting vs Q&A screen)
+  const expandedItems = getExpandedRenderedClauses(doc, { includeDisabled: options.includeDisabled });
   const clausesForNumbering = expandedItems.map(item => {
     const cl = { ...item.clause };
     if (item.totalInstances > 1) {
       cl.id = `${item.clause.id}-repeat-${item.instanceIndex}`;
-      cl.titleRu = `${item.clause.titleRu} (${item.instanceIndex + 1})`;
+      cl.titleRu = `${item.clause.titleRu || item.clause.titleEn || item.clause.name} (${item.instanceIndex + 1})`;
       if (cl.titleEn) cl.titleEn = `${item.clause.titleEn} (${item.instanceIndex + 1})`;
     }
     return cl;
@@ -197,29 +720,86 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
     const rawNum = getHierarchicalNumber(clausesForNumbering, idx, doc.includeTitleInClause);
     const num = (doc.includeNumbering !== false && !clause.formatAsTitle) ? rawNum : '';
     const isFormatAsTitle = clause.formatAsTitle;
-    const title = isFormatAsTitle ? '' : getClauseTitle(clause, doc.includeTitleInClause);
+    const title = isFormatAsTitle ? '' : getClauseTitle(clause, doc.includeTitleInClause, 'ru');
+    const titleEn = isFormatAsTitle ? '' : getClauseTitle(clause, doc.includeTitleInClause, 'en');
     const clauseLevel = clause.level || 0;
 
     if (isFormatAsTitle) {
-      childrenElements.push(
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { before: 240, after: 120 },
-          children: [
-            new TextRun({
-              text: item.resolvedTextRu.toUpperCase(),
-              bold: true,
-              size: 24,
-              font: 'Times New Roman'
-            })
-          ]
-        })
-      );
+      const titleBlockText = sanitizeXmlText(item.resolvedTextRu || clause.titleRu || clause.name || '');
+      const titleLines = titleBlockText.split('\n').filter(l => l.trim().length > 0);
+      (titleLines.length > 0 ? titleLines : ['']).forEach((tLine) => {
+        childrenElements.push(
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 240, after: 120 },
+            children: [
+              new TextRun({
+                text: tLine.replace(/<\/?(?:b|strong|i|em|u|sup)>/gi, '').toUpperCase(),
+                bold: true,
+                size: 24,
+                font: 'Times New Roman'
+              })
+            ]
+          })
+        );
+      });
       return;
     }
 
     // Clause Section Title if visible
-    if (title) {
+    if (doc.bilingual) {
+      if (title || titleEn) {
+        childrenElements.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            borders: noBorders,
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    width: { size: 50, type: WidthType.PERCENTAGE },
+                    borders: noBorders,
+                    children: [
+                      new Paragraph({
+                        spacing: { before: 240, after: 80 },
+                        indent: clauseLevel > 0 ? { left: clauseLevel * 360 } : undefined,
+                        children: [
+                          new TextRun({
+                            text: title ? `${num ? `${num}. ` : ''}${title.toUpperCase()}` : '',
+                            bold: true,
+                            size: 24,
+                            font: 'Times New Roman'
+                          })
+                        ]
+                      })
+                    ]
+                  }),
+                  new TableCell({
+                    width: { size: 50, type: WidthType.PERCENTAGE },
+                    borders: noBorders,
+                    children: [
+                      new Paragraph({
+                        spacing: { before: 240, after: 80 },
+                        indent: clauseLevel > 0 ? { left: clauseLevel * 360 } : undefined,
+                        children: [
+                          new TextRun({
+                            text: titleEn ? `${num ? `${num}. ` : ''}${titleEn.toUpperCase()}` : '',
+                            bold: true,
+                            italics: true,
+                            size: 24,
+                            font: 'Times New Roman'
+                          })
+                        ]
+                      })
+                    ]
+                  })
+                ]
+              })
+            ]
+          })
+        );
+      }
+    } else if (title) {
       childrenElements.push(
         new Paragraph({
           spacing: { before: 240, after: 80 },
@@ -236,13 +816,25 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
       );
     }
 
+    // Helper to get text for rendering (either with resolved variables or raw brackets for Content Controls)
+    const getTextForRender = (rawText: string | undefined, resolvedText: string | undefined): string => {
+      if (!rawText) return resolvedText || '';
+      if (!asContentControls) return resolvedText || '';
+      // Evaluate inline conditions first, but keep [variables] intact for Content Control conversion
+      const withConds = evaluateInlineConditions(rawText, doc.customVariables || {}, doc);
+      return formatListsWithAndOr(withConds);
+    };
+
+    const textToRenderRu = getTextForRender(clause.contentRu || clause.contentEn || clause.contentUk, item.resolvedTextRu);
+    const textToRenderEn = getTextForRender(clause.contentEn, item.resolvedTextEn);
+
     const isMultiColumn = clause.isMultiColumn || 
       (clause.columnsCount !== undefined && clause.columnsCount > 1) || 
-      item.resolvedTextRu.includes('===') || 
-      item.resolvedTextRu.includes('|||');
+      textToRenderRu.includes('===') || 
+      textToRenderRu.includes('|||');
 
     if (isMultiColumn) {
-      const columnParts = item.resolvedTextRu.split(columnDelimiterRegex).filter(p => p.trim().length > 0);
+      const columnParts = textToRenderRu.split(columnDelimiterRegex).filter(p => p.trim().length > 0);
       if (columnParts.length > 1) {
         const colCount = columnParts.length;
         const tableCells: TableCell[] = columnParts.map((colText, colIdx) => {
@@ -251,17 +843,30 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
             : Math.floor(100 / colCount);
 
           const colLines = colText.split('\n');
-          const paragraphs: Paragraph[] = [];
+          const cellBlocks: (Paragraph | Table)[] = [];
 
-          colLines.forEach(rawLine => {
+          let li = 0;
+          while (li < colLines.length) {
+            const rawLine = colLines[li];
             if (!rawLine.trim()) {
-              paragraphs.push(
+              cellBlocks.push(
                 new Paragraph({
                   spacing: { before: 30, after: 30 },
                   children: [new TextRun({ text: '', size: 22, font: 'Times New Roman' })]
                 })
               );
-              return;
+              li++;
+              continue;
+            }
+
+            if (isPipeTableLine(rawLine)) {
+              const tableLines: string[] = [];
+              while (li < colLines.length && isPipeTableLine(colLines[li])) {
+                tableLines.push(colLines[li]);
+                li++;
+              }
+              cellBlocks.push(buildDocxPipeTable(tableLines, 20));
+              continue;
             }
 
             let tabCount = 0;
@@ -284,9 +889,9 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
               cleanLine = cleanLine.replace(/^~\s*/, '');
             }
 
-            const runs = parseHtmlFormattedLineToTextRuns(cleanLine, 22);
+            const runs = parseHtmlFormattedLineToTextRuns(cleanLine, 22, asContentControls, doc);
 
-            paragraphs.push(
+            cellBlocks.push(
               new Paragraph({
                 alignment: AlignmentType.LEFT,
                 indent: tabCount > 0 ? { left: tabCount * 360 } : undefined,
@@ -294,12 +899,13 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
                 children: runs
               })
             );
-          });
+            li++;
+          }
 
           return new TableCell({
             width: { size: colWidthPercent, type: WidthType.PERCENTAGE },
             borders: noBorders,
-            children: paragraphs.length > 0 ? paragraphs : [new Paragraph({ children: [new TextRun({ text: '', size: 22, font: 'Times New Roman' })] })]
+            children: ensureCellEndsWithParagraph(cellBlocks, 22)
           });
         });
 
@@ -320,30 +926,42 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
 
     // Bilingual side-by-side or standard single-column content
     if (doc.bilingual) {
-      const formattedRu = formatContentWithSubnumbers(item.resolvedTextRu, num, Boolean(title), clause.noAutoSubnumbers);
-      const formattedEn = formatContentWithSubnumbers(item.resolvedTextEn || '', num, Boolean(title), clause.noAutoSubnumbers);
+      const formattedRu = formatContentWithSubnumbers(textToRenderRu, num, Boolean(title), clause.noAutoSubnumbers);
+      const formattedEn = formatContentWithSubnumbers(textToRenderEn || '', num, Boolean(title), clause.noAutoSubnumbers);
 
-      const ruParagraphs = formattedRu
-        .split('\n')
-        .filter(l => l.trim().length > 0)
-        .map(line => {
-          return new Paragraph({
-            alignment: AlignmentType.JUSTIFIED,
-            spacing: { before: 40, after: 40, line: 276 },
-            children: parseHtmlFormattedLineToTextRuns(line, 22)
-          });
-        });
+      const buildBilingualBlocks = (formattedText: string): (Paragraph | Table)[] => {
+        const blocks: (Paragraph | Table)[] = [];
+        const splitLines = formattedText.split('\n');
+        let li = 0;
+        while (li < splitLines.length) {
+          const line = splitLines[li];
+          if (!line.trim()) {
+            li++;
+            continue;
+          }
+          if (isPipeTableLine(line)) {
+            const tableLines: string[] = [];
+            while (li < splitLines.length && isPipeTableLine(splitLines[li])) {
+              tableLines.push(splitLines[li]);
+              li++;
+            }
+            blocks.push(buildDocxPipeTable(tableLines, 20));
+            continue;
+          }
+          blocks.push(
+            new Paragraph({
+              alignment: AlignmentType.JUSTIFIED,
+              spacing: { before: 40, after: 40, line: 276 },
+              children: parseHtmlFormattedLineToTextRuns(line, 22, asContentControls, doc)
+            })
+          );
+          li++;
+        }
+        return blocks;
+      };
 
-      const enParagraphs = formattedEn
-        .split('\n')
-        .filter(l => l.trim().length > 0)
-        .map(line => {
-          return new Paragraph({
-            alignment: AlignmentType.JUSTIFIED,
-            spacing: { before: 40, after: 40, line: 276 },
-            children: parseHtmlFormattedLineToTextRuns(line, 22)
-          });
-        });
+      const ruBlocks = buildBilingualBlocks(formattedRu);
+      const enBlocks = buildBilingualBlocks(formattedEn);
 
       childrenElements.push(
         new Table({
@@ -355,12 +973,12 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
                 new TableCell({
                   width: { size: 50, type: WidthType.PERCENTAGE },
                   borders: noBorders,
-                  children: ruParagraphs.length > 0 ? ruParagraphs : [new Paragraph({ children: [new TextRun({ text: '' })] })]
+                  children: ensureCellEndsWithParagraph(ruBlocks, 22)
                 }),
                 new TableCell({
                   width: { size: 50, type: WidthType.PERCENTAGE },
                   borders: noBorders,
-                  children: enParagraphs.length > 0 ? enParagraphs : [new Paragraph({ children: [new TextRun({ text: '' })] })]
+                  children: ensureCellEndsWithParagraph(enBlocks, 22)
                 })
               ]
             })
@@ -368,11 +986,26 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
         })
       );
     } else {
-      const formattedContent = formatContentWithSubnumbers(item.resolvedTextRu, num, Boolean(title), clause.noAutoSubnumbers);
+      const formattedContent = formatContentWithSubnumbers(textToRenderRu, num, Boolean(title), clause.noAutoSubnumbers);
       const lines = formattedContent.split('\n');
 
-      lines.forEach(line => {
-        if (!line.trim()) return;
+      let li = 0;
+      while (li < lines.length) {
+        const line = lines[li];
+        if (!line.trim()) {
+          li++;
+          continue;
+        }
+
+        if (isPipeTableLine(line)) {
+          const tableLines: string[] = [];
+          while (li < lines.length && isPipeTableLine(lines[li])) {
+            tableLines.push(lines[li]);
+            li++;
+          }
+          childrenElements.push(buildDocxPipeTable(tableLines, 22));
+          continue;
+        }
 
         let tabCount = 0;
         let cleanLine = line;
@@ -388,10 +1021,11 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
             alignment: AlignmentType.JUSTIFIED,
             indent: totalIndent > 0 ? { left: totalIndent } : undefined,
             spacing: { before: 40, after: 40, line: 276 },
-            children: parseHtmlFormattedLineToTextRuns(cleanLine, 24)
+            children: parseHtmlFormattedLineToTextRuns(cleanLine, 24, asContentControls, doc)
           })
         );
-      });
+        li++;
+      }
     }
   });
 
@@ -531,7 +1165,106 @@ export async function exportDocumentToDocx(doc: ContractDocument): Promise<void>
     ]
   });
 
-  const blob = await Packer.toBlob(wordDoc);
+  let blob: Blob;
+
+  if (asContentControls) {
+    // Generate array buffer from docx Packer and enrich with Custom XML parts for two-way DataBinding
+    const initialArrayBuffer = await Packer.toArrayBuffer(wordDoc);
+    const zip = await JSZip.loadAsync(initialArrayBuffer);
+
+    // Extract all unique variables found in doc
+    const variableMap = new Map<string, string>();
+
+    // 1. Existing customVariables
+    if (doc.customVariables) {
+      Object.entries(doc.customVariables).forEach(([k, v]) => {
+        variableMap.set(k, String(v ?? ''));
+      });
+    }
+
+    // 2. Scan template clauses for any additional variable keys
+    const varPattern = /\[([^\]]+)\]/g;
+    doc.clauses.forEach(cl => {
+      const matchRu = cl.contentRu?.matchAll(varPattern);
+      if (matchRu) {
+        for (const m of matchRu) {
+          const varKey = m[1].trim();
+          if (!variableMap.has(varKey)) {
+            const resolved = resolveVariableValue(varKey, doc.customVariables, doc);
+            variableMap.set(varKey, resolved !== undefined ? resolved : m[0]);
+          }
+        }
+      }
+      const matchEn = cl.contentEn?.matchAll(varPattern);
+      if (matchEn) {
+        for (const m of matchEn) {
+          const varKey = m[1].trim();
+          if (!variableMap.has(varKey)) {
+            const resolved = resolveVariableValue(varKey, doc.customVariables, doc);
+            variableMap.set(varKey, resolved !== undefined ? resolved : m[0]);
+          }
+        }
+      }
+    });
+
+    // Escape XML special characters
+    const escapeXml = (str: string) => {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    };
+
+    let variablesXmlNodes = '';
+    variableMap.forEach((val, key) => {
+      variablesXmlNodes += `  <ns0:variable name="${escapeXml(key)}">${escapeXml(val)}</ns0:variable>\n`;
+    });
+
+    // 1. Create customXml/item1.xml
+    const customXmlContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<ns0:variables xmlns:ns0="${CUSTOM_XML_NS_URI}">\n${variablesXmlNodes}</ns0:variables>`;
+
+    // 2. Create customXml/itemProps1.xml
+    const customXmlPropsContent = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<ds:datastoreItem ds:itemID="${CUSTOM_XML_STORE_ITEM_ID}" xmlns:ds="http://schemas.openxmlformats.org/officeDocument/2006/customXml">\n  <ds:schemaRefs>\n    <ds:schemaRef ds:uri="${CUSTOM_XML_NS_URI}"/>\n  </ds:schemaRefs>\n</ds:datastoreItem>`;
+
+    // 3. Create customXml/_rels/item1.xml.rels
+    const itemRelsContent = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\n  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXmlProps" Target="itemProps1.xml"/>\n</Relationships>`;
+
+    zip.file('customXml/item1.xml', customXmlContent);
+    zip.file('customXml/itemProps1.xml', customXmlPropsContent);
+    zip.file('customXml/_rels/item1.xml.rels', itemRelsContent);
+
+    // 4. Update word/_rels/document.xml.rels
+    const docRelsFile = zip.file('word/_rels/document.xml.rels');
+    if (docRelsFile) {
+      const docRelsXml = await docRelsFile.async('string');
+      const customXmlRel = '<Relationship Id="rIdCustomXml1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" Target="../customXml/item1.xml"/>';
+      if (!docRelsXml.includes('customXml/item1.xml')) {
+        const updatedDocRels = docRelsXml.replace('</Relationships>', `${customXmlRel}</Relationships>`);
+        zip.file('word/_rels/document.xml.rels', updatedDocRels);
+      }
+    }
+
+    // 5. Update [Content_Types].xml
+    const contentTypesFile = zip.file('[Content_Types].xml');
+    if (contentTypesFile) {
+      const contentTypesXml = await contentTypesFile.async('string');
+      const overrides = '<Override PartName="/customXml/itemProps1.xml" ContentType="application/vnd.openxmlformats-officedocument.customXmlProperties+xml"/><Override PartName="/customXml/item1.xml" ContentType="application/xml"/>';
+      if (!contentTypesXml.includes('/customXml/item1.xml')) {
+        const updatedContentTypes = contentTypesXml.replace('</Types>', `${overrides}</Types>`);
+        zip.file('[Content_Types].xml', updatedContentTypes);
+      }
+    }
+
+    blob = await zip.generateAsync({
+      type: 'blob',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    });
+  } else {
+    blob = await Packer.toBlob(wordDoc);
+  }
+
   const downloadUrl = URL.createObjectURL(blob);
   const downloadAnchor = document.createElement('a');
   downloadAnchor.setAttribute('href', downloadUrl);
@@ -553,7 +1286,7 @@ export function generateFullText(doc: ContractDocument): string {
     const num = doc.includeNumbering !== false ? rawNum : '';
     const title = getClauseTitle(clause, doc.includeTitleInClause);
     const hasTitle = Boolean(title);
-    const rawContent = resolveDocumentText(clause.contentRu, doc);
+    const rawContent = resolveDocumentText(clause.contentRu || clause.contentEn || clause.contentUk || '', doc);
     const content = formatContentWithSubnumbers(rawContent, num, hasTitle, clause.noAutoSubnumbers);
 
     if (title) {

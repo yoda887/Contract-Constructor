@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { LayoutTemplate, Trash2, FileEdit, Plus, Copy, Download, Printer, ChevronDown, ArrowUp, ArrowDown, ArrowUpToLine, ArrowDownToLine, Save, FolderOpen, FolderPlus, FileDown, FileUp } from 'lucide-react';
+import { LayoutTemplate, Trash2, FileEdit, Plus, Copy, Download, Printer, ChevronDown, ArrowUp, ArrowDown, ArrowUpToLine, ArrowDownToLine, Save, FolderOpen, FolderPlus, FileDown, FileUp, ListChecks } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SampleTemplate, ContractDocument, Clause } from '../../types';
 import { exportDocumentToJson, exportDocumentToDocx, copyDocumentToClipboard, printDocument } from '../../services/exportService';
@@ -17,6 +17,7 @@ interface PreviewToolbarProps {
   onAddClause?: (position?: 'above' | 'below' | 'start' | 'end', relativeToClauseId?: string) => void;
   selectedClause?: Clause | null;
   selectedClauseNumber?: number | null;
+  includeDisabledClauses?: boolean;
   showToast?: (msg: string) => void;
 }
 
@@ -33,23 +34,25 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
   onAddClause,
   selectedClause,
   selectedClauseNumber,
+  includeDisabledClauses = false,
   showToast
 }) => {
   const [showPopover, setShowPopover] = useState(false);
+  const [showDocxMenu, setShowDocxMenu] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
   const hasClauses = document.clauses.length > 0;
 
   useEffect(() => {
-    if (!showPopover) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
         setShowPopover(false);
       }
+      setShowDocxMenu(false);
     };
     window.document.addEventListener('mousedown', handleClickOutside);
     return () => window.document.removeEventListener('mousedown', handleClickOutside);
-  }, [showPopover]);
+  }, []);
   const handleCopy = async () => {
     await copyDocumentToClipboard(document);
     if (showToast) {
@@ -294,23 +297,142 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
 
             <div className="h-3.5 w-px bg-slate-200 mx-1" />
 
-            <button
-              type="button"
-              onClick={async () => {
-                try {
-                  await exportDocumentToDocx(document);
-                  if (showToast) showToast('Файл .docx успешно сгенерирован');
-                } catch (e) {
-                  console.error('DOCX Export error:', e);
-                  if (showToast) showToast('Ошибка при экспорте в .docx');
-                }
-              }}
-              className="px-2.5 py-1 text-blue-700 hover:text-blue-900 hover:bg-blue-50 rounded-md transition-all cursor-pointer flex items-center space-x-1.5 font-bold text-xs whitespace-nowrap shadow-2xs"
-              title="Экспорт договора в Word (.docx)"
-            >
-              <FileDown className="w-3.5 h-3.5 text-blue-600" />
-              <span>Word .docx</span>
-            </button>
+            <div className="relative">
+              <div className="flex items-center">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await exportDocumentToDocx(document, {
+                        exportAsContentControls: false,
+                        includeDisabled: includeDisabledClauses,
+                      });
+                      if (showToast) showToast('Файл .docx успешно сгенерирован');
+                    } catch (e) {
+                      console.error('DOCX Export error:', e);
+                      if (showToast) showToast('Ошибка при экспорте в .docx');
+                    }
+                  }}
+                  className="px-2.5 py-1 text-blue-700 hover:text-blue-900 hover:bg-blue-50 rounded-l-md transition-all cursor-pointer flex items-center space-x-1.5 font-bold text-xs whitespace-nowrap"
+                  title="Экспорт договора в Word (.docx)"
+                >
+                  <FileDown className="w-3.5 h-3.5 text-blue-600" />
+                  <span>Word .docx</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowDocxMenu(prev => !prev);
+                  }}
+                  className="px-1.5 py-1 text-blue-700 hover:text-blue-900 hover:bg-blue-50 rounded-r-md transition-all cursor-pointer border-l border-blue-100"
+                  title="Параметры экспорта в Word"
+                >
+                  <ChevronDown className="w-3.5 h-3.5 text-blue-600" />
+                </button>
+              </div>
+
+              {/* DOCX EXPORT OPTIONS DROPDOWN */}
+              <AnimatePresence>
+                {showDocxMenu && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 5 }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute right-0 top-full mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-left"
+                  >
+                    <div className="px-3 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                      Формат экспорта Word
+                    </div>
+                    
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowDocxMenu(false);
+                        try {
+                          await exportDocumentToDocx(document, {
+                            exportAsContentControls: false,
+                            includeDisabled: includeDisabledClauses,
+                          });
+                          if (showToast) showToast('Файл .docx с готовым текстом успешно сгенерирован');
+                        } catch (e) {
+                          console.error('DOCX Export error:', e);
+                          if (showToast) showToast('Ошибка при экспорте в .docx');
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-start space-x-2.5 cursor-pointer transition-colors group"
+                    >
+                      <FileDown className="w-4 h-4 text-slate-500 group-hover:text-blue-600 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-xs font-semibold text-slate-800 group-hover:text-blue-700">Обычный документ (.docx)</div>
+                        <div className="text-[11px] text-slate-500">Значения переменных подставлены в текст</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowDocxMenu(false);
+                        try {
+                          await exportDocumentToDocx(document, {
+                            exportAsContentControls: true,
+                            includeQuestionnairePage: true,
+                            includeDisabled: includeDisabledClauses,
+                          });
+                          if (showToast) showToast('Файл .docx с Опросником и Content Controls успешно сгенерирован');
+                        } catch (e) {
+                          console.error('DOCX Export error:', e);
+                          if (showToast) showToast('Ошибка при экспорте в .docx');
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-start space-x-2.5 cursor-pointer transition-colors group border-t border-slate-100"
+                    >
+                      <div className="w-4 h-4 rounded bg-emerald-100 text-emerald-800 flex items-center justify-center font-mono font-bold text-[10px] shrink-0 mt-0.5 group-hover:bg-blue-100 group-hover:text-blue-800">
+                        <ListChecks className="w-3 h-3 text-emerald-700 group-hover:text-blue-700" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-slate-800 group-hover:text-blue-700 flex items-center gap-1.5">
+                          <span>Content Control + Опросник</span>
+                          <span className="text-[9px] px-1 py-0.2 bg-emerald-100 text-emerald-800 rounded font-medium">Анкета</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">Титульный опросный лист + синхронизация полей по всему документу</div>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowDocxMenu(false);
+                        try {
+                          await exportDocumentToDocx(document, {
+                            exportAsContentControls: true,
+                            includeQuestionnairePage: false,
+                            includeDisabled: includeDisabledClauses,
+                          });
+                          if (showToast) showToast('Файл .docx с полями Content Controls успешно сгенерирован');
+                        } catch (e) {
+                          console.error('DOCX Export error:', e);
+                          if (showToast) showToast('Ошибка при экспорте в .docx');
+                        }
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-start space-x-2.5 cursor-pointer transition-colors group border-t border-slate-100"
+                    >
+                      <div className="w-4 h-4 rounded bg-amber-100 text-amber-800 flex items-center justify-center font-mono font-bold text-[10px] shrink-0 mt-0.5 group-hover:bg-blue-100 group-hover:text-blue-800">
+                        CC
+                      </div>
+                      <div>
+                        <div className="text-xs font-semibold text-slate-800 group-hover:text-blue-700 flex items-center gap-1.5">
+                          <span>Только Content Control</span>
+                          <span className="text-[9px] px-1 py-0.2 bg-amber-100 text-amber-800 rounded font-medium">SDT</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">Переменные в тексте как изменяемые поля (без титульного опросника)</div>
+                      </div>
+                    </button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </div>
 
           {/* UTILITY ACTIONS */}

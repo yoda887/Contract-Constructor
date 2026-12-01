@@ -1,8 +1,442 @@
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Primitives & Access Control Helpers (Owner + /api_access bots)
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Bootstrapped Owner Admin (verified email check prevents email spoofing)
+    function isOwnerAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email == 'dedust1980@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    // Delegated external bot/service account check (ClauseBuddy) via owner-managed api_access
+    function hasActiveApiAccess() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/api_access/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/api_access/$(request.auth.uid)).data.active == true;
+    }
+
+    function hasWriteApiAccess() {
+      return hasActiveApiAccess() &&
+        get(/databases/$(database)/documents/api_access/$(request.auth.uid)).data.role == 'read_write';
+    }
+
+    function canReadWorkspace() {
+      return isOwnerAdmin() || hasActiveApiAccess();
+    }
+
+    function canWriteWorkspace() {
+      return isOwnerAdmin() || hasWriteApiAccess();
+    }
+
+    // =========================================================================
+    // ClauseBuddy Schema v2 Concurrency & Soft-Delete Primitives (Section 6)
+    // =========================================================================
+    function validWrite() {
+      return incoming().rev is int &&
+        incoming().rev >= 1 &&
+        incoming().updatedAt == request.time &&
+        incoming().updatedBy is string &&
+        incoming().updatedBy.size() >= 1 &&
+        incoming().updatedBy.size() <= 200 &&
+        incoming().deleted is bool;
+    }
+
+    function nextRev() {
+      return ('rev' in existing()) &&
+        existing().rev is int &&
+        incoming().rev == existing().rev + 1;
+    }
+
+    function purgeable() {
+      return existing().deleted == true &&
+        existing().deletedAt is timestamp &&
+        existing().deletedAt < request.time - duration.value(30, 'd');
+    }
+
+    // =========================================================================
+    // Field Validation Helpers
+    // =========================================================================
+    function optStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function optNullStr(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function optNullTimestamp(data, field) {
+      return !(field in data) || data[field] == null || data[field] is timestamp;
+    }
+
+    function optBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function optNum(data, field) {
+      return !(field in data) || data[field] is number;
+    }
+
+    function optStrList(data, field, maxLen) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxLen &&
+        (data[field].size() == 0 || data[field][0] is string)
+      );
+    }
+
+    function optMapList(data, field, maxLen) {
+      return !(field in data) || (
+        data[field] is list &&
+        data[field].size() <= maxLen &&
+        (data[field].size() == 0 || data[field][0] is map)
+      );
+    }
+
+    function optMap(data, field) {
+      return !(field in data) || data[field] is map;
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Schema v2 - preserves unknown ClauseBuddy fields)
+    // =========================================================================
+    function isValidClauseV2(data, clauseId) {
+      return data.keys().hasAll([
+          'id', 'name', 'folderId', 'order',
+          'titleRu', 'contentRu', 'titleEn', 'contentEn',
+          'description', 'comments', 'isFavorite',
+          'tags', 'keywords', 'attributes',
+        'rev', 'updatedAt', 'updatedBy', 'deleted', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == clauseId &&
+        data.name is string && data.name.size() <= 500 &&
+        data.folderId is string && data.folderId.size() <= 128 &&
+        data.order is number &&
+        data.titleRu is string && data.titleRu.size() <= 2000 &&
+        data.contentRu is string && data.contentRu.size() <= 500000 &&
+        data.titleEn is string && data.titleEn.size() <= 2000 &&
+        data.contentEn is string && data.contentEn.size() <= 500000 &&
+        data.description is string && data.description.size() <= 20000 &&
+        data.comments is string && data.comments.size() <= 20000 &&
+        data.isFavorite is bool &&
+        data.tags is list && data.tags.size() <= 100 && (data.tags.size() == 0 || data.tags[0] is string) &&
+        data.keywords is list && data.keywords.size() <= 100 && (data.keywords.size() == 0 || data.keywords[0] is string) &&
+        data.attributes is map &&
+        data.createdAt is timestamp &&
+        optNullTimestamp(data, 'deletedAt') &&
+        (data.deleted == false || (('deletedAt' in data) && data.deletedAt is timestamp)) &&
+        optNullStr(data, 'deletedBy', 200) &&
+        optNullStr(data, 'deleteGroup', 128) &&
+        optNullTimestamp(data, 'purgeAt') &&
+        optNullStr(data, 'category', 200) &&
+        optNullStr(data, 'conditionRule', 5000) &&
+        optNullStr(data, 'rate', 100) &&
+        optNullStr(data, 'titleUk', 2000) &&
+        optNullStr(data, 'contentUk', 500000) &&
+        optNum(data, 'level') &&
+        optBool(data, 'showTitle') &&
+        optStrList(data, 'variables', 200) &&
+        optNullStr(data, 'dependsOnClauseId', 128) &&
+        optMapList(data, 'questions', 50) &&
+        optBool(data, 'isAdHoc') &&
+        optBool(data, 'isLinkedToLibrary') &&
+        optNullStr(data, 'libraryClauseId', 128) &&
+        optBool(data, 'formatAsTitle') &&
+        optNullStr(data, 'repeatClauseField', 300) &&
+        optNullStr(data, 'enabledCondition', 5000) &&
+        (!('position' in data) || data.position in ['default', 'very_beginning', 'towards_beginning']) &&
+        optBool(data, 'hideNumber') &&
+        optBool(data, 'noAutoSubnumbers') &&
+        optNum(data, 'columnsCount') &&
+        optBool(data, 'isMultiColumn');
+    }
+
+    function isValidFolderV2(data, folderId) {
+      return data.keys().hasAll([
+          'id', 'name', 'parentId', 'order',
+          'rev', 'updatedAt', 'updatedBy', 'deleted'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == folderId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 200 &&
+        data.parentId is string && data.parentId.size() <= 128 &&
+        data.order is number &&
+        optNullTimestamp(data, 'deletedAt') &&
+        (data.deleted == false || (('deletedAt' in data) && data.deletedAt is timestamp)) &&
+        optNullStr(data, 'deletedBy', 200) &&
+        optNullStr(data, 'deleteGroup', 128) &&
+        optNullTimestamp(data, 'purgeAt') &&
+        optNum(data, 'level') &&
+        optMapList(data, 'children', 100);
+    }
+
+    function isValidAttributeDefsV2(data) {
+      return data.keys().hasAll(['defs', 'rev', 'updatedAt', 'updatedBy', 'deleted']) &&
+        data.defs is list && data.defs.size() <= 200 &&
+        (data.defs.size() == 0 || data.defs[0] is map) &&
+        data.deleted == false;
+    }
+
+    function isValidTemplate(data, templateId) {
+      return data.keys().hasAll(['id', 'name', 'category']) &&
+        data.keys().hasOnly([
+          'id', 'name', 'description', 'category',
+          'partyARole', 'partyBRole', 'clauseIds', 'clauses',
+          'questionnaire', 'defaultAnswers', 'customVariables'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == templateId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 500 &&
+        data.category is string && data.category.size() <= 200 &&
+        optNullStr(data, 'description', 5000) &&
+        optNullStr(data, 'partyARole', 200) &&
+        optNullStr(data, 'partyBRole', 200) &&
+        optStrList(data, 'clauseIds', 500) &&
+        optMapList(data, 'clauses', 500) &&
+        optMapList(data, 'questionnaire', 200) &&
+        optMap(data, 'defaultAnswers') &&
+        optMap(data, 'customVariables');
+    }
+
+    function isValidContract(data, contractId) {
+      return data.keys().hasAll(['id', 'title']) &&
+        data.keys().hasOnly([
+          'id', 'title', 'number', 'date', 'city',
+          'partyA', 'partyB', 'clauses', 'customVariables',
+          'bilingual', 'includeTitleInClause', 'includeNumbering',
+          'bulletFormat', 'questionnaire', 'printTitle',
+          'showSystemPreamble', 'repeatingLists'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == contractId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 1000 &&
+        optNullStr(data, 'number', 200) &&
+        optNullStr(data, 'date', 64) &&
+        optNullStr(data, 'city', 200) &&
+        optMap(data, 'partyA') &&
+        optMap(data, 'partyB') &&
+        optMapList(data, 'clauses', 500) &&
+        optMap(data, 'customVariables') &&
+        optBool(data, 'bilingual') &&
+        optBool(data, 'includeTitleInClause') &&
+        optBool(data, 'includeNumbering') &&
+        optBool(data, 'bulletFormat') &&
+        optMapList(data, 'questionnaire', 200) &&
+        optBool(data, 'printTitle') &&
+        optBool(data, 'showSystemPreamble') &&
+        optMap(data, 'repeatingLists');
+    }
+
+    function isValidApiAccess(data, clientUid) {
+      return data.keys().hasAll(['uid', 'label', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'label', 'email', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == clientUid &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 200 &&
+        optNullStr(data, 'email', 254) &&
+        data.role in ['read_write', 'read_only'] &&
+        data.active is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection: /clauses/{clauseId}
+    // =========================================================================
+    match /clauses/{clauseId} {
+      allow get: if isSignedIn() && isValidId(clauseId) && canReadWorkspace();
+      allow list: if isSignedIn() && canReadWorkspace();
+
+      allow create: if isSignedIn() &&
+        isValidId(clauseId) &&
+        canWriteWorkspace() &&
+        validWrite() &&
+        incoming().rev == 1 &&
+        isValidClauseV2(incoming(), clauseId);
+
+      allow update: if isSignedIn() &&
+        isValidId(clauseId) &&
+        canWriteWorkspace() &&
+        validWrite() &&
+        isValidClauseV2(incoming(), clauseId) &&
+        incoming().id == existing().id &&
+        nextRev() &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isSignedIn() &&
+        isValidId(clauseId) &&
+        canWriteWorkspace() &&
+        purgeable();
+    }
+
+    // =========================================================================
+    // Collection: /folders/{folderId}
+    // =========================================================================
+    match /folders/{folderId} {
+      allow get: if isSignedIn() && isValidId(folderId) && canReadWorkspace();
+      allow list: if isSignedIn() && canReadWorkspace();
+
+      allow create: if isSignedIn() &&
+        isValidId(folderId) &&
+        canWriteWorkspace() &&
+        validWrite() &&
+        incoming().rev == 1 &&
+        isValidFolderV2(incoming(), folderId);
+
+      allow update: if isSignedIn() &&
+        isValidId(folderId) &&
+        canWriteWorkspace() &&
+        validWrite() &&
+        isValidFolderV2(incoming(), folderId) &&
+        incoming().id == existing().id &&
+        nextRev();
+
+      allow delete: if isSignedIn() &&
+        isValidId(folderId) &&
+        canWriteWorkspace() &&
+        purgeable();
+    }
+
+    // =========================================================================
+    // Collection: /meta (attributeDefs & schema)
+    // =========================================================================
+    match /meta/attributeDefs {
+      allow get: if isSignedIn() && canReadWorkspace();
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        canWriteWorkspace() &&
+        validWrite() &&
+        incoming().rev == 1 &&
+        isValidAttributeDefsV2(incoming());
+
+      allow update: if isSignedIn() &&
+        canWriteWorkspace() &&
+        validWrite() &&
+        nextRev() &&
+        isValidAttributeDefsV2(incoming());
+
+      allow delete: if false;
+    }
+
+    match /meta/schema {
+      allow get: if isSignedIn() && canReadWorkspace();
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // =========================================================================
+    // Collection: /templates/{templateId}
+    // =========================================================================
+    match /templates/{templateId} {
+      allow get: if isSignedIn() && isValidId(templateId) && canReadWorkspace();
+      allow list: if isSignedIn() && canReadWorkspace();
+
+      allow create: if isSignedIn() &&
+        isValidId(templateId) &&
+        isValidTemplate(incoming(), templateId) &&
+        canWriteWorkspace();
+
+      allow update: if isSignedIn() &&
+        isValidId(templateId) &&
+        isValidTemplate(incoming(), templateId) &&
+        incoming().id == existing().id &&
+        canWriteWorkspace() && (
+          isOwnerAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'description', 'category',
+            'partyARole', 'partyBRole', 'clauseIds', 'clauses',
+            'questionnaire', 'defaultAnswers', 'customVariables'
+          ])
+        );
+
+      allow delete: if isSignedIn() && isValidId(templateId) && canWriteWorkspace();
+    }
+
+    // =========================================================================
+    // Collection: /contracts/{contractId}
+    // =========================================================================
+    match /contracts/{contractId} {
+      allow get: if isSignedIn() && isValidId(contractId) && canReadWorkspace();
+      allow list: if isSignedIn() && canReadWorkspace();
+
+      allow create: if isSignedIn() &&
+        isValidId(contractId) &&
+        isValidContract(incoming(), contractId) &&
+        canWriteWorkspace();
+
+      allow update: if isSignedIn() &&
+        isValidId(contractId) &&
+        isValidContract(incoming(), contractId) &&
+        incoming().id == existing().id &&
+        canWriteWorkspace() && (
+          isOwnerAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'number', 'date', 'city',
+            'partyA', 'partyB', 'clauses', 'customVariables',
+            'bilingual', 'includeTitleInClause', 'includeNumbering',
+            'bulletFormat', 'questionnaire', 'printTitle',
+            'showSystemPreamble', 'repeatingLists'
+          ])
+        );
+
+      allow delete: if isSignedIn() && isValidId(contractId) && canWriteWorkspace();
+    }
+
+    // =========================================================================
+    // Collection: /api_access/{clientUid} (PII & Access Control Isolation)
+    // =========================================================================
+    match /api_access/{clientUid} {
+      // Only owner can list or read arbitrary clients; a client may read only its own status doc
+      allow get: if isSignedIn() && isValidId(clientUid) && (isOwnerAdmin() || request.auth.uid == clientUid);
+      allow list: if isOwnerAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(clientUid) &&
+        isValidApiAccess(incoming(), clientUid) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isOwnerAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(clientUid) &&
+        isValidApiAccess(incoming(), clientUid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isOwnerAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label', 'email', 'role', 'active', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(clientUid) && isOwnerAdmin();
     }
   }
 }

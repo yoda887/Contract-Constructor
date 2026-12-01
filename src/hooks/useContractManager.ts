@@ -1,18 +1,35 @@
 import { useState, useMemo, useEffect } from 'react';
 import { 
-  Clause, FolderNode, ContractDocument, SampleTemplate, 
+  Clause, ClauseConflict, FolderNode, ContractDocument, SampleTemplate, 
   QuestionnaireAnswer, AuditResult 
 } from '../types';
-import { INITIAL_CLAUSES, INITIAL_FOLDERS, SAMPLE_TEMPLATES, INITIAL_QUESTIONNAIRE } from '../data/initialData';
 import { runDocumentAudit } from '../services/auditService';
 import { stemsMatch } from '../utils/variableResolver';
 import { generateUniqueClauseId } from '../utils/idGenerator';
 import { 
-  seedFirestoreIfEmpty, subscribeToClauses, subscribeToTemplates, subscribeToFolders,
-  saveClauseToDb, deleteClauseFromDb, saveTemplateToDb, deleteTemplateFromDb, saveContractToDb
+  SUPPORTED_SCHEMA_VERSION,
+  seedFirestoreIfEmpty,
+  subscribeToClauses,
+  subscribeToTemplates,
+  subscribeToFolders,
+  getMetaSchema,
+  createClauseInDb,
+  updateClauseTransactional,
+  duplicateClauseAsCopy,
+  softDeleteClause,
+  softDeleteFolderCascade,
+  createFolderInDb,
+  renameOrMoveFolderTransactional,
+  reorderClauseInFolder,
+  restoreDeletedItems,
+  purgeExpiredDeletedItem,
+  purgeAllExpiredTrash,
+  sortByOrderAndName,
+  saveTemplateToDb,
+  deleteTemplateFromDb,
 } from '../services/firebaseService';
 
-export function useContractManager() {
+export function useContractManager(isAuthorized: boolean = false) {
   // Main Top Mode: 'drafting' (Конструктор шаблонов) vs 'qa' (Q&A Заполнение)
   const [mainMode, setActiveMainMode] = useState<'drafting' | 'qa'>('drafting');
 
@@ -20,18 +37,65 @@ export function useContractManager() {
   const [templates, setTemplates] = useState<SampleTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
-  // Library State
-  const [folders, setFolders] = useState<FolderNode[]>([]);
-  const [clauses, setClauses] = useState<Clause[]>([]);
+  // Raw Library State (includes soft-deleted docs for Trash)
+  const [allFolders, setAllFolders] = useState<FolderNode[]>([]);
+  const [allClauses, setAllClauses] = useState<Clause[]>([]);
+
+  // Active (non-deleted) & Trash (deleted) views (Section 4, п. 3)
+  const folders = useMemo(
+    () => sortByOrderAndName(allFolders.filter((f) => !f.deleted)),
+    [allFolders]
+  );
+  const deletedFolders = useMemo(
+    () => allFolders.filter((f) => f.deleted === true),
+    [allFolders]
+  );
+  const clauses = useMemo(
+    () => sortByOrderAndName(allClauses.filter((c) => !c.deleted)),
+    [allClauses]
+  );
+  const deletedClauses = useMemo(
+    () => allClauses.filter((c) => c.deleted === true),
+    [allClauses]
+  );
+
+  // Schema version guard (Section 2: meta/schema)
+  const [schemaWarning, setSchemaWarning] = useState<string | null>(null);
+
+  // Optimistic concurrency conflict state (Section 3, п. 1.2)
+  const [activeConflict, setActiveConflict] = useState<ClauseConflict | null>(null);
 
   // Sync with Firestore
   const [isDbLoaded, setIsDbLoaded] = useState<boolean>(false);
 
   useEffect(() => {
+    if (!isAuthorized) {
+      setAllClauses([]);
+      setTemplates([]);
+      setAllFolders([]);
+      setSchemaWarning(null);
+      setIsDbLoaded(false);
+      return;
+    }
+
     seedFirestoreIfEmpty();
 
+    getMetaSchema()
+      .then((schema) => {
+        if (schema && typeof schema.schemaVersion === 'number' && schema.schemaVersion > SUPPORTED_SCHEMA_VERSION) {
+          setSchemaWarning(
+            `Версия схемы базы данных (${schema.schemaVersion}) новее поддерживаемой этим веб-приложением (${SUPPORTED_SCHEMA_VERSION}). Обновите приложение перед сохранением правок.`
+          );
+        } else {
+          setSchemaWarning(null);
+        }
+      })
+      .catch(() => {
+        // Non-blocking if meta/schema does not exist yet before migration
+      });
+
     const unsubClauses = subscribeToClauses((dbClauses) => {
-      setClauses(dbClauses);
+      setAllClauses(dbClauses);
     });
 
     const unsubTemplates = subscribeToTemplates((dbTemplates) => {
@@ -39,7 +103,7 @@ export function useContractManager() {
     });
 
     const unsubFolders = subscribeToFolders((dbFolders) => {
-      setFolders(dbFolders);
+      setAllFolders(dbFolders);
     });
 
     return () => {
@@ -47,7 +111,7 @@ export function useContractManager() {
       unsubTemplates();
       unsubFolders();
     };
-  }, []);
+  }, [isAuthorized]);
 
   // On initial DB load ONLY, select default template from Firestore
   useEffect(() => {
@@ -546,11 +610,8 @@ export function useContractManager() {
     setDocument(prev => ({ ...prev, clauses: newClauses }));
   };
 
-  // Clause Library Operations
-  const handleSaveClauseToLibrary = (savedClause: Clause) => {
-    saveClauseToDb(savedClause);
-
-    setClauses(prev => {
+  const syncSavedClauseIntoDocumentAndTemplates = (savedClause: Clause, noChanges?: boolean) => {
+    setAllClauses(prev => {
       const exists = prev.some(c => c.id === savedClause.id);
       if (exists) {
         return prev.map(c => c.id === savedClause.id ? savedClause : c);
@@ -558,10 +619,14 @@ export function useContractManager() {
       return [savedClause, ...prev];
     });
 
+    if (noChanges) {
+      showToast('Изменений нет — документ оставлен без изменений (0 байт изменено)');
+      return;
+    }
+
     const updateLinkedClauseData = (c: Clause, saved: Clause): Clause => {
       return {
         ...saved,
-        // Preserve template/document-specific layout, level and rule configuration
         id: c.id,
         isLinkedToLibrary: true,
         libraryClauseId: saved.id,
@@ -597,7 +662,6 @@ export function useContractManager() {
       return nextQuestions;
     };
 
-    // 1. Update active document clauses and sync questions
     let syncedDocLinkedCount = 0;
     setDocument(prev => {
       const updatedClauses = prev.clauses.map(c => {
@@ -618,7 +682,6 @@ export function useContractManager() {
       };
     });
 
-    // 2. Update ALL existing templates in state and in Firestore DB
     let syncedTemplatesCount = 0;
     setTemplates(prevTemplates => {
       return prevTemplates.map(tpl => {
@@ -653,11 +716,79 @@ export function useContractManager() {
       });
     });
 
+    const revLabel = savedClause.rev ? ` (rev ${savedClause.rev})` : '';
     if (syncedDocLinkedCount > 0 || syncedTemplatesCount > 0) {
-      showToast(`Сохранен пункт "${savedClause.name}" (обновлено в ${syncedTemplatesCount} шаблон${syncedTemplatesCount === 1 ? 'е' : 'ах'}, в активном документе: ${syncedDocLinkedCount})`);
+      showToast(`Сохранен пункт "${savedClause.name}"${revLabel} (обновлено в ${syncedTemplatesCount} шаблон${syncedTemplatesCount === 1 ? 'е' : 'ах'}, в активном документе: ${syncedDocLinkedCount})`);
     } else {
-      showToast(`Сохранен пункт "${savedClause.name}" в библиотеке`);
+      showToast(`Сохранен пункт "${savedClause.name}"${revLabel} в библиотеке`);
     }
+  };
+
+  // Clause Library Operations (Schema v2: runTransaction + rev check + conflict modal)
+  const handleSaveClauseToLibrary = async (
+    savedClause: Clause,
+    originalSnapshot?: Clause | null
+  ): Promise<boolean> => {
+    try {
+      const existingInLibrary = originalSnapshot
+        ? allClauses.find((c) => c.id === originalSnapshot.id)
+        : allClauses.find((c) => c.id === savedClause.id);
+
+      if (!originalSnapshot || !existingInLibrary) {
+        // Brand new clause -> random 16-char [a-z0-9] ID, rev: 1, serverTimestamp()
+        const created = await createClauseInDb(savedClause, allClauses);
+        syncSavedClauseIntoDocumentAndTemplates(created);
+        return true;
+      }
+
+      // Existing clause -> runTransaction verifying rev == originalSnapshot.rev
+      const result = await updateClauseTransactional(originalSnapshot, savedClause);
+      if (result.status === 'conflict') {
+        setActiveConflict(result.conflict);
+        showToast(`Конфликт версий: пункт изменён (${result.conflict.remoteUpdatedBy})`);
+        return false;
+      }
+
+      syncSavedClauseIntoDocumentAndTemplates(result.clause, result.noChanges);
+      return true;
+    } catch (err: any) {
+      console.error('Save clause error:', err);
+      showToast(`Ошибка сохранения: ${err?.message || 'проверьте права доступа'}`);
+      return false;
+    }
+  };
+
+  // Conflict Resolution Handlers (Section 3, п. 1.2)
+  const handleResolveConflictTakeRemote = () => {
+    if (!activeConflict) return;
+    const remote = activeConflict.remoteClause;
+    setAllClauses((prev) => prev.map((c) => (c.id === remote.id ? remote : c)));
+    setClauseToEdit(remote);
+    setActiveConflict(null);
+    showToast(`Загружена актуальная версия из базы (rev ${remote.rev})`);
+  };
+
+  const handleResolveConflictOverwrite = async () => {
+    if (!activeConflict) return;
+    const result = await updateClauseTransactional(
+      activeConflict.remoteClause,
+      activeConflict.localClause,
+      { forceOverwrite: true }
+    );
+    if (result.status === 'saved') {
+      syncSavedClauseIntoDocumentAndTemplates(result.clause);
+      setActiveConflict(null);
+      setShowEditModal(false);
+    }
+  };
+
+  const handleResolveConflictSaveCopy = async () => {
+    if (!activeConflict) return;
+    const createdCopy = await duplicateClauseAsCopy(activeConflict.localClause, allClauses);
+    syncSavedClauseIntoDocumentAndTemplates(createdCopy);
+    setActiveConflict(null);
+    setShowEditModal(false);
+    showToast(`Создана копия "${createdCopy.name}" (rev 1)`);
   };
 
   // Add or update Ad-hoc Clause directly in Document without saving to Library
@@ -737,23 +868,128 @@ export function useContractManager() {
     showToast(`Пункт "${savedClause.name}" сохранен в договоре`);
   };
 
-  const handleDeleteClauseFromLibrary = (clauseId: string) => {
-    deleteClauseFromDb(clauseId);
-    setClauses(prev => prev.filter(c => c.id !== clauseId));
-    setDocument(prev => ({
-      ...prev,
-      clauses: prev.clauses.filter(c => c.id !== clauseId)
-    }));
-    showToast('Пункт удален из библиотеки');
+  // Soft-delete clause -> moves to Trash (Section 4: NEVER calls deleteDoc)
+  const handleDeleteClauseFromLibrary = async (clauseId: string) => {
+    const target = allClauses.find((c) => c.id === clauseId);
+    if (!target) return;
+    try {
+      await softDeleteClause(target);
+      setDocument(prev => ({
+        ...prev,
+        clauses: prev.clauses.filter(c => c.id !== clauseId && c.libraryClauseId !== clauseId)
+      }));
+      showToast(`Пункт «${target.name || target.titleRu}» перемещён в корзину`);
+    } catch (err: any) {
+      console.error('Soft delete clause error:', err);
+      showToast(`Не удалось переместить в корзину: ${err?.message || 'ошибка'}`);
+    }
   };
 
-  const handleToggleFavorite = (clauseId: string) => {
-    const target = clauses.find(c => c.id === clauseId);
-    if (target) {
+  const handleToggleFavorite = async (clauseId: string) => {
+    const target = allClauses.find(c => c.id === clauseId);
+    if (!target) return;
+    try {
       const updated = { ...target, isFavorite: !target.isFavorite };
-      saveClauseToDb(updated);
+      const res = await updateClauseTransactional(target, updated);
+      if (res.status === 'conflict') {
+        setActiveConflict(res.conflict);
+      }
+    } catch (err: any) {
+      showToast(`Ошибка обновления «Избранное»: ${err?.message || 'ошибка'}`);
     }
-    setClauses(prev => prev.map(c => c.id === clauseId ? { ...c, isFavorite: !c.isFavorite } : c));
+  };
+
+  // Folder Operations (Section 3, п. 7 & Section 4, п. 2)
+  const handleCreateFolder = async (name: string, parentId: string = '') => {
+    try {
+      const created = await createFolderInDb(name, parentId, allFolders);
+      if (parentId && !expandedFolderIds.includes(parentId)) {
+        setExpandedFolderIds((prev) => [...prev, parentId]);
+      }
+      showToast(`Создана папка «${created.name}»`);
+    } catch (err: any) {
+      showToast(`Ошибка создания папки: ${err?.message || 'ошибка'}`);
+    }
+  };
+
+  const handleRenameFolder = async (folder: FolderNode, newName: string) => {
+    try {
+      await renameOrMoveFolderTransactional(folder, { name: newName }, allFolders);
+      showToast(`Папка переименована в «${newName.trim()}»`);
+    } catch (err: any) {
+      showToast(`Ошибка переименования: ${err?.message || 'ошибка'}`);
+    }
+  };
+
+  const handleMoveFolder = async (folder: FolderNode, newParentId: string) => {
+    try {
+      await renameOrMoveFolderTransactional(folder, { parentId: newParentId }, allFolders);
+      showToast(`Папка «${folder.name}» перемещена`);
+    } catch (err: any) {
+      showToast(`Ошибка перемещения: ${err?.message || 'ошибка'}`);
+    }
+  };
+
+  const handleDeleteFolderCascade = async (folderId: string) => {
+    const target = allFolders.find((f) => f.id === folderId);
+    if (!target) return;
+    try {
+      const res = await softDeleteFolderCascade(folderId, allFolders, allClauses);
+      if (selectedFolderId === folderId) {
+        setSelectedFolderId(null);
+      }
+      showToast(
+        `В корзину перемещено: папок ${res.foldersCount}, пунктов ${res.clausesCount}`
+      );
+    } catch (err: any) {
+      showToast(`Ошибка удаления папки: ${err?.message || 'ошибка'}`);
+    }
+  };
+
+  const handleReorderLibraryClause = async (
+    clauseId: string,
+    folderId: string,
+    direction: 'up' | 'down'
+  ) => {
+    const siblings = sortByOrderAndName(
+      clauses.filter((c) => (c.folderId || '') === folderId)
+    );
+    const currentIdx = siblings.findIndex((c) => c.id === clauseId);
+    if (currentIdx === -1) return;
+    const targetIdx = direction === 'up' ? currentIdx - 1 : currentIdx + 1;
+    if (targetIdx < 0 || targetIdx >= siblings.length) return;
+    try {
+      await reorderClauseInFolder(clauseId, folderId, targetIdx, allClauses);
+    } catch (err: any) {
+      showToast(`Ошибка изменения порядка: ${err?.message || 'ошибка'}`);
+    }
+  };
+
+  // Trash Operations (Section 4)
+  const handleRestoreTrashGroup = async (target: {
+    deleteGroup?: string;
+    singleType?: 'folders' | 'clauses';
+    singleId?: string;
+  }) => {
+    const res = await restoreDeletedItems(target, allFolders, allClauses);
+    showToast(
+      `Восстановлено: папок ${res.foldersRestored}, пунктов ${res.clausesRestored}`
+    );
+  };
+
+  const handlePurgeTrashItem = async (
+    collectionName: 'folders' | 'clauses',
+    item: FolderNode | Clause
+  ) => {
+    await purgeExpiredDeletedItem(collectionName, item);
+    showToast('Документ удалён навсегда');
+  };
+
+  const handlePurgeAllExpired = async () => {
+    const res = await purgeAllExpiredTrash(allFolders, allClauses);
+    showToast(
+      `Очищено навсегда: папок ${res.purgedFolders}, пунктов ${res.purgedClauses}`
+    );
   };
 
   // Run Audit
@@ -815,9 +1051,17 @@ export function useContractManager() {
     document,
     setDocument,
     folders,
-    setFolders,
+    setFolders: setAllFolders,
+    deletedFolders,
     clauses,
-    setClauses,
+    setClauses: setAllClauses,
+    deletedClauses,
+    schemaWarning,
+    activeConflict,
+    setActiveConflict,
+    handleResolveConflictTakeRemote,
+    handleResolveConflictOverwrite,
+    handleResolveConflictSaveCopy,
     selectedFolderId,
     setSelectedFolderId,
     selectedCategory,
@@ -857,6 +1101,14 @@ export function useContractManager() {
     handleConvertClauseToAdHoc,
     handleDeleteClauseFromLibrary,
     handleToggleFavorite,
+    handleCreateFolder,
+    handleRenameFolder,
+    handleMoveFolder,
+    handleDeleteFolderCascade,
+    handleReorderLibraryClause,
+    handleRestoreTrashGroup,
+    handlePurgeTrashItem,
+    handlePurgeAllExpired,
     handleRunAudit,
     handleSaveTemplate,
     handleDeleteTemplate,

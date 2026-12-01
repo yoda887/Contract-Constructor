@@ -1,6 +1,7 @@
 import mammoth from 'mammoth';
 import { Clause, SampleTemplate } from '../types';
 import { generateUniqueClauseId } from '../utils/idGenerator';
+import { extractClauseVariablesFromText } from '../utils/clauseFields';
 
 export interface ParsedClauseDraft {
   id: string;
@@ -68,18 +69,14 @@ function detectPartyRoles(text: string): { partyARole: string; partyBRole: strin
 }
 
 /**
- * Extract bracket variables e.g. [Поставщик], [Сумма]
+ * Extract bracket variables e.g. [Поставщик], [Сумма], excluding [ref:...] and [a|b] variants
  */
 function extractDetectedVariables(text: string): Record<string, string> {
-  const matches = text.match(/\[([^\]]+)\]/g);
   const varsMap: Record<string, string> = {};
-  if (matches) {
-    matches.forEach(m => {
-      const varName = m.slice(1, -1).trim();
-      if (varName && !varsMap[varName]) {
-        varsMap[varName] = varName;
-      }
-    });
+  for (const varName of extractClauseVariablesFromText(text)) {
+    if (!varsMap[varName]) {
+      varsMap[varName] = varName;
+    }
   }
   return varsMap;
 }
@@ -345,13 +342,25 @@ export function convertImportResultToTemplate(
     id: generateUniqueClauseId('c'),
     name: cDraft.name || (cDraft.hideNumber ? 'Преамбула' : `Пункт ${idx + 1}`),
     category: category,
+    folderId: '',
+    order: (idx + 1) * 1000,
     titleRu: cDraft.title || '',
     contentRu: cDraft.content || '',
+    titleEn: '',
+    contentEn: '',
+    description: '',
+    comments: '',
     level: cDraft.level || 0,
     showTitle: cDraft.showTitle ?? (!cDraft.hideNumber),
     hideNumber: Boolean(cDraft.hideNumber),
     noAutoSubnumbers: Boolean(cDraft.noAutoSubnumbers),
     isFavorite: false,
+    tags: [],
+    keywords: [],
+    attributes: {},
+    rev: 1,
+    deleted: false,
+    deletedAt: null,
     isAdHoc: false
   }));
 

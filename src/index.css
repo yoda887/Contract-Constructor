@@ -1,11 +1,25 @@
 @import "tailwindcss";
 
+@theme {
+  --font-inter: 'Inter', sans-serif;
+  --font-contract-serif: 'Inter', sans-serif;
+}
+
 .font-ui-sans {
   font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-.font-contract-serif {
-  font-family: 'Lora', 'PT Serif', Georgia, Cambria, 'Times New Roman', serif;
+/* Base Contract typography */
+.font-contract-serif,
+.contract-paper,
+.clause-content {
+  font-family: 'Inter', sans-serif !important;
+}
+
+/* Ensure UI badges inside clauses preserve interface font */
+.badge,
+[class*="badge"] {
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 body {
@@ -161,9 +175,9 @@ body {
 }
 
 .clause-content {
-  font-size: 0.78125rem;
+  font-size: 14px;
   color: #1e293b;
-  line-height: 1.55;
+  line-height: 1.5;
   font-family: inherit;
 }
 

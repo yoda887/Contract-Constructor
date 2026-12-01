@@ -1,66 +1,197 @@
 {
   "entities": {
-    "clauses": {
-      "title": "Clauses",
-      "description": "Library of contract clauses",
+    "Clause": {
+      "title": "Clause",
+      "description": "Contract clause stored in the clause library (ClauseBuddy <-> Firestore schema v2)",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "category": { "type": "string" },
-        "folderId": { "type": "string" },
-        "titleRu": { "type": "string" },
-        "titleEn": { "type": "string" },
-        "contentRu": { "type": "string" },
-        "contentEn": { "type": "string" },
-        "level": { "type": "number" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 500 },
+        "folderId": { "type": "string", "maxLength": 128 },
+        "order": { "type": "number" },
+        "titleRu": { "type": "string", "maxLength": 1000 },
+        "titleUk": { "type": "string", "maxLength": 1000 },
+        "titleEn": { "type": "string", "maxLength": 1000 },
+        "contentRu": { "type": "string", "maxLength": 500000 },
+        "contentUk": { "type": "string", "maxLength": 500000 },
+        "contentEn": { "type": "string", "maxLength": 500000 },
+        "description": { "type": "string", "maxLength": 10000 },
+        "comments": { "type": "string", "maxLength": 10000 },
+        "category": { "type": "string", "maxLength": 200 },
+        "conditionRule": { "type": "string", "maxLength": 5000 },
+        "rate": { "type": "string", "maxLength": 100 },
         "isFavorite": { "type": "boolean" },
-        "variables": { "type": "array", "items": { "type": "string" } },
-        "tags": { "type": "array", "items": { "type": "string" } }
+        "tags": { "type": "array", "description": "Up to 100 tags" },
+        "keywords": { "type": "array", "description": "Up to 100 search keywords" },
+        "attributes": { "type": "object", "description": "Map of attribute name to string value" },
+        "rev": { "type": "integer", "description": "Optimistic concurrency revision counter starting at 1" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Firestore Timestamp (immutable)" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Firestore server Timestamp" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "deleted": { "type": "boolean" },
+        "deletedAt": { "type": "string", "format": "date-time", "description": "Firestore Timestamp or null" },
+        "deletedBy": { "type": "string", "maxLength": 200 },
+        "deleteGroup": { "type": "string", "maxLength": 128 },
+        "purgeAt": { "type": "string", "format": "date-time", "description": "Optional TTL timestamp (deletedAt + 30d)" },
+        "level": { "type": "number" },
+        "showTitle": { "type": "boolean" },
+        "variables": { "type": "array", "description": "Up to 200 variable keys" },
+        "dependsOnClauseId": { "type": "string", "maxLength": 128 },
+        "questions": { "type": "array", "description": "Up to 50 clause-level questions" },
+        "isAdHoc": { "type": "boolean" },
+        "isLinkedToLibrary": { "type": "boolean" },
+        "libraryClauseId": { "type": "string", "maxLength": 128 },
+        "formatAsTitle": { "type": "boolean" },
+        "repeatClauseField": { "type": "string", "maxLength": 300 },
+        "enabledCondition": { "type": "string", "maxLength": 5000 },
+        "position": { "type": "string", "enum": ["default", "very_beginning", "towards_beginning"] },
+        "hideNumber": { "type": "boolean" },
+        "noAutoSubnumbers": { "type": "boolean" },
+        "columnsCount": { "type": "number" },
+        "isMultiColumn": { "type": "boolean" }
       },
-      "required": ["id", "name", "category", "titleRu", "contentRu"]
+      "required": [
+        "id", "name", "folderId", "order",
+        "titleRu", "contentRu", "titleEn", "contentEn",
+        "description", "comments", "isFavorite",
+        "tags", "keywords", "attributes",
+        "rev", "updatedAt", "updatedBy", "deleted", "deletedAt", "createdAt"
+      ]
     },
-    "templates": {
-      "title": "Contract Templates",
-      "description": "Templates for generating contracts",
+    "FolderNode": {
+      "title": "FolderNode",
+      "description": "Folder hierarchy node for clause library categorization (schema v2)",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "description": { "type": "string" },
-        "category": { "type": "string" },
-        "partyARole": { "type": "string" },
-        "partyBRole": { "type": "string" },
-        "clauseIds": { "type": "array", "items": { "type": "string" } },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "parentId": { "type": "string", "maxLength": 128 },
+        "order": { "type": "number" },
+        "rev": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "deleted": { "type": "boolean" },
+        "deletedAt": { "type": "string", "format": "date-time" },
+        "deletedBy": { "type": "string", "maxLength": 200 },
+        "deleteGroup": { "type": "string", "maxLength": 128 },
+        "purgeAt": { "type": "string", "format": "date-time" },
+        "level": { "type": "number" },
+        "children": { "type": "array", "description": "Optional nested children up to 100" }
+      },
+      "required": ["id", "name", "parentId", "order", "rev", "updatedAt", "updatedBy", "deleted", "deletedAt"]
+    },
+    "MetaSchema": {
+      "title": "MetaSchema",
+      "description": "Database schema version gate document at /meta/schema",
+      "type": "object",
+      "properties": {
+        "schemaVersion": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schemaVersion", "updatedAt"]
+    },
+    "MetaAttributeDefs": {
+      "title": "MetaAttributeDefs",
+      "description": "Global clause attribute definitions document at /meta/attributeDefs",
+      "type": "object",
+      "properties": {
+        "defs": { "type": "array", "description": "Up to 100 attribute definitions {name, type}" },
+        "rev": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "deleted": { "type": "boolean" }
+      },
+      "required": ["defs", "rev", "updatedAt", "updatedBy", "deleted"]
+    },
+    "SampleTemplate": {
+      "title": "SampleTemplate",
+      "description": "Reusable contract template with ordered clauses and questionnaire",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "description": { "type": "string", "maxLength": 5000 },
+        "category": { "type": "string", "maxLength": 200 },
+        "partyARole": { "type": "string", "maxLength": 200 },
+        "partyBRole": { "type": "string", "maxLength": 200 },
+        "clauseIds": { "type": "array", "description": "Up to 500 clause IDs" },
+        "clauses": { "type": "array", "description": "Up to 500 embedded clauses" },
+        "questionnaire": { "type": "array", "description": "Up to 200 questionnaire items" },
+        "defaultAnswers": { "type": "object" },
         "customVariables": { "type": "object" }
       },
       "required": ["id", "name", "category"]
     },
-    "contracts": {
-      "title": "Contract Documents",
-      "description": "Contracts created by users",
+    "ContractDocument": {
+      "title": "ContractDocument",
+      "description": "Drafted contract document with parties, clauses, and variables",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "title": { "type": "string" },
-        "number": { "type": "string" },
-        "date": { "type": "string" },
-        "city": { "type": "string" },
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "number": { "type": "string", "maxLength": 200 },
+        "date": { "type": "string", "maxLength": 64 },
+        "city": { "type": "string", "maxLength": 200 },
+        "partyA": { "type": "object" },
+        "partyB": { "type": "object" },
+        "clauses": { "type": "array", "description": "Up to 500 contract clauses" },
+        "customVariables": { "type": "object" },
         "bilingual": { "type": "boolean" },
-        "customVariables": { "type": "object" }
+        "includeTitleInClause": { "type": "boolean" },
+        "includeNumbering": { "type": "boolean" },
+        "bulletFormat": { "type": "boolean" },
+        "questionnaire": { "type": "array", "description": "Up to 200 questionnaire items" },
+        "printTitle": { "type": "boolean" },
+        "showSystemPreamble": { "type": "boolean" },
+        "repeatingLists": { "type": "object" }
       },
       "required": ["id", "title"]
     },
-    "folders": {
-      "title": "Folder Hierarchy",
-      "description": "Folders for clause categorization",
+    "ApiAccess": {
+      "title": "ApiAccess",
+      "description": "Authorized bot or external service Firebase Auth UID allowed to read/write the clause database",
       "type": "object",
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "parentId": { "type": "string" }
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 254 },
+        "role": { "type": "string", "enum": ["read_write", "read_only"] },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "name"]
+      "required": ["uid", "label", "role", "active", "createdBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/clauses/{clauseId}": {
+      "schema": { "$ref": "#/entities/Clause" },
+      "description": "Master clause library documents (v2 with rev, soft-delete, order, timestamps)"
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/FolderNode" },
+      "description": "Clause library folder hierarchy (v2 with parentId, order, rev, soft-delete)"
+    },
+    "/meta/schema": {
+      "schema": { "$ref": "#/entities/MetaSchema" },
+      "description": "Schema version gate document (schemaVersion: 2)"
+    },
+    "/meta/attributeDefs": {
+      "schema": { "$ref": "#/entities/MetaAttributeDefs" },
+      "description": "Global clause attribute definitions"
+    },
+    "/templates/{templateId}": {
+      "schema": { "$ref": "#/entities/SampleTemplate" },
+      "description": "Reusable contract templates"
+    },
+    "/contracts/{contractId}": {
+      "schema": { "$ref": "#/entities/ContractDocument" },
+      "description": "Saved contract drafts"
+    },
+    "/api_access/{clientUid}": {
+      "schema": { "$ref": "#/entities/ApiAccess" },
+      "description": "Owner-managed allowlist of external bot/service Firebase Auth UIDs"
     }
   }
 }

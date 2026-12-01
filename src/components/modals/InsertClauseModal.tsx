@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { X, Check, Globe, Tag, Sparkles, Edit3, Link2, Unlink } from 'lucide-react';
 import { Clause, ContractDocument } from '../../types';
+import { extractClauseVariablesFromText } from '../../utils/clauseFields';
+import { isPipeTableLine, buildTableMatrix } from '../../utils/clauseTables';
 
 interface InsertClauseModalProps {
   isOpen: boolean;
@@ -49,15 +51,11 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
     return clause.titleRu || clause.name || '';
   }, [clause, language]);
 
-  // Extract bracket variables e.g. [Поставщиком], [Продукции], [Покупателю], [Товар]
+  // Extract bracket variables e.g. [Поставщиком], [Продукции], excluding [ref:..] and [a|b] variants
   const extractedVariables = useMemo(() => {
-    if (!rawText) return [];
-    const matches = rawText.match(/\[([^\]]+)\]/g);
-    if (!matches) return [];
-    // Extract unique variable keys inside brackets
-    const keys = Array.from(new Set(matches.map(m => m.slice(1, -1))));
-    return keys;
-  }, [rawText]);
+    if (!rawText && !rawTitle) return [];
+    return extractClauseVariablesFromText(`${rawTitle}\n${rawText}`);
+  }, [rawTitle, rawText]);
 
   // Initialize adaptedVars from existing document.customVariables or default to key
   useEffect(() => {
@@ -118,7 +116,17 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
     return parts.map((part, idx) => {
       if (!part) return null;
       if (part.startsWith('[') && part.endsWith(']')) {
-        const varKey = part.slice(1, -1);
+        const varKey = part.slice(1, -1).trim();
+        if (!varKey || /^ref\s*:/i.test(varKey) || varKey.startsWith('#') || varKey.includes('|')) {
+          return (
+            <span
+              key={`markup-${idx}`}
+              className="px-1 py-0.5 rounded bg-sky-50 text-sky-800 font-mono text-[11px]"
+            >
+              {part}
+            </span>
+          );
+        }
         const replacedVal = adaptedVars[varKey] !== undefined ? adaptedVars[varKey] : varKey;
         const isSelected = selectedChipKey === varKey;
 
@@ -288,49 +296,100 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
                 </div>
               )}
 
-              {/* Clause Body Lines */}
-              {previewLines.map((rawLine, idx) => {
-                if (!rawLine.trim()) return null;
+              {/* Clause Body Lines & Pipe Tables */}
+              {(() => {
+                const nodes: React.ReactNode[] = [];
+                let i = 0;
+                let textLineCount = 0;
+                const nonEmptyNonTableCount = previewLines.filter(l => l.trim() && !isPipeTableLine(l)).length;
 
-                let tabCount = 0;
-                let cleanLine = rawLine;
-                while (cleanLine.startsWith('\t')) {
-                  tabCount++;
-                  cleanLine = cleanLine.substring(1);
-                }
-                if (tabCount === 0 && cleanLine.startsWith('    ')) {
-                  tabCount = 1;
-                  cleanLine = cleanLine.substring(4);
-                }
-                cleanLine = cleanLine.trimStart();
-
-                let numberPrefix = '';
-                if (showNumbering && tabCount === 0) {
-                  if (isBullet) {
-                    numberPrefix = '• ';
-                  } else if (previewLines.length === 1) {
-                    numberPrefix = '1. ';
-                  } else {
-                    numberPrefix = `1.${idx + 1}. `;
+                while (i < previewLines.length) {
+                  const rawLine = previewLines[i];
+                  if (!rawLine.trim()) {
+                    i++;
+                    continue;
                   }
+
+                  if (isPipeTableLine(rawLine)) {
+                    const tableLines: string[] = [];
+                    const startIdx = i;
+                    while (i < previewLines.length && isPipeTableLine(previewLines[i])) {
+                      tableLines.push(previewLines[i]);
+                      i++;
+                    }
+                    const matrix = buildTableMatrix(tableLines);
+                    nodes.push(
+                      <div key={`tbl-${startIdx}`} className="overflow-x-auto my-1.5">
+                        <table className="w-full border-collapse text-[11px] text-slate-800 border border-slate-300 bg-white">
+                          <tbody>
+                            {matrix.map((row, rIdx) => (
+                              <tr key={`r-${rIdx}`} className={rIdx === 0 ? 'bg-slate-50 font-semibold' : ''}>
+                                {row.map((cell, cIdx) => {
+                                  if (cell.skip) return null;
+                                  return (
+                                    <td
+                                      key={`c-${cIdx}`}
+                                      colSpan={cell.colSpan > 1 ? cell.colSpan : undefined}
+                                      rowSpan={cell.rowSpan > 1 ? cell.rowSpan : undefined}
+                                      className="border border-slate-300 px-2 py-1 align-top"
+                                    >
+                                      {cell.text ? renderPreviewText(cell.text) : '\u00A0'}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                    continue;
+                  }
+
+                  let tabCount = 0;
+                  let cleanLine = rawLine;
+                  while (cleanLine.startsWith('\t')) {
+                    tabCount++;
+                    cleanLine = cleanLine.substring(1);
+                  }
+                  if (tabCount === 0 && cleanLine.startsWith('    ')) {
+                    tabCount = 1;
+                    cleanLine = cleanLine.substring(4);
+                  }
+                  cleanLine = cleanLine.trimStart();
+
+                  textLineCount++;
+                  let numberPrefix = '';
+                  if (showNumbering && tabCount === 0) {
+                    if (isBullet) {
+                      numberPrefix = '• ';
+                    } else if (nonEmptyNonTableCount === 1) {
+                      numberPrefix = '1. ';
+                    } else {
+                      numberPrefix = `1.${textLineCount}. `;
+                    }
+                  }
+
+                  const hasPrefix = /^([0-9a-zA-Zа-яА-Я]+\s*[\.\)]|[\-—•])/.test(cleanLine);
+                  const showDash = tabCount > 0 && !hasPrefix;
+
+                  nodes.push(
+                    <div
+                      key={`ln-${i}`}
+                      style={{
+                        paddingLeft: tabCount > 0 ? `${tabCount * 16}px` : undefined
+                      }}
+                    >
+                      {numberPrefix && <strong className="font-bold text-slate-900 mr-1">{numberPrefix}</strong>}
+                      {showDash && <span className="font-bold text-slate-400 mr-1.5">—</span>}
+                      {renderPreviewText(cleanLine)}
+                    </div>
+                  );
+                  i++;
                 }
 
-                const hasPrefix = /^([0-9a-zA-Zа-яА-Я]+\s*[\.\)]|[\-—•])/.test(cleanLine);
-                const showDash = tabCount > 0 && !hasPrefix;
-
-                return (
-                  <div
-                    key={idx}
-                    style={{
-                      paddingLeft: tabCount > 0 ? `${tabCount * 16}px` : undefined
-                    }}
-                  >
-                    {numberPrefix && <strong className="font-bold text-slate-900 mr-1">{numberPrefix}</strong>}
-                    {showDash && <span className="font-bold text-slate-400 mr-1.5">—</span>}
-                    {renderPreviewText(cleanLine)}
-                  </div>
-                );
-              })}
+                return nodes;
+              })()}
             </div>
           </div>
 

@@ -1,13 +1,30 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  Search, Folder, FolderOpen, ChevronRight, ChevronDown, Plus, BookOpen, Star, ChevronDownCircle 
+import {
+  Search,
+  Folder,
+  FolderOpen,
+  FolderPlus,
+  ChevronRight,
+  ChevronDown,
+  Plus,
+  BookOpen,
+  Star,
+  ChevronDownCircle,
+  FileCode2,
+  Download,
+  Trash2,
+  Pencil,
+  Check,
+  X,
 } from 'lucide-react';
 import { Clause, FolderNode } from '../../types';
 import { ClauseCard } from './ClauseCard';
+import { sortByOrderAndName } from '../../services/firebaseService';
 
 interface ClauseLibraryProps {
   clauses: Clause[];
   folders: FolderNode[];
+  trashCount?: number;
   documentClauseIds: string[];
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
@@ -24,15 +41,23 @@ interface ClauseLibraryProps {
   onToggleAddClause: (clause: Clause, position?: 'above' | 'below' | 'start' | 'end', relativeToClauseId?: string) => void;
   onEditClause: (clause: Clause) => void;
   onDeleteClause: (clauseId: string) => void;
+  onCreateFolder?: (name: string, parentId?: string) => Promise<void> | void;
+  onRenameFolder?: (folder: FolderNode, newName: string) => Promise<void> | void;
+  onDeleteFolder?: (folderId: string) => Promise<void> | void;
+  onReorderLibraryClause?: (clauseId: string, folderId: string, direction: 'up' | 'down') => Promise<void> | void;
+  onOpenTrashModal?: () => void;
   onOpenNewClauseModal?: () => void;
+  onOpenXmlImportModal?: () => void;
+  onExportXml?: () => void;
 }
 
 export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
   clauses,
   folders,
+  trashCount = 0,
   documentClauseIds,
   selectedCategory,
-  onSelectCategory,
+  onSelectCategory: _onSelectCategory,
   selectedFolderId,
   onSelectFolder,
   expandedFolderIds,
@@ -46,98 +71,286 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
   onToggleAddClause,
   onEditClause,
   onDeleteClause,
-  onOpenNewClauseModal
+  onCreateFolder,
+  onRenameFolder,
+  onDeleteFolder,
+  onReorderLibraryClause,
+  onOpenTrashModal,
+  onOpenNewClauseModal,
+  onOpenXmlImportModal,
+  onExportXml,
 }) => {
-
-  // Batch size for progressive rendering when library contains many clauses
   const INITIAL_BATCH_SIZE = 20;
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_BATCH_SIZE);
   const [isFolderSectionOpen, setIsFolderSectionOpen] = useState<boolean>(true);
 
-  // Reset pagination on filter change
+  // Inline folder CRUD UI states (no window.prompt / window.confirm)
+  const [creatingParentId, setCreatingParentId] = useState<string | null>(null);
+  const [newFolderName, setNewFolderName] = useState('');
+  const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
+  const [renameFolderValue, setRenameFolderValue] = useState('');
+  const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
+
   useEffect(() => {
     setVisibleCount(INITIAL_BATCH_SIZE);
   }, [searchQuery, selectedCategory, selectedFolderId, onlyFavorites]);
 
-  // Filter clauses efficiently with useMemo
+  const activeFolders = useMemo(
+    () => sortByOrderAndName(folders.filter((f) => !f.deleted)),
+    [folders]
+  );
+
+  // Filter active clauses efficiently with useMemo (never show deleted == true)
   const filteredClauses = useMemo(() => {
-    return clauses.filter(c => {
+    const active = clauses.filter((c) => !c.deleted);
+    const filtered = active.filter((c) => {
       if (onlyFavorites && !c.isFavorite) return false;
       if (selectedCategory !== 'all' && c.category !== selectedCategory) return false;
-      if (selectedFolderId && c.folderId !== selectedFolderId) return false;
+      if (selectedFolderId !== null && (c.folderId || '') !== selectedFolderId) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
-        const matchName = c.name.toLowerCase().includes(q);
-        const matchTitle = (c.titleRu || '').toLowerCase().includes(q);
-        const matchContent = (c.contentRu || '').toLowerCase().includes(q);
-        const matchTags = c.tags?.some(t => t.toLowerCase().includes(q));
-        return matchName || matchTitle || matchContent || matchTags;
+        const matchName = (c.name || '').toLowerCase().includes(q);
+        const matchTitle = (c.titleRu || '').toLowerCase().includes(q) || (c.titleEn || '').toLowerCase().includes(q);
+        const matchContent = (c.contentRu || '').toLowerCase().includes(q) || (c.contentEn || '').toLowerCase().includes(q);
+        const matchDescription = (c.description || '').toLowerCase().includes(q);
+        const matchComments = (c.comments || '').toLowerCase().includes(q);
+        const matchTags = c.tags?.some((t) => t.toLowerCase().includes(q));
+        const matchKeywords = c.keywords?.some((k) => k.toLowerCase().includes(q));
+        return matchName || matchTitle || matchContent || matchDescription || matchComments || matchTags || matchKeywords;
       }
       return true;
     });
+    return sortByOrderAndName(filtered);
   }, [clauses, onlyFavorites, selectedCategory, selectedFolderId, searchQuery]);
 
   const displayedClauses = useMemo(() => {
     return filteredClauses.slice(0, visibleCount);
   }, [filteredClauses, visibleCount]);
 
+  const canReorderInCurrentView = Boolean(
+    onReorderLibraryClause &&
+    selectedFolderId !== null &&
+    !searchQuery.trim() &&
+    !onlyFavorites &&
+    selectedCategory === 'all'
+  );
+
+  const submitNewFolder = async () => {
+    const trimmed = newFolderName.trim();
+    if (!trimmed || !onCreateFolder) return;
+    await onCreateFolder(trimmed, creatingParentId || '');
+    setNewFolderName('');
+    setCreatingParentId(null);
+  };
+
+  const submitRenameFolder = async (folder: FolderNode) => {
+    const trimmed = renameFolderValue.trim();
+    if (!trimmed || !onRenameFolder) return;
+    await onRenameFolder(folder, trimmed);
+    setRenamingFolderId(null);
+    setRenameFolderValue('');
+  };
+
   // Render recursive folder node
   const renderFolderNode = (node: FolderNode) => {
     const isExpanded = expandedFolderIds.includes(node.id);
     const isSelected = selectedFolderId === node.id;
-    const children = folders.filter(f => f.parentId === node.id);
+    const children = activeFolders.filter((f) => (f.parentId || '') === node.id);
     const hasChildren = children.length > 0;
+    const isRenaming = renamingFolderId === node.id;
+    const isConfirmingDelete = confirmDeleteFolderId === node.id;
 
     return (
       <div key={node.id} className="text-xs">
-        <div 
-          className={`flex items-center space-x-1 py-1 px-1.5 rounded-lg cursor-pointer transition-colors ${
+        <div
+          className={`group flex items-center justify-between gap-1 py-1 px-1.5 rounded-lg cursor-pointer transition-colors ${
             isSelected ? 'bg-blue-100/80 text-blue-900 font-bold' : 'hover:bg-slate-100 text-slate-700'
           }`}
-          onClick={() => onSelectFolder(node.id)}
+          onClick={() => {
+            if (!isRenaming) onSelectFolder(node.id);
+          }}
         >
-          {hasChildren ? (
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggleExpandFolder(node.id);
-              }}
-              className="p-0.5 text-slate-400 hover:text-slate-600 rounded"
+          <div className="flex items-center space-x-1 min-w-0 flex-1">
+            {hasChildren ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggleExpandFolder(node.id);
+                }}
+                className="p-0.5 text-slate-400 hover:text-slate-600 rounded"
+              >
+                {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+              </button>
+            ) : (
+              <span className="w-4 shrink-0" />
+            )}
+
+            {isExpanded ? (
+              <FolderOpen className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            ) : (
+              <Folder className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+            )}
+
+            {isRenaming ? (
+              <div className="flex items-center gap-1 flex-1" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="text"
+                  autoFocus
+                  value={renameFolderValue}
+                  onChange={(e) => setRenameFolderValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') submitRenameFolder(node);
+                    if (e.key === 'Escape') setRenamingFolderId(null);
+                  }}
+                  className="flex-1 min-w-0 px-1.5 py-0.5 text-xs bg-white border border-blue-400 rounded focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => submitRenameFolder(node)}
+                  className="p-0.5 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
+                  title="Сохранить имя"
+                >
+                  <Check className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenamingFolderId(null)}
+                  className="p-0.5 text-slate-400 hover:bg-slate-200 rounded cursor-pointer"
+                  title="Отмена"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ) : (
+              <span className="truncate">{node.name}</span>
+            )}
+          </div>
+
+          {!isRenaming && (
+            <div
+              className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+              onClick={(e) => e.stopPropagation()}
             >
-              {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-            </button>
-          ) : (
-            <span className="w-4" />
+              {isConfirmingDelete ? (
+                <div className="flex items-center gap-1 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-bold text-rose-700">В корзину?</span>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (onDeleteFolder) await onDeleteFolder(node.id);
+                      setConfirmDeleteFolderId(null);
+                    }}
+                    className="text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-1 rounded cursor-pointer"
+                  >
+                    Да
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteFolderId(null)}
+                    className="text-[10px] font-bold text-slate-600 hover:text-slate-900 px-1 cursor-pointer"
+                  >
+                    Нет
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {onCreateFolder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCreatingParentId(node.id);
+                        setNewFolderName('');
+                        if (!isExpanded) onToggleExpandFolder(node.id);
+                      }}
+                      className="p-0.5 text-slate-400 hover:text-blue-600 rounded cursor-pointer"
+                      title="Создать подпапку"
+                    >
+                      <FolderPlus className="w-3 h-3" />
+                    </button>
+                  )}
+                  {onRenameFolder && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenamingFolderId(node.id);
+                        setRenameFolderValue(node.name);
+                      }}
+                      className="p-0.5 text-slate-400 hover:text-slate-700 rounded cursor-pointer"
+                      title="Переименовать папку"
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                  )}
+                  {onDeleteFolder && (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteFolderId(node.id)}
+                      className="p-0.5 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
+                      title="Переместить папку, подпапки и пункты в корзину"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
           )}
-
-          {isExpanded ? (
-            <FolderOpen className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-          ) : (
-            <Folder className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-          )}
-
-          <span className="truncate">{node.name}</span>
         </div>
+
+        {/* Inline subfolder creator */}
+        {creatingParentId === node.id && (
+          <div className="pl-6 pr-1 py-1 flex items-center gap-1">
+            <input
+              type="text"
+              autoFocus
+              value={newFolderName}
+              onChange={(e) => setNewFolderName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') submitNewFolder();
+                if (e.key === 'Escape') setCreatingParentId(null);
+              }}
+              placeholder="Имя подпапки..."
+              className="flex-1 min-w-0 px-2 py-0.5 text-xs bg-white border border-blue-400 rounded focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={submitNewFolder}
+              className="p-1 bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer"
+              title="Создать"
+            >
+              <Check className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreatingParentId(null)}
+              className="p-1 text-slate-500 hover:bg-slate-200 rounded cursor-pointer"
+              title="Отмена"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        )}
 
         {hasChildren && isExpanded && (
           <div className="pl-3 border-l border-slate-200 ml-2 space-y-0.5 mt-0.5">
-            {children.map(child => renderFolderNode(child))}
+            {children.map((child) => renderFolderNode(child))}
           </div>
         )}
       </div>
     );
   };
 
-  const rootFolders = folders.filter(f => f.parentId === null);
+  // Top-level folders have parentId === "" (or legacy null/undefined)
+  const rootFolders = activeFolders.filter((f) => !f.parentId);
 
   return (
     <div className="h-full flex flex-col min-h-0 space-y-3 font-ui-sans">
-      
       {/* Fixed Top Controls */}
       <div className="shrink-0 space-y-2.5">
         {/* Top Search & Actions */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
+        <div className="flex items-center gap-1.5">
+          <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
             <input
               type="text"
@@ -149,6 +362,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
           </div>
 
           <button
+            type="button"
             onClick={onToggleOnlyFavorites}
             className={`p-1.5 rounded-lg border text-xs font-bold transition-all cursor-pointer flex items-center space-x-1 ${
               onlyFavorites
@@ -160,8 +374,49 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
             <Star className={`w-3.5 h-3.5 ${onlyFavorites ? 'fill-amber-400 text-amber-500' : ''}`} />
           </button>
 
+          {onOpenTrashModal && (
+            <button
+              type="button"
+              onClick={onOpenTrashModal}
+              className={`relative p-1.5 rounded-lg border transition-all shadow-2xs hover:shadow-xs flex items-center justify-center cursor-pointer ${
+                trashCount > 0
+                  ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
+                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+              }`}
+              title={`Корзина (${trashCount})`}
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {trashCount > 0 && (
+                <span className="ml-1 text-[10px] font-extrabold font-mono">{trashCount}</span>
+              )}
+            </button>
+          )}
+
+          {onOpenXmlImportModal && (
+            <button
+              type="button"
+              onClick={onOpenXmlImportModal}
+              className="p-1.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg transition-all shadow-2xs hover:shadow-xs flex items-center justify-center cursor-pointer"
+              title="Импорт клауз и папок из XML файла"
+            >
+              <FileCode2 className="w-3.5 h-3.5 text-blue-600 stroke-[2.2]" />
+            </button>
+          )}
+
+          {onExportXml && (
+            <button
+              type="button"
+              onClick={onExportXml}
+              className="p-1.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg transition-all shadow-2xs hover:shadow-xs flex items-center justify-center cursor-pointer"
+              title="Экспорт базы клауз и папок в XML (формат clauses.xml)"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-600 stroke-[2.2]" />
+            </button>
+          )}
+
           {onOpenNewClauseModal && (
             <button
+              type="button"
               onClick={onOpenNewClauseModal}
               className="p-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg transition-all shadow-2xs hover:shadow-xs flex items-center justify-center cursor-pointer"
               title="Создать новую клаузу в библиотеке"
@@ -175,9 +430,10 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
         <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/80 space-y-1">
           <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-500 uppercase tracking-wider px-1">
             <button
+              type="button"
               onClick={() => setIsFolderSectionOpen(!isFolderSectionOpen)}
               className="flex items-center space-x-1.5 text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
-              title={isFolderSectionOpen ? "Свернуть рубрикатор" : "Развернуть рубрикатор"}
+              title={isFolderSectionOpen ? 'Свернуть рубрикатор' : 'Развернуть рубрикатор'}
             >
               {isFolderSectionOpen ? (
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
@@ -188,22 +444,72 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
               <span>Папки рубрикатора</span>
               {!isFolderSectionOpen && selectedFolderId && (
                 <span className="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 normal-case border border-blue-200/60">
-                  {folders.find(f => f.id === selectedFolderId)?.name || 'Выбрана папка'}
+                  {activeFolders.find((f) => f.id === selectedFolderId)?.name || 'Выбрана папка'}
                 </span>
               )}
             </button>
-            {selectedFolderId && (
-              <button
-                onClick={() => onSelectFolder(null)}
-                className="text-blue-600 hover:underline capitalize text-[11px] font-semibold cursor-pointer"
-              >
-                Сбросить
-              </button>
-            )}
+            <div className="flex items-center gap-2">
+              {onCreateFolder && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsFolderSectionOpen(true);
+                    setCreatingParentId('');
+                    setNewFolderName('');
+                  }}
+                  className="text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
+                  title="Создать новую папку верхнего уровня"
+                >
+                  <FolderPlus className="w-3.5 h-3.5" />
+                </button>
+              )}
+              {selectedFolderId !== null && (
+                <button
+                  type="button"
+                  onClick={() => onSelectFolder(null)}
+                  className="text-blue-600 hover:underline capitalize text-[11px] font-semibold cursor-pointer"
+                >
+                  Сбросить
+                </button>
+              )}
+            </div>
           </div>
+
           {isFolderSectionOpen && (
-            <div className="max-h-28 overflow-y-auto space-y-0.5 pr-1 pt-1 scrollbar-thin">
-              {rootFolders.map(rf => renderFolderNode(rf))}
+            <div className="max-h-36 overflow-y-auto space-y-0.5 pr-1 pt-1 scrollbar-thin">
+              {creatingParentId === '' && (
+                <div className="pb-1 flex items-center gap-1">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newFolderName}
+                    onChange={(e) => setNewFolderName(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') submitNewFolder();
+                      if (e.key === 'Escape') setCreatingParentId(null);
+                    }}
+                    placeholder="Новая корневая папка..."
+                    className="flex-1 min-w-0 px-2 py-0.5 text-xs bg-white border border-blue-400 rounded focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={submitNewFolder}
+                    className="p-1 bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer"
+                    title="Создать"
+                  >
+                    <Check className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCreatingParentId(null)}
+                    className="p-1 text-slate-500 hover:bg-slate-200 rounded cursor-pointer"
+                    title="Отмена"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+              {rootFolders.map((rf) => renderFolderNode(rf))}
             </div>
           )}
         </div>
@@ -234,7 +540,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
             <p className="text-xs text-slate-600 font-medium">
               По вашему запросу ничего не найдено
             </p>
-            {(searchQuery || selectedFolderId || onlyFavorites) && (
+            {(searchQuery || selectedFolderId !== null || onlyFavorites) && (
               <button
                 type="button"
                 onClick={() => {
@@ -250,7 +556,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
           </div>
         ) : (
           <>
-            {displayedClauses.map(clause => (
+            {displayedClauses.map((clause, idx) => (
               <ClauseCard
                 key={clause.id}
                 clause={clause}
@@ -258,6 +564,18 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                 selectedClause={selectedClause}
                 selectedClauseNumber={selectedClauseNumber}
                 hasClauses={documentClauseIds.length > 0}
+                canMoveUp={canReorderInCurrentView && idx > 0}
+                canMoveDown={canReorderInCurrentView && idx < filteredClauses.length - 1}
+                onMoveUp={
+                  canReorderInCurrentView && onReorderLibraryClause
+                    ? () => onReorderLibraryClause(clause.id, selectedFolderId || '', 'up')
+                    : undefined
+                }
+                onMoveDown={
+                  canReorderInCurrentView && onReorderLibraryClause
+                    ? () => onReorderLibraryClause(clause.id, selectedFolderId || '', 'down')
+                    : undefined
+                }
                 onToggleAdd={onToggleAddClause}
                 onEdit={onEditClause}
                 onDelete={onDeleteClause}
@@ -266,7 +584,8 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
 
             {visibleCount < filteredClauses.length && (
               <button
-                onClick={() => setVisibleCount(prev => prev + 20)}
+                type="button"
+                onClick={() => setVisibleCount((prev) => prev + 20)}
                 className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center justify-center space-x-1.5 border border-slate-200/80 cursor-pointer shadow-2xs"
               >
                 <ChevronDownCircle className="w-4 h-4 text-slate-500" />
@@ -276,7 +595,6 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
           </>
         )}
       </div>
-
     </div>
   );
 };
