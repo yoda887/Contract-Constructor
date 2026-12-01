@@ -7,14 +7,21 @@ import {
   onAuthStateChanged,
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
-import { getOwnApiAccessRecord } from '../services/firebaseService';
+import { getOwnApiAccessRecord, isListedAdmin, addWorkspaceAdmin } from '../services/firebaseService';
 
-export const OWNER_ADMIN_EMAIL = 'dedust1980@gmail.com';
+/**
+ * TEMPORARY bootstrap owner (mirrors isBootstrapOwner() in firestore.rules).
+ * On first sign-in this account registers itself in /admins; after that both this
+ * constant and the rules function can be removed — admins are managed in the app.
+ */
+const BOOTSTRAP_OWNER_EMAIL = 'dedust1980@gmail.com';
 
 interface AuthContextValue {
   user: User | null;
   isAuthReady: boolean;
   isOwnerAdmin: boolean;
+  /** True when the user is registered in /admins (not only via the temporary bootstrap email). */
+  isRegisteredAdmin: boolean;
   isAuthorized: boolean;
   accessRole: 'owner' | 'read_write' | 'read_only' | 'none';
   isSigningIn: boolean;
@@ -29,6 +36,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState(false);
   const [isOwnerAdmin, setIsOwnerAdmin] = useState(false);
+  const [isRegisteredAdmin, setIsRegisteredAdmin] = useState(false);
   const [isAuthorized, setIsAuthorized] = useState(false);
   const [accessRole, setAccessRole] = useState<'owner' | 'read_write' | 'read_only' | 'none'>('none');
   const [isSigningIn, setIsSigningIn] = useState(false);
@@ -41,18 +49,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (!firebaseUser) {
         setIsOwnerAdmin(false);
+        setIsRegisteredAdmin(false);
         setIsAuthorized(false);
         setAccessRole('none');
         setIsAuthReady(true);
         return;
       }
 
-      const ownerCheck =
-        firebaseUser.email?.toLowerCase() === OWNER_ADMIN_EMAIL.toLowerCase() &&
-        firebaseUser.emailVerified === true;
+      // 1. Registered admin?
+      let registered = false;
+      try {
+        registered = await isListedAdmin(firebaseUser.uid);
+      } catch {
+        registered = false;
+      }
 
-      if (ownerCheck) {
+      // 2. Temporary bootstrap: the owner account registers itself in /admins once.
+      const isBootstrap =
+        firebaseUser.email?.toLowerCase() === BOOTSTRAP_OWNER_EMAIL.toLowerCase() &&
+        firebaseUser.emailVerified === true;
+      if (!registered && isBootstrap) {
+        try {
+          await addWorkspaceAdmin({
+            uid: firebaseUser.uid,
+            label: firebaseUser.displayName || firebaseUser.email || 'Владелец',
+            email: firebaseUser.email,
+          });
+          registered = true;
+        } catch (err) {
+          console.warn('Не удалось зарегистрировать владельца в /admins:', err);
+        }
+      }
+
+      if (registered || isBootstrap) {
         setIsOwnerAdmin(true);
+        setIsRegisteredAdmin(registered);
         setIsAuthorized(true);
         setAccessRole('owner');
         setIsAuthReady(true);
@@ -60,6 +91,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       setIsOwnerAdmin(false);
+      setIsRegisteredAdmin(false);
       try {
         const record = await getOwnApiAccessRecord(firebaseUser.uid);
         if (record && record.active) {
@@ -112,6 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         user,
         isAuthReady,
         isOwnerAdmin,
+        isRegisteredAdmin,
         isAuthorized,
         accessRole,
         isSigningIn,
