@@ -143,7 +143,7 @@ export function normalizeDocId(id: string, fallbackRandom = true): string {
   return fallbackRandom ? generateRandomDocId(16) : `doc_${Date.now()}`;
 }
 
-export function toMillis(ts: FirestoreTimestampLike): number | null {
+export function toMillis(ts: FirestoreTimestampLike | null | undefined): number | null {
   if (!ts) return null;
   if (ts instanceof Timestamp) return ts.toMillis();
   if (typeof ts === 'object' && 'toMillis' in ts && typeof ts.toMillis === 'function') {
@@ -177,14 +177,14 @@ export function formatTimestampRu(ts: FirestoreTimestampLike): string {
   }
 }
 
-export function isItemPurgeable(item: { deleted?: boolean; deletedAt?: FirestoreTimestampLike }): boolean {
+export function isItemPurgeable(item: { deleted?: boolean; deletedAt?: FirestoreTimestampLike | null }): boolean {
   if (item.deleted !== true) return false;
   const deletedMs = toMillis(item.deletedAt);
   if (deletedMs === null) return false;
   return Date.now() - deletedMs >= PURGE_RETENTION_MS;
 }
 
-export function daysUntilPurgeable(item: { deleted?: boolean; deletedAt?: FirestoreTimestampLike }): number {
+export function daysUntilPurgeable(item: { deleted?: boolean; deletedAt?: FirestoreTimestampLike | null }): number {
   const deletedMs = toMillis(item.deletedAt);
   if (deletedMs === null) return PURGE_RETENTION_DAYS;
   const elapsedMs = Date.now() - deletedMs;
@@ -1429,8 +1429,8 @@ export async function restoreDeletedItems(
  * Enforced both here and server-side in firestore.rules purgeable().
  */
 export async function purgeExpiredDeletedItem(
-  collectionName: 'clauses' | 'folders',
-  item: Clause | FolderNode
+  collectionName: 'clauses' | 'folders' | TrashableCollection,
+  item: { id: string; deleted?: boolean; deletedAt?: FirestoreTimestampLike | null }
 ): Promise<void> {
   if (!isItemPurgeable(item)) {
     const remaining = daysUntilPurgeable(item);
@@ -1452,14 +1452,20 @@ export async function purgeExpiredDeletedItem(
  */
 export async function purgeAllExpiredTrash(
   allFolders: FolderNode[],
-  allClauses: Clause[]
-): Promise<{ purgedFolders: number; purgedClauses: number }> {
+  allClauses: Clause[],
+  allTemplates: SampleTemplate[] = [],
+  allContracts: ContractSummary[] = []
+): Promise<{ purgedFolders: number; purgedClauses: number; purgedTemplates: number; purgedContracts: number }> {
   const expiredFolders = allFolders.filter((f) => isItemPurgeable(f));
   const expiredClauses = allClauses.filter((c) => isItemPurgeable(c));
+  const expiredTemplates = allTemplates.filter((t) => isItemPurgeable(t));
+  const expiredContracts = allContracts.filter((c) => isItemPurgeable(c));
 
-  const ops: { col: 'folders' | 'clauses'; id: string }[] = [
-    ...expiredClauses.map((c) => ({ col: 'clauses' as const, id: c.id })),
-    ...expiredFolders.map((f) => ({ col: 'folders' as const, id: f.id })),
+  const ops: { col: string; id: string }[] = [
+    ...expiredClauses.map((c) => ({ col: CLAUSES_COLLECTION, id: c.id })),
+    ...expiredFolders.map((f) => ({ col: FOLDERS_COLLECTION, id: f.id })),
+    ...expiredTemplates.map((t) => ({ col: TEMPLATES_COLLECTION, id: t.id })),
+    ...expiredContracts.map((c) => ({ col: CONTRACTS_COLLECTION, id: c.id })),
   ];
 
   try {
@@ -1474,6 +1480,8 @@ export async function purgeAllExpiredTrash(
     return {
       purgedFolders: expiredFolders.length,
       purgedClauses: expiredClauses.length,
+      purgedTemplates: expiredTemplates.length,
+      purgedContracts: expiredContracts.length,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, CLAUSES_COLLECTION);
@@ -1948,25 +1956,81 @@ export async function runMigrationToV2(
 // Templates & Contracts CRUD
 // =========================================================================
 
-export async function saveTemplateToDb(template: SampleTemplate) {
+/**
+ * Result of a versioned save. `conflict` means somebody else changed (or deleted)
+ * the document since our copy was loaded; `remote` is their version (null if it is gone).
+ */
+export type VersionedSaveResult<T> =
+  | { status: 'saved'; rev: number }
+  | { status: 'conflict'; remote: T | null };
+
+function currentRev(data: { rev?: unknown } | undefined): number {
+  return data && typeof data.rev === 'number' && data.rev > 0 ? data.rev : 0;
+}
+
+/**
+ * Writes a whole document inside a transaction with optimistic concurrency:
+ * the write only happens if the stored rev still equals `expectedRev`
+ * (unless `force` is set, which overwrites whatever is stored).
+ */
+async function versionedFullWrite<T>(
+  collectionName: string,
+  id: string,
+  payload: Record<string, any>,
+  expectedRev: number,
+  force: boolean,
+  toRemote: (id: string, data: Record<string, any>) => T
+): Promise<VersionedSaveResult<T>> {
+  const ref = doc(db, collectionName, id);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const remoteData = snap.exists() ? (snap.data() as Record<string, any>) : undefined;
+    const remoteRev = currentRev(remoteData);
+
+    if (!force) {
+      const deletedRemotely = remoteData?.deleted === true;
+      const goneRemotely = !remoteData && expectedRev > 0;
+      if (deletedRemotely || goneRemotely || (remoteData && remoteRev !== expectedRev)) {
+        return {
+          status: 'conflict' as const,
+          remote: remoteData && !deletedRemotely ? toRemote(id, remoteData) : null,
+        };
+      }
+    }
+
+    const nextRev = remoteData ? remoteRev + 1 : 1;
+    tx.set(ref, {
+      ...payload,
+      rev: nextRev,
+      updatedAt: serverTimestamp(),
+      updatedBy: getWebAuthor().slice(0, 200),
+      deleted: false,
+    });
+    return { status: 'saved' as const, rev: nextRev };
+  });
+}
+
+/**
+ * Saves a template (full overwrite, so keys removed from nested maps really disappear)
+ * with optimistic concurrency on `template.rev`. Throws on permission/network errors.
+ */
+export async function saveTemplateToDb(
+  template: SampleTemplate,
+  options: { force?: boolean } = {}
+): Promise<VersionedSaveResult<SampleTemplate>> {
   const cleanData = prepareTemplatePayload(template);
   const path = `${TEMPLATES_COLLECTION}/${cleanData.id}`;
   try {
-    // Full overwrite (no merge): with merge:true, keys removed from nested maps
-    // (customVariables, defaultAnswers) would silently survive in Firestore.
-    // The rules use hasOnly(), so there are no foreign fields to preserve.
-    await setDoc(doc(db, TEMPLATES_COLLECTION, cleanData.id), cleanData);
+    return await versionedFullWrite<SampleTemplate>(
+      TEMPLATES_COLLECTION,
+      cleanData.id,
+      cleanData,
+      currentRev(template),
+      !!options.force,
+      (id, data) => ({ ...(data as SampleTemplate), id })
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
-  }
-}
-
-export async function deleteTemplateFromDb(templateId: string) {
-  const path = `${TEMPLATES_COLLECTION}/${templateId}`;
-  try {
-    await deleteDoc(doc(db, TEMPLATES_COLLECTION, templateId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -1976,7 +2040,7 @@ export function generateContractId(): string {
 }
 
 /**
- * Serializes the contract exactly as it will be written (minus server fields).
+ * Serializes the contract exactly as it will be written (minus server/bookkeeping fields).
  * Used both for saving and for "has anything changed since last save?" checks.
  */
 export function serializeContractForSave(contract: ContractDocument): string {
@@ -1984,18 +2048,26 @@ export function serializeContractForSave(contract: ContractDocument): string {
 }
 
 /**
- * Saves the whole contract (full overwrite, so removed variables/clauses really disappear).
- * Throws on failure — callers must handle the error.
+ * Saves the whole contract with optimistic concurrency: `expectedRev` is the rev of the
+ * version the editor started from (0 for a contract that was never saved).
+ * Throws on permission/network errors.
  */
-export async function saveContractToDb(contract: ContractDocument): Promise<void> {
+export async function saveContractToDb(
+  contract: ContractDocument,
+  expectedRev: number,
+  options: { force?: boolean } = {}
+): Promise<VersionedSaveResult<ContractDocument>> {
   const cleanData = prepareContractPayload(contract);
   const path = `${CONTRACTS_COLLECTION}/${cleanData.id}`;
   try {
-    await setDoc(doc(db, CONTRACTS_COLLECTION, cleanData.id), {
-      ...cleanData,
-      updatedAt: serverTimestamp(),
-      updatedBy: getWebAuthor().slice(0, 200),
-    });
+    return await versionedFullWrite<ContractDocument>(
+      CONTRACTS_COLLECTION,
+      cleanData.id,
+      cleanData,
+      expectedRev,
+      !!options.force,
+      (id, data) => ({ ...(data as ContractDocument), id })
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
@@ -2013,16 +2085,57 @@ export async function getContractFromDb(contractId: string): Promise<ContractDoc
   }
 }
 
-export async function deleteContractFromDb(contractId: string): Promise<void> {
-  const path = `${CONTRACTS_COLLECTION}/${contractId}`;
+export type TrashableCollection = 'templates' | 'contracts';
+
+/**
+ * Moves a template or contract to the trash (soft delete). It can be restored for
+ * 30 days; after that it may be purged. Rules forbid physical deletes before that.
+ */
+export async function softDeleteDocument(collectionName: TrashableCollection, id: string): Promise<void> {
+  const path = `${collectionName}/${id}`;
   try {
-    await deleteDoc(doc(db, CONTRACTS_COLLECTION, contractId));
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, collectionName, id);
+      const snap = await tx.get(ref);
+      if (!snap.exists() || snap.data().deleted === true) return;
+      const author = getWebAuthor().slice(0, 200);
+      tx.update(ref, {
+        deleted: true,
+        deletedAt: serverTimestamp(),
+        deletedBy: author,
+        rev: currentRev(snap.data()) + 1,
+        updatedAt: serverTimestamp(),
+        updatedBy: author,
+      });
+    });
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
 
-/** Real-time list of contracts, most recently updated first. */
+/** Restores a soft-deleted template or contract from the trash. */
+export async function restoreDocument(collectionName: TrashableCollection, id: string): Promise<void> {
+  const path = `${collectionName}/${id}`;
+  try {
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, collectionName, id);
+      const snap = await tx.get(ref);
+      if (!snap.exists() || snap.data().deleted !== true) return;
+      tx.update(ref, {
+        deleted: false,
+        deletedAt: null,
+        deletedBy: deleteField(),
+        rev: currentRev(snap.data()) + 1,
+        updatedAt: serverTimestamp(),
+        updatedBy: getWebAuthor().slice(0, 200),
+      });
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+/** Real-time list of contracts (including those in the trash), most recently updated first. */
 export function subscribeToContracts(
   callback: (contracts: ContractSummary[]) => void,
   onError?: (err: Error) => void
@@ -2044,6 +2157,10 @@ export function subscribeToContracts(
           // Pending local writes have updatedAt === null until the server acks; treat as "now".
           updatedAtMs: d.updatedAt ? toMillis(d.updatedAt) : Date.now(),
           updatedBy: d.updatedBy || '',
+          rev: currentRev(d),
+          deleted: d.deleted === true,
+          deletedAt: d.deletedAt ?? null,
+          deletedBy: d.deletedBy ?? null,
         });
       });
       items.sort((a, b) => (b.updatedAtMs ?? 0) - (a.updatedAtMs ?? 0));

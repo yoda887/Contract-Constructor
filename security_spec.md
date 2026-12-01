@@ -19,6 +19,13 @@
    - Required v2 fields (`id`, `name`, `folderId`/`parentId`, `order`, `titleRu`, `contentRu`, `titleEn`, `contentEn`, `description`, `comments`, `isFavorite`, `tags`, `keywords`, `attributes`, `rev`, `updatedAt`, `updatedBy`, `deleted`, `deletedAt`, `createdAt`) are strictly type- and size-checked. Unknown fields added by ClauseBuddy are preserved without wiping (`merge: true` / `updateMask`).
 9. **PII & Access-List Isolation (`/api_access`)**: Non-owners cannot list `/api_access`; a client may only `get` its own `/api_access/$(request.auth.uid)` document.
 
+10. **Templates & Contracts: Versions and Trash** (`/templates`, `/contracts`):
+   - Bookkeeping fields `rev`, `updatedAt`, `updatedBy`, `deleted`, `deletedAt`, `deletedBy` are optional (older clients and bots keep working), but when present they are enforced:
+     - `rev` must be `1` on create and `existing.rev + 1` on update (or `1` for documents created before `rev` existed). The web app writes inside a transaction and reports a conflict instead of overwriting a newer version.
+     - `updatedAt` must equal `request.time` (or stay unchanged).
+     - Moving to the trash (`deleted == true`) must stamp `deletedAt == request.time`, so the purge protection cannot be bypassed with a back-dated `deletedAt`.
+   - Physical `delete` is allowed only via `purgeable()` (in the trash for more than 30 days), same as clauses and folders.
+
 ## The "Dirty Dozen" Adversarial Payloads (Must Return PERMISSION_DENIED)
 1. **Unauthenticated Read**: Anonymous `GET /clauses/71` with `request.auth == null`.
 2. **Unauthenticated Write**: Anonymous `CREATE /clauses/evil-1`.
@@ -32,3 +39,6 @@
 10. **Client-Forged Timestamp**: Authorized client attempting `UPDATE /clauses/71` with client `updatedAt != request.time`.
 11. **Premature Physical Delete (< 30 days)**: Authorized client attempting `DELETE /clauses/71` when `deleted == false` or `deletedAt` is newer than 30 days.
 12. **Schema Tampering**: Any client (including owner or bot) attempting `CREATE`, `UPDATE`, or `DELETE` on `/meta/schema`.
+13. **Template/Contract Lost Update**: Authorized client attempting `UPDATE /contracts/{id}` with `rev == existing.rev` or `rev == existing.rev + 2`.
+14. **Back-dated Trash**: Authorized client attempting `UPDATE /contracts/{id}` with `deleted == true` and `deletedAt` 31 days in the past (to purge immediately).
+15. **Template/Contract Hard Delete**: Authorized client attempting `DELETE /templates/{id}` or `DELETE /contracts/{id}` when the document is not in the trash for 30+ days.

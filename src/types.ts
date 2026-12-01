@@ -147,6 +147,10 @@ export interface ContractDocument {
   qaAnswers?: Record<string, any>; // Q&A wizard answers, persisted with the contract
   updatedAt?: FirestoreTimestampLike; // Server time of the last save (set by Firestore)
   updatedBy?: string; // "web:<email>" of the last editor
+  rev?: number; // Optimistic concurrency revision (incremented on every write)
+  deleted?: boolean; // Soft-deleted (in the trash)
+  deletedAt?: FirestoreTimestampLike | null;
+  deletedBy?: string | null;
 }
 
 /** Lightweight row for the "Мои договоры" list. */
@@ -159,6 +163,10 @@ export interface ContractSummary {
   partyBName: string;
   updatedAtMs: number | null;
   updatedBy: string;
+  rev: number;
+  deleted: boolean;
+  deletedAt?: FirestoreTimestampLike | null;
+  deletedBy?: string | null;
 }
 
 export interface SampleTemplate {
@@ -173,6 +181,12 @@ export interface SampleTemplate {
   questionnaire: QuestionnaireAnswer[];
   defaultAnswers?: Record<string, any>;
   customVariables?: Record<string, string>;
+  rev?: number; // Optimistic concurrency revision (incremented on every write)
+  updatedAt?: FirestoreTimestampLike;
+  updatedBy?: string;
+  deleted?: boolean; // Soft-deleted (in the trash)
+  deletedAt?: FirestoreTimestampLike | null;
+  deletedBy?: string | null;
 }
 
 export interface AuditRisk {

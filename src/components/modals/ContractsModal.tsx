@@ -11,6 +11,8 @@ interface ContractsModalProps {
   onOpenContract: (id: string) => void | Promise<void>;
   onNewContract: () => void | Promise<void>;
   onDeleteContract: (id: string) => void | Promise<void>;
+  trashCount?: number;
+  onOpenTrash?: () => void;
 }
 
 function formatUpdatedAt(ms: number | null): string {
@@ -33,6 +35,8 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
   onOpenContract,
   onNewContract,
   onDeleteContract,
+  trashCount = 0,
+  onOpenTrash,
 }) => {
   const [query, setQuery] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -147,7 +151,7 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
                           }}
                           className="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
                         >
-                          Удалить
+                          В корзину
                         </button>
                         <button
                           type="button"
@@ -162,8 +166,8 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
                         type="button"
                         onClick={() => setConfirmDeleteId(c.id)}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 cursor-pointer"
-                        title="Удалить договор"
-                        aria-label="Удалить договор"
+                        title="Переместить в корзину (можно восстановить 30 дней)"
+                        aria-label="Переместить договор в корзину"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -172,6 +176,19 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {onOpenTrash && trashCount > 0 && (
+          <div className="pt-1 text-right">
+            <button
+              type="button"
+              onClick={onOpenTrash}
+              className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Trash2 className="w-3 h-3" />
+              Удалённые договоры в корзине: {trashCount}
+            </button>
           </div>
         )}
       </div>

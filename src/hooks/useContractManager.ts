@@ -26,13 +26,14 @@ import {
   purgeAllExpiredTrash,
   sortByOrderAndName,
   saveTemplateToDb,
-  deleteTemplateFromDb,
   generateContractId,
   serializeContractForSave,
   saveContractToDb,
   getContractFromDb,
-  deleteContractFromDb,
+  softDeleteDocument,
+  restoreDocument,
   subscribeToContracts,
+  type TrashableCollection,
 } from '../services/firebaseService';
 
 /**
@@ -42,9 +43,15 @@ import {
  * - saving:   write in flight
  * - saved:    Firestore has the current version
  * - error:    last write failed (will retry on next edit or via retry)
+ * - conflict: someone else changed or deleted the contract; autosave is paused until resolved
  * - readonly: the user has no write access
  */
-export type ContractSaveStatus = 'pristine' | 'dirty' | 'saving' | 'saved' | 'error' | 'readonly';
+export type ContractSaveStatus = 'pristine' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict' | 'readonly';
+
+/** Another user's version of the open contract (null if they moved it to the trash or it is gone). */
+export interface ContractConflict {
+  remote: ContractDocument | null;
+}
 
 const AUTOSAVE_DELAY_MS = 1500;
 const LAST_CONTRACT_KEY = 'contract-constructor:lastContractId';
@@ -117,7 +124,10 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
   const [mainMode, setActiveMainMode] = useState<'drafting' | 'qa'>('drafting');
 
   // Templates Management State
-  const [templates, setTemplates] = useState<SampleTemplate[]>([]);
+  // Raw templates from Firestore (includes soft-deleted ones for the Trash)
+  const [allTemplates, setTemplates] = useState<SampleTemplate[]>([]);
+  const templates = useMemo(() => allTemplates.filter((t) => !t.deleted), [allTemplates]);
+  const deletedTemplates = useMemo(() => allTemplates.filter((t) => t.deleted === true), [allTemplates]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
   // Raw Library State (includes soft-deleted docs for Trash)
@@ -162,7 +172,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
       setSchemaWarning(null);
       setIsDbLoaded(false);
       setRestoreState('pending');
-      setContracts([]);
+      setAllContracts([]);
       return;
     }
 
@@ -195,8 +205,8 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     });
 
     const unsubContracts = subscribeToContracts(
-      (items) => setContracts(items),
-      () => setContracts([])
+      (items) => setAllContracts(items),
+      () => setAllContracts([])
     );
 
     // Try to reopen the contract the user worked on last time.
@@ -206,7 +216,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     } else {
       getContractFromDb(lastId)
         .then((loaded) => {
-          if (loaded) {
+          if (loaded && !loaded.deleted) {
             loadContractIntoState(loaded);
             setIsDbLoaded(true);
             setRestoreState('restored');
@@ -292,8 +302,10 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     }
   }, [templates, clauses, isDbLoaded, selectedTemplateId, restoreState]);
 
-  // Saved contracts list ("Мои договоры")
-  const [contracts, setContracts] = useState<ContractSummary[]>([]);
+  // Saved contracts list ("Мои договоры"); soft-deleted ones go to the Trash
+  const [allContracts, setAllContracts] = useState<ContractSummary[]>([]);
+  const contracts = useMemo(() => allContracts.filter((c) => !c.deleted), [allContracts]);
+  const deletedContracts = useMemo(() => allContracts.filter((c) => c.deleted), [allContracts]);
 
   // Autosave bookkeeping
   const [saveStatus, setSaveStatus] = useState<ContractSaveStatus>('pristine');
@@ -303,6 +315,9 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
   const lastSavedJsonRef = useRef<string | null>(null);
   const baselinePendingRef = useRef(false); // next payload becomes the baseline instead of being saved
   const saveInFlightRef = useRef(false);
+  // rev of the Firestore version the editor is based on (0 = never saved)
+  const baseRevRef = useRef(0);
+  const [contractConflict, setContractConflict] = useState<ContractConflict | null>(null);
 
   // Active Draft / Document State
   const [document, setDocument] = useState<ContractDocument>(createBlankDocument);
@@ -358,7 +373,11 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
 
   /** Puts a contract loaded from Firestore into the editor without triggering a save. */
   const loadContractIntoState = (loaded: ContractDocument) => {
-    const { qaAnswers: loadedAnswers, templateId, updatedAt: _u, updatedBy: _b, ...rest } = loaded;
+    const {
+      qaAnswers: loadedAnswers, templateId,
+      updatedAt: _u, updatedBy: _b, rev, deleted: _d, deletedAt: _da, deletedBy: _db,
+      ...rest
+    } = loaded;
     const blank = createBlankDocument();
     setDocument({
       ...blank,
@@ -370,6 +389,8 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     setSelectedTemplateId(templateId || '');
     setQaStepIndex(0);
     baselinePendingRef.current = true;
+    baseRevRef.current = typeof rev === 'number' ? rev : 0;
+    setContractConflict(null);
     setLastSavedAt(loaded.updatedAt ? Date.now() : null);
     writeLastContractId(loaded.id);
   };
@@ -400,7 +421,13 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     saveInFlightRef.current = true;
     setSaveStatus('saving');
     try {
-      await saveContractToDb(snapshot);
+      const result = await saveContractToDb(snapshot, baseRevRef.current);
+      if (result.status === 'conflict') {
+        setContractConflict({ remote: result.remote });
+        setSaveStatus('conflict');
+        return false;
+      }
+      baseRevRef.current = result.rev;
       lastSavedJsonRef.current = json;
       setLastSavedAt(Date.now());
       setSaveError(null);
@@ -424,13 +451,15 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     if (baselinePendingRef.current) {
       baselinePendingRef.current = false;
       lastSavedJsonRef.current = contractPayloadJson;
-      setSaveStatus(canWrite ? (lastSavedAt ? 'saved' : 'pristine') : 'readonly');
+      const isPersisted = baseRevRef.current > 0 || lastSavedAt !== null;
+      setSaveStatus(canWrite ? (isPersisted ? 'saved' : 'pristine') : 'readonly');
       return;
     }
     if (!canWrite) {
       setSaveStatus('readonly');
       return;
     }
+    if (contractConflict) return; // paused until the user resolves the conflict
     if (contractPayloadJson === lastSavedJsonRef.current) return;
     if (saveInFlightRef.current) return; // re-checked via saveTick when the write finishes
 
@@ -440,12 +469,12 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     }, AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contractPayloadJson, isContractHydrated, canWrite, saveTick, performSave]);
+  }, [contractPayloadJson, isContractHydrated, canWrite, saveTick, performSave, contractConflict]);
 
   // Warn before closing the tab with unsaved edits
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (canWrite && isContractHydrated && latestJsonRef.current !== lastSavedJsonRef.current) {
+      if (canWrite && isContractHydrated && !contractConflict && latestJsonRef.current !== lastSavedJsonRef.current) {
         void performSave();
         e.preventDefault();
         e.returnValue = '';
@@ -453,10 +482,14 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [canWrite, isContractHydrated, performSave]);
+  }, [canWrite, isContractHydrated, performSave, contractConflict]);
 
   /** Saves pending edits of the current contract before switching to another one. */
   const flushBeforeSwitch = async (): Promise<boolean> => {
+    if (contractConflict) {
+      showToast('Сначала разрешите конфликт версий текущего договора');
+      return false;
+    }
     if (!canWrite || latestJsonRef.current === lastSavedJsonRef.current) return true;
     const ok = await performSave();
     if (!ok) {
@@ -470,7 +503,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     if (!(await flushBeforeSwitch())) return;
     try {
       const loaded = await getContractFromDb(contractId);
-      if (!loaded) {
+      if (!loaded || loaded.deleted) {
         showToast('Договор не найден — возможно, он был удалён');
         return;
       }
@@ -482,31 +515,36 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     }
   };
 
-  const handleNewContract = async () => {
-    if (!(await flushBeforeSwitch())) return;
+  /** Replaces the editor with a fresh contract (from the active template if there is one). */
+  const startFreshContract = () => {
     setDocument(createBlankDocument());
     setLastSavedAt(null);
+    setContractConflict(null);
+    baseRevRef.current = 0;
     if (activeTemplate) {
       handleApplyTemplate(activeTemplate);
     } else {
       setQaAnswers({});
       baselinePendingRef.current = true;
     }
+  };
+
+  const handleNewContract = async () => {
+    if (!(await flushBeforeSwitch())) return;
+    startFreshContract();
     showToast('Создан новый договор');
   };
 
+  /** Moves a contract to the trash (it can be restored for 30 days). */
   const handleDeleteContract = async (contractId: string) => {
     try {
-      await deleteContractFromDb(contractId);
+      await softDeleteDocument('contracts', contractId);
       if (contractId === document.id) {
         writeLastContractId(null);
         lastSavedJsonRef.current = null;
-        setDocument(createBlankDocument());
-        setLastSavedAt(null);
-        if (activeTemplate) handleApplyTemplate(activeTemplate);
-        else baselinePendingRef.current = true;
+        startFreshContract();
       }
-      showToast('Договор удалён');
+      showToast('Договор перемещён в корзину');
     } catch (err) {
       showToast(`Не удалось удалить договор: ${errorMessage(err)}`);
     }
@@ -514,6 +552,60 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
 
   const handleRetrySave = () => {
     void performSave();
+  };
+
+  // ---- Contract version conflict resolution --------------------------------
+
+  /** Discard my unsaved edits and load the other user's version. */
+  const handleContractConflictTakeRemote = () => {
+    const conflict = contractConflict;
+    if (!conflict) return;
+    if (conflict.remote) {
+      loadContractIntoState(conflict.remote);
+      setSaveStatus('saved');
+      showToast('Загружена актуальная версия договора');
+    } else {
+      writeLastContractId(null);
+      startFreshContract();
+      showToast('Договор был удалён другим пользователем — открыт новый договор');
+    }
+  };
+
+  /** Overwrite the stored version (or a trashed contract) with mine. */
+  const handleContractConflictOverwrite = async () => {
+    const snapshot = latestContractRef.current;
+    const json = latestJsonRef.current;
+    setSaveStatus('saving');
+    try {
+      const result = await saveContractToDb(snapshot, baseRevRef.current, { force: true });
+      if (result.status === 'saved') {
+        baseRevRef.current = result.rev;
+        lastSavedJsonRef.current = json;
+        setContractConflict(null);
+        setLastSavedAt(Date.now());
+        setSaveError(null);
+        setSaveStatus('saved');
+        showToast('Ваша версия договора сохранена');
+      }
+    } catch (err) {
+      setSaveError(errorMessage(err));
+      setSaveStatus('conflict');
+      showToast(`Не удалось перезаписать договор: ${errorMessage(err)}`);
+    }
+  };
+
+  /** Keep both: save my version as a new contract. */
+  const handleContractConflictSaveCopy = () => {
+    setContractConflict(null);
+    baseRevRef.current = 0;
+    lastSavedJsonRef.current = null;
+    setLastSavedAt(null);
+    setDocument((prev) => ({
+      ...prev,
+      id: generateContractId(),
+      title: `${prev.title} (копия)`.slice(0, 1000),
+    }));
+    showToast('Ваша версия будет сохранена как новый договор');
   };
 
   // Apply Template
@@ -569,9 +661,38 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     setQaAnswers(initialAns);
     setQaStepIndex(0);
     setLastSavedAt(null);
+    baseRevRef.current = 0;
+    setContractConflict(null);
     baselinePendingRef.current = true; // not saved until the user edits something
 
     showToast(`Загружен шаблон "${tpl.name}" из базы данных`);
+  };
+
+  const templateConflictMessage = (name: string) =>
+    `Шаблон «${name}» уже изменил другой пользователь. Ваши изменения не сохранены: ` +
+    'откройте шаблон заново и повторите.';
+
+  /**
+   * Saves a template with optimistic concurrency and puts the stored version
+   * (with its new rev) into local state. Returns false on conflict or error.
+   */
+  const saveTemplateVersioned = async (tpl: SampleTemplate, successMessage: string): Promise<boolean> => {
+    try {
+      const result = await saveTemplateToDb(tpl);
+      if (result.status === 'conflict') {
+        showToast(templateConflictMessage(tpl.name));
+        return false;
+      }
+      const stored: SampleTemplate = { ...tpl, rev: result.rev, deleted: false };
+      setTemplates(prev =>
+        prev.some(t => t.id === tpl.id) ? prev.map(t => (t.id === tpl.id ? stored : t)) : [stored, ...prev]
+      );
+      showToast(successMessage);
+      return true;
+    } catch (err) {
+      showToast(`Не удалось сохранить шаблон «${tpl.name}»: ${errorMessage(err)}`);
+      return false;
+    }
   };
 
   // Save current document state (clauses & questionnaire) to active template in Firestore DB
@@ -584,13 +705,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
       questionnaire: document.questionnaire,
       customVariables: document.customVariables
     };
-    try {
-      await saveTemplateToDb(updatedTpl);
-      setTemplates(prev => prev.map(t => t.id === updatedTpl.id ? updatedTpl : t));
-      showToast(`Шаблон "${activeTemplate.name}" сохранен в базе данных`);
-    } catch (err) {
-      showToast(`Не удалось сохранить шаблон: ${errorMessage(err)}`);
-    }
+    await saveTemplateVersioned(updatedTpl, `Шаблон "${activeTemplate.name}" сохранен в базе данных`);
   };
 
   // Q&A Answer Change
@@ -939,41 +1054,53 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
       };
     });
 
-    let syncedTemplatesCount = 0;
-    setTemplates(prevTemplates => {
-      return prevTemplates.map(tpl => {
-        let tplChanged = false;
-        let nextTplClauses = tpl.clauses;
-
-        if (tpl.clauses && tpl.clauses.length > 0) {
-          nextTplClauses = tpl.clauses.map(c => {
-            const isExactId = c.id === savedClause.id;
-            const isLinkedToThis = (c.isLinkedToLibrary !== false && !c.isAdHoc && (c.libraryClauseId === savedClause.id || c.id === savedClause.id));
-
-            if (isExactId || isLinkedToThis) {
-              tplChanged = true;
-              return updateLinkedClauseData(c, savedClause);
-            }
-            return c;
-          });
+    // Propagate the saved clause into every template that contains it.
+    // Done outside the state updater (no side effects there); on a version conflict
+    // the change is re-applied once on top of the other user's version.
+    const applyClauseToTemplate = (tpl: SampleTemplate): SampleTemplate | null => {
+      if (!tpl.clauses || tpl.clauses.length === 0) return null;
+      let tplChanged = false;
+      const nextTplClauses = tpl.clauses.map(c => {
+        const isExactId = c.id === savedClause.id;
+        const isLinkedToThis = (c.isLinkedToLibrary !== false && !c.isAdHoc && (c.libraryClauseId === savedClause.id || c.id === savedClause.id));
+        if (isExactId || isLinkedToThis) {
+          tplChanged = true;
+          return updateLinkedClauseData(c, savedClause);
         }
-
-        if (tplChanged) {
-          syncedTemplatesCount++;
-          const updatedTpl: SampleTemplate = {
-            ...tpl,
-            clauses: nextTplClauses,
-            questionnaire: syncQuestions(tpl.questionnaire || [], savedClause.questions)
-          };
-          saveTemplateToDb(updatedTpl).catch((err) =>
-            showToast(`Не удалось синхронизировать шаблон "${tpl.name}": ${errorMessage(err)}`)
-          );
-          return updatedTpl;
-        }
-
-        return tpl;
+        return c;
       });
-    });
+      if (!tplChanged) return null;
+      return {
+        ...tpl,
+        clauses: nextTplClauses,
+        questionnaire: syncQuestions(tpl.questionnaire || [], savedClause.questions)
+      };
+    };
+
+    const templatesToSync = templates
+      .map(tpl => applyClauseToTemplate(tpl))
+      .filter((tpl): tpl is SampleTemplate => tpl !== null);
+    const syncedTemplatesCount = templatesToSync.length;
+
+    if (templatesToSync.length > 0) {
+      const synced = new Map(templatesToSync.map(t => [t.id, t]));
+      setTemplates(prev => prev.map(t => synced.get(t.id) ?? t));
+      templatesToSync.forEach(async (updatedTpl) => {
+        try {
+          let result = await saveTemplateToDb(updatedTpl);
+          if (result.status === 'conflict' && result.remote && !result.remote.deleted) {
+            const reapplied = applyClauseToTemplate(result.remote);
+            if (!reapplied) return; // other version no longer contains the clause
+            result = await saveTemplateToDb(reapplied);
+          }
+          if (result.status === 'conflict') {
+            showToast(templateConflictMessage(updatedTpl.name));
+          }
+        } catch (err) {
+          showToast(`Не удалось синхронизировать шаблон "${updatedTpl.name}": ${errorMessage(err)}`);
+        }
+      });
+    }
 
     const revLabel = savedClause.rev ? ` (rev ${savedClause.rev})` : '';
     if (syncedDocLinkedCount > 0 || syncedTemplatesCount > 0) {
@@ -1237,17 +1364,18 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
   };
 
   const handlePurgeTrashItem = async (
-    collectionName: 'folders' | 'clauses',
-    item: FolderNode | Clause
+    collectionName: 'folders' | 'clauses' | TrashableCollection,
+    item: { id: string; deleted?: boolean; deletedAt?: any }
   ) => {
     await purgeExpiredDeletedItem(collectionName, item);
     showToast('Документ удалён навсегда');
   };
 
   const handlePurgeAllExpired = async () => {
-    const res = await purgeAllExpiredTrash(allFolders, allClauses);
+    const res = await purgeAllExpiredTrash(allFolders, allClauses, deletedTemplates, deletedContracts);
     showToast(
-      `Очищено навсегда: папок ${res.purgedFolders}, пунктов ${res.purgedClauses}`
+      `Очищено навсегда: папок ${res.purgedFolders}, пунктов ${res.purgedClauses}, ` +
+      `шаблонов ${res.purgedTemplates}, договоров ${res.purgedContracts}`
     );
   };
 
@@ -1260,51 +1388,29 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
 
   // Save template
   const handleSaveTemplate = async (tpl: SampleTemplate) => {
-    try {
-      await saveTemplateToDb(tpl);
-    } catch (err) {
-      showToast(`Не удалось сохранить шаблон "${tpl.name}": ${errorMessage(err)}`);
-      return;
-    }
-    setTemplates(prev => {
-      const exists = prev.some(t => t.id === tpl.id);
-      if (exists) {
-        return prev.map(t => t.id === tpl.id ? tpl : t);
-      }
-      return [tpl, ...prev];
-    });
-    showToast(`Шаблон "${tpl.name}" сохранен`);
+    await saveTemplateVersioned(tpl, `Шаблон "${tpl.name}" сохранен`);
   };
 
-  // Delete template
+  // Delete template: moves it to the trash (restorable for 30 days).
+  // The open contract is NOT touched: it keeps its clauses even if it was created from this template.
   const handleDeleteTemplate = async (templateId: string) => {
     try {
-      await deleteTemplateFromDb(templateId);
+      await softDeleteDocument('templates', templateId);
     } catch (err) {
       showToast(`Не удалось удалить шаблон: ${errorMessage(err)}`);
       return;
     }
-
-    const remaining = templates.filter(t => t.id !== templateId);
-    setTemplates(remaining);
-
-    // When deleting the active template, completely clear document & questionnaire
+    setTemplates(prev => prev.map(t => (t.id === templateId ? { ...t, deleted: true } : t)));
     if (selectedTemplateId === templateId) {
       setSelectedTemplateId('');
-      setDocument(prev => ({
-        ...prev,
-        title: 'ДОГОВОР (БЕЗ ШАБЛОНА) № 2026/01',
-        partyA: { ...prev.partyA, name: '', director: '', directorGenitive: '', role: 'Сторона 1' },
-        partyB: { ...prev.partyB, name: '', director: '', directorGenitive: '', role: 'Сторона 2' },
-        clauses: [],
-        questionnaire: [],
-        customVariables: {}
-      }));
-      setQaAnswers({});
-      setQaStepIndex(0);
     }
+    showToast('Шаблон перемещён в корзину');
+  };
 
-    showToast('Шаблон удален');
+  // Restore a template or contract from the trash
+  const handleRestoreTrashDocument = async (collectionName: TrashableCollection, id: string) => {
+    await restoreDocument(collectionName, id);
+    showToast(collectionName === 'templates' ? 'Шаблон восстановлен' : 'Договор восстановлен');
   };
 
   return {
@@ -1376,6 +1482,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     handleDeleteFolderCascade,
     handleReorderLibraryClause,
     handleRestoreTrashGroup,
+    handleRestoreTrashDocument,
     handlePurgeTrashItem,
     handlePurgeAllExpired,
     handleRunAudit,
@@ -1384,6 +1491,12 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     handleSaveCurrentDocToActiveTemplate,
     // Contracts persistence
     contracts,
+    deletedContracts,
+    deletedTemplates,
+    contractConflict,
+    handleContractConflictTakeRemote,
+    handleContractConflictOverwrite,
+    handleContractConflictSaveCopy,
     saveStatus,
     saveError,
     lastSavedAt,
