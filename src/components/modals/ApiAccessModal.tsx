@@ -10,7 +10,9 @@ import {
   Code2,
   Users,
   ExternalLink,
+  Crown,
 } from 'lucide-react';
+import { AdminsPanel } from './AdminsPanel';
 import {
   ApiAccessClient,
   subscribeToApiAccessClients,
@@ -31,7 +33,7 @@ export const ApiAccessModal: React.FC<ApiAccessModalProps> = ({
   onClose,
   showToast,
 }) => {
-  const [activeTab, setActiveTab] = useState<'clients' | 'docs'>('clients');
+  const [activeTab, setActiveTab] = useState<'clients' | 'admins' | 'docs'>('clients');
   const [clients, setClients] = useState<ApiAccessClient[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -233,9 +235,9 @@ await runTransaction(db, async (tx) => {
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold">API доступ и авторизация ботов</h2>
+              <h2 className="text-base font-bold">Доступ: боты и администраторы</h2>
               <p className="text-xs text-slate-300">
-                Управление разрешёнными Firebase UID и документация Firestore API
+                Доступ ботов по Firebase UID, администраторы рабочего пространства и документация API
               </p>
             </div>
           </div>
@@ -264,6 +266,18 @@ await runTransaction(db, async (tx) => {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('admins')}
+            className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors flex items-center space-x-1.5 cursor-pointer ${
+              activeTab === 'admins'
+                ? 'border-blue-600 text-blue-700 bg-white rounded-t-lg'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Crown className="w-3.5 h-3.5" />
+            <span>Администраторы</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('docs')}
             className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors flex items-center space-x-1.5 cursor-pointer ${
               activeTab === 'docs'
@@ -284,7 +298,9 @@ await runTransaction(db, async (tx) => {
             </div>
           )}
 
-          {activeTab === 'clients' ? (
+          {activeTab === 'admins' ? (
+            <AdminsPanel />
+          ) : activeTab === 'clients' ? (
             <>
               {/* Instructions callout */}
               <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 space-y-1.5">

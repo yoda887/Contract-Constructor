@@ -167,7 +167,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenApiAccessModal}
               className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer border bg-slate-800 text-blue-300 hover:text-white hover:bg-slate-700 border-slate-700"
-              title="Управление API доступом и ботами"
+              title="Доступ ботов и администраторы"
             >
               <KeyRound className="w-3.5 h-3.5" />
               <span className="hidden lg:inline">API доступ</span>

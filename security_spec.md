@@ -2,7 +2,7 @@
 
 ## Data Invariants
 1. **Default-Deny Baseline**: Any path not explicitly matched is denied for all reads and writes.
-2. **Owner Admin Identity**: Only the verified owner account (`dedust1980@gmail.com` with `email_verified == true`) can manage `/api_access/{clientUid}`.
+2. **Admin Identity**: Administrators are listed in `/admins/{uid}` (`isListedAdmin()`). Only admins can manage `/api_access/{clientUid}` and `/admins/{uid}`; an admin cannot remove themselves, so at least one admin always remains. **Temporary bootstrap:** the verified owner account (`dedust1980@gmail.com` with `email_verified == true`, `isBootstrapOwner()`) is also treated as admin so that it can register itself in `/admins` on first sign-in; this clause is to be removed once that document exists.
 3. **Delegated Bot/Service Access (ClauseBuddy)**: An external bot or service account authenticated via Firebase Auth (Email/Password) is granted access to `/clauses`, `/folders`, `/meta`, `/templates`, and `/contracts` ONLY if `/api_access/$(request.auth.uid)` exists and has `active == true`. Write operations additionally require `role == 'read_write'`.
 4. **Revocation**: Deleting `/api_access/{clientUid}` or setting `active = false` immediately revokes all access for that bot/service UID.
 5. **Optimistic Concurrency & Server Time (`validWrite` + `nextRev`)**:
@@ -42,3 +42,5 @@
 13. **Template/Contract Lost Update**: Authorized client attempting `UPDATE /contracts/{id}` with `rev == existing.rev` or `rev == existing.rev + 2`.
 14. **Back-dated Trash**: Authorized client attempting `UPDATE /contracts/{id}` with `deleted == true` and `deletedAt` 31 days in the past (to purge immediately).
 15. **Template/Contract Hard Delete**: Authorized client attempting `DELETE /templates/{id}` or `DELETE /contracts/{id}` when the document is not in the trash for 30+ days.
+16. **Self-Assigned Admin**: Non-admin attempting `CREATE /admins/$(uid)`.
+17. **Last Admin Removal**: Admin attempting `DELETE /admins/$(request.auth.uid)` (removing themselves).

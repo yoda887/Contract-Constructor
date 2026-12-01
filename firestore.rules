@@ -27,11 +27,22 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    // Bootstrapped Owner Admin (verified email check prevents email spoofing)
-    function isOwnerAdmin() {
-      return isSignedIn() &&
-        request.auth.token.email == 'dedust1980@gmail.com' &&
+    // TEMPORARY bootstrap owner. Its only job is to let the first admin register
+    // themselves in /admins (the app does it automatically on sign-in).
+    // Remove this function (and its use below) once /admins/{your uid} exists.
+    function isBootstrapOwner() {
+      return request.auth.token.email == 'dedust1980@gmail.com' &&
         request.auth.token.email_verified == true;
+    }
+
+    // Workspace administrators are listed in /admins/{uid} (managed in the app UI).
+    function isListedAdmin() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Admin: manages /api_access, /admins, migration. (Name kept for compatibility.)
+    function isOwnerAdmin() {
+      return isSignedIn() && (isBootstrapOwner() || isListedAdmin());
     }
 
     // Delegated external bot/service account check (ClauseBuddy) via owner-managed api_access
@@ -309,6 +320,17 @@ service cloud.firestore {
         bookkeepingFieldsValid(data);
     }
 
+    function isValidAdmin(data, adminUid) {
+      return data.keys().hasAll(['uid', 'label', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'label', 'email', 'createdBy', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == adminUid &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 200 &&
+        optNullStr(data, 'email', 254) &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
     function isValidApiAccess(data, clientUid) {
       return data.keys().hasAll(['uid', 'label', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['uid', 'label', 'email', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
@@ -489,6 +511,29 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['label', 'email', 'role', 'active', 'updatedAt']);
 
       allow delete: if isSignedIn() && isValidId(clientUid) && isOwnerAdmin();
+    }
+
+    // =========================================================================
+    // Collection: /admins/{adminUid} (workspace administrators)
+    // =========================================================================
+    match /admins/{adminUid} {
+      // A user may check their own admin status; admins may see everyone.
+      allow get: if isSignedIn() && isValidId(adminUid) &&
+        (request.auth.uid == adminUid || isOwnerAdmin());
+      allow list: if isOwnerAdmin();
+
+      allow create: if isOwnerAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdmin(incoming(), adminUid) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      // An admin cannot remove themselves, so at least one admin always remains.
+      allow delete: if isOwnerAdmin() &&
+        isValidId(adminUid) &&
+        adminUid != request.auth.uid;
     }
   }
 }

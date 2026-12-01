@@ -2275,3 +2275,90 @@ export async function deleteApiAccessClient(uid: string) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
+
+// =========================================================================
+// Workspace administrators (/admins/{uid})
+// =========================================================================
+
+const ADMINS_COLLECTION = 'admins';
+
+export interface WorkspaceAdmin {
+  uid: string;
+  label: string;
+  email?: string;
+  createdBy: string;
+  createdAt?: Timestamp | string;
+}
+
+/** Returns true if /admins/{uid} exists. Throws on permission/network errors. */
+export async function isListedAdmin(uid: string): Promise<boolean> {
+  if (!VALID_ID_REGEX.test(uid)) return false;
+  const path = `${ADMINS_COLLECTION}/${uid}`;
+  try {
+    const snap = await getDoc(doc(db, ADMINS_COLLECTION, uid));
+    return snap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export function subscribeToAdmins(
+  callback: (admins: WorkspaceAdmin[]) => void,
+  onError?: (err: Error) => void
+) {
+  const q = query(collection(db, ADMINS_COLLECTION));
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const items: WorkspaceAdmin[] = [];
+      snapshot.forEach((docSnap) => {
+        items.push({ ...(docSnap.data() as WorkspaceAdmin), uid: docSnap.id });
+      });
+      callback(items);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else handleFirestoreError(err, OperationType.LIST, ADMINS_COLLECTION);
+    }
+  );
+}
+
+/** Adds a workspace administrator. Only an existing admin may do this (enforced by rules). */
+export async function addWorkspaceAdmin(input: { uid: string; label: string; email?: string | null }) {
+  const uid = input.uid.trim();
+  if (!VALID_ID_REGEX.test(uid)) {
+    throw new Error('UID должен содержать только латинские буквы, цифры, "_" или "-" (до 128 символов).');
+  }
+  const currentUserUid = auth.currentUser?.uid;
+  if (!currentUserUid) {
+    throw new Error('Требуется авторизация администратора.');
+  }
+  const payload: Record<string, any> = {
+    uid,
+    label: (input.label.trim() || uid).slice(0, 200),
+    createdBy: currentUserUid,
+    createdAt: serverTimestamp(),
+  };
+  if (input.email && input.email.trim()) {
+    payload.email = input.email.trim().slice(0, 254);
+  }
+  const path = `${ADMINS_COLLECTION}/${uid}`;
+  try {
+    await setDoc(doc(db, ADMINS_COLLECTION, uid), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+/** Removes an administrator. Rules forbid removing yourself, so one admin always remains. */
+export async function removeWorkspaceAdmin(uid: string) {
+  if (uid === auth.currentUser?.uid) {
+    throw new Error('Нельзя снять права администратора с самого себя.');
+  }
+  const path = `${ADMINS_COLLECTION}/${uid}`;
+  try {
+    await deleteDoc(doc(db, ADMINS_COLLECTION, uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
