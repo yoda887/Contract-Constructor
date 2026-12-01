@@ -7,7 +7,9 @@ import {
 } from 'lucide-react';
 import { ContractDocument, Clause, QuestionnaireAnswer } from '../../types';
 import { alignPartyVariablesWithPreamble } from '../../utils/variableResolver';
-import { extractClauseVariablesFromClause, extractClauseVariablesFromText } from '../../utils/clauseFields';
+import { extractClauseVariablesFromClause, extractClauseVariablesFromText, normalizeVariableRef } from '../../utils/clauseFields';
+import { buildQuestion } from '../../utils/questions';
+import { escapeRegExp } from '../../utils/regex';
 import { PartyForm } from '../common/PartyForm';
 
 interface TemplateClauseEditorProps {
@@ -93,11 +95,12 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     }>();
 
     const getOrCreate = (rawName: string) => {
-      const clean = rawName.replace(/^\[|\]$/g, '').trim().toUpperCase();
+      const displayName = normalizeVariableRef(rawName);
+      const clean = displayName.toUpperCase();
       if (!clean) return null;
       if (!varsMap.has(clean)) {
         varsMap.set(clean, {
-          name: clean,
+          name: displayName,
           clauseUsages: [],
           conditionUsages: [],
           questionUsages: []
@@ -173,7 +176,9 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
         const b = names[j];
         
         // Substring match or common prefix
-        if (a.includes(b) || b.includes(a)) {
+        const ua = a.toUpperCase();
+        const ub = b.toUpperCase();
+        if (ua.includes(ub) || ub.includes(ua)) {
           groups.push({
             varA: a,
             varB: b,
@@ -187,16 +192,16 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
   // Unify/Rename a variable across the entire document
   const handleUnifyVariable = (oldVarName: string, targetNewName: string) => {
-    const cleanOld = oldVarName.replace(/^\[|\]$/g, '').trim().toUpperCase();
-    const cleanNew = targetNewName.replace(/^\[|\]$/g, '').trim().toUpperCase();
+    const cleanOld = normalizeVariableRef(oldVarName).toUpperCase();
+    const cleanNew = normalizeVariableRef(targetNewName);
 
-    if (!cleanOld || !cleanNew || cleanOld === cleanNew) {
+    if (!cleanOld || !cleanNew || normalizeVariableRef(oldVarName) === cleanNew) {
       if (showToast) showToast('Укажите корректное новое имя переменной');
       return;
     }
 
     // RegEx pattern to replace [OLD_VAR]
-    const bracketOldRegex = new RegExp(`\\[${cleanOld}\\]`, 'g');
+    const bracketOldRegex = new RegExp(`\\[${escapeRegExp(cleanOld)}\\]`, 'giu');
 
     // 1. Update clauses
     const updatedClauses = document.clauses.map(clause => {
@@ -241,11 +246,13 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
     // 3. Update customVariables
     const updatedCustomVars = { ...document.customVariables };
-    if (cleanOld in updatedCustomVars) {
-      const val = updatedCustomVars[cleanOld];
-      delete updatedCustomVars[cleanOld];
-      updatedCustomVars[cleanNew] = val;
-    }
+    Object.keys(updatedCustomVars).forEach(key => {
+      if (key.toUpperCase() === cleanOld) {
+        const val = updatedCustomVars[key];
+        delete updatedCustomVars[key];
+        updatedCustomVars[cleanNew] = val;
+      }
+    });
 
     onUpdateDocument({
       ...document,
@@ -386,7 +393,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
         if (showToast) showToast('Укажите имя переменной');
         return;
       }
-      const cleanV = ruleVarName.replace(/^\[|\]$/g, '').trim().toUpperCase();
+      const cleanV = normalizeVariableRef(ruleVarName);
       const formattedRule = `[${cleanV}] ${ruleVarOperator} '${ruleVarValue.trim()}'`;
       handleUpdateClause(ruleTargetClauseId, {
         conditionRule: formattedRule
@@ -407,17 +414,13 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     e.preventDefault();
     if (!newQText.trim()) return;
 
-    const questionId = `q_${Date.now()}`;
-    const cleanVar = newQVar.replace(/^\[|\]$/g, '').trim().toUpperCase();
-    const newQuestion: QuestionnaireAnswer = {
-      id: questionId,
-      label: newQText.trim(),
+    const newQuestion = buildQuestion({
+      label: newQText,
       type: newQType,
-      value: newQType === 'boolean' ? false : '',
-      affectsVariable: cleanVar || undefined,
-      options: newQType === 'select' ? newQOptions.split(',').map(s => s.trim()).filter(Boolean) : undefined,
-      affectsClauseId: newQTargetClauseId || undefined
-    };
+      affectsVariable: newQVar,
+      options: newQOptions,
+      affectsClauseId: newQTargetClauseId
+    });
 
     let updatedClauses = document.clauses;
     if (newQTargetClauseId) {
@@ -490,16 +493,19 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       return;
     }
 
-    const cleanVar = editQVar.replace(/^\[|\]$/g, '').trim().toUpperCase();
-    const updatedQuestion: QuestionnaireAnswer = {
-      id: editingId,
-      label: editQText.trim(),
-      type: editQType,
-      value: editQType === 'boolean' ? false : '',
-      affectsVariable: cleanVar || undefined,
-      options: editQType === 'select' ? editQOptions.split(',').map(s => s.trim()).filter(Boolean) : undefined,
-      affectsClauseId: editQTargetClauseId || undefined
-    };
+    const previousQuestion =
+      (document.questionnaire || []).find(q => q.id === editingId) ||
+      document.clauses.flatMap(c => c.questions || []).find(q => q.id === editingId);
+    const updatedQuestion = buildQuestion(
+      {
+        label: editQText,
+        type: editQType,
+        affectsVariable: editQVar,
+        options: editQOptions,
+        affectsClauseId: editQTargetClauseId
+      },
+      previousQuestion || { id: editingId, label: '', type: editQType, value: editQType === 'boolean' ? undefined : '' }
+    );
 
     // 1. Update clauses
     const updatedClauses = document.clauses.map(clause => {
@@ -764,7 +770,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         value={ruleVarName}
                         onChange={(e) => setRuleVarName(e.target.value)}
                         placeholder="Например: ПРЕДОПЛАТА"
-                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-slate-800 uppercase"
+                        className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-slate-800"
                       />
                       {/* QUICK PICK EXISTING EXTRACTED VARIABLES */}
                       {extractedVariables.length > 0 && (
@@ -1000,7 +1006,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     value={newQVar}
                     onChange={(e) => setNewQVar(e.target.value)}
                     placeholder="АВАНС_СУММА"
-                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-slate-800 uppercase"
+                    className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-slate-800"
                   />
                   {extractedVariables.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
@@ -1132,7 +1138,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                           value={editQVar}
                           onChange={(e) => setEditQVar(e.target.value)}
                           placeholder="ИМЯ_ПЕРЕМЕННОЙ"
-                          className="w-full p-2 bg-white border border-slate-200 rounded-lg font-mono text-slate-800 uppercase"
+                          className="w-full p-2 bg-white border border-slate-200 rounded-lg font-mono text-slate-800"
                         />
                       </div>
                     </div>
@@ -1323,9 +1329,9 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                   <input
                     type="text"
                     value={newUnifiedName}
-                    onChange={(e) => setNewUnifiedName(e.target.value.toUpperCase())}
+                    onChange={(e) => setNewUnifiedName(e.target.value)}
                     placeholder="ПРЕДОПЛАТА_СУММА"
-                    className="flex-1 p-2 bg-white border border-amber-300 rounded-lg font-mono text-slate-900 font-bold uppercase"
+                    className="flex-1 p-2 bg-white border border-amber-300 rounded-lg font-mono text-slate-900 font-bold"
                   />
                   <button
                     type="button"
