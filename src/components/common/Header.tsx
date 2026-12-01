@@ -1,5 +1,6 @@
 import React from 'react';
-import { FileText, Layers, CloudCheck, Maximize2, Minimize2, KeyRound, LogOut, Database } from 'lucide-react';
+import { FileText, Layers, CloudCheck, Cloud, CloudOff, Loader2, Lock, Maximize2, Minimize2, KeyRound, LogOut, Database, FolderOpen } from 'lucide-react';
+import type { ContractSaveStatus } from '../../hooks/useContractManager';
 import { ContractDocument } from '../../types';
 
 interface HeaderProps {
@@ -17,7 +18,36 @@ interface HeaderProps {
   onOpenApiAccessModal?: () => void;
   onOpenMigrationModal?: () => void;
   onLogout?: () => void;
+  saveStatus?: ContractSaveStatus;
+  saveError?: string | null;
+  lastSavedAt?: number | null;
+  onRetrySave?: () => void;
+  onOpenContractsModal?: () => void;
 }
+
+const SAVE_STATUS_VIEW: Record<ContractSaveStatus, { label: string; dot: string; text: string }> = {
+  pristine: { label: 'Новый договор — сохранится после первой правки', dot: 'bg-slate-400', text: 'text-slate-300' },
+  dirty: { label: 'Есть несохранённые изменения', dot: 'bg-amber-400', text: 'text-amber-200' },
+  saving: { label: 'Сохранение…', dot: 'bg-blue-400', text: 'text-blue-200' },
+  saved: { label: 'Сохранено в облаке', dot: 'bg-emerald-500', text: 'text-slate-200' },
+  error: { label: 'Ошибка сохранения — повторить', dot: 'bg-rose-500', text: 'text-rose-200' },
+  readonly: { label: 'Только просмотр', dot: 'bg-slate-500', text: 'text-slate-300' },
+};
+
+const SaveStatusIcon: React.FC<{ status: ContractSaveStatus }> = ({ status }) => {
+  switch (status) {
+    case 'saving':
+      return <Loader2 className="w-3.5 h-3.5 text-blue-300 animate-spin" />;
+    case 'saved':
+      return <CloudCheck className="w-3.5 h-3.5 text-emerald-400" />;
+    case 'error':
+      return <CloudOff className="w-3.5 h-3.5 text-rose-400" />;
+    case 'readonly':
+      return <Lock className="w-3.5 h-3.5 text-slate-400" />;
+    default:
+      return <Cloud className="w-3.5 h-3.5 text-slate-400" />;
+  }
+};
 
 export const Header: React.FC<HeaderProps> = ({
   mainMode,
@@ -28,8 +58,20 @@ export const Header: React.FC<HeaderProps> = ({
   isOwnerAdmin = false,
   onOpenApiAccessModal,
   onOpenMigrationModal,
-  onLogout
+  onLogout,
+  saveStatus = 'pristine',
+  saveError,
+  lastSavedAt,
+  onRetrySave,
+  onOpenContractsModal
 }) => {
+  const statusView = SAVE_STATUS_VIEW[saveStatus];
+  const statusTitle = saveStatus === 'error' && saveError
+    ? `Ошибка: ${saveError}`
+    : lastSavedAt
+      ? `Последнее сохранение: ${new Date(lastSavedAt).toLocaleTimeString('ru-RU')}`
+      : statusView.label;
+
   return (
     <header className="bg-slate-900 text-white border-b border-slate-800 shadow-sm shrink-0 font-ui-sans">
       <div className="max-w-[1700px] mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-4">
@@ -45,15 +87,21 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </div>
 
-          {/* CLOUD AUTOSAVE STATUS INDICATOR */}
-          <div className="hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-800/90 border border-slate-700/80 text-[11px] font-medium text-slate-300 shadow-2xs">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-            <CloudCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span className="text-slate-200">Сохранено в облаке</span>
-          </div>
+          {/* CLOUD AUTOSAVE STATUS INDICATOR (real state of /contracts autosave) */}
+          <button
+            type="button"
+            onClick={saveStatus === 'error' ? onRetrySave : undefined}
+            disabled={saveStatus !== 'error'}
+            title={statusTitle}
+            aria-live="polite"
+            className={`hidden sm:flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-slate-800/90 border border-slate-700/80 text-[11px] font-medium shadow-2xs ${
+              saveStatus === 'error' ? 'cursor-pointer hover:bg-slate-700 border-rose-500/60' : 'cursor-default'
+            }`}
+          >
+            <span className={`relative inline-flex rounded-full h-2 w-2 ${statusView.dot}`}></span>
+            <SaveStatusIcon status={saveStatus} />
+            <span className={`${statusView.text} max-w-[220px] truncate`}>{statusView.label}</span>
+          </button>
         </div>
 
         {/* MAIN MODE SWITCHER (КОНСТРУКТОР vs Q&A АНКЕТА) */}
@@ -87,6 +135,18 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* RIGHT CONTROLS: MIGRATION, API ACCESS, ZEN MODE, ACCOUNT */}
         <div className="flex items-center space-x-2">
+          {onOpenContractsModal && (
+            <button
+              type="button"
+              onClick={onOpenContractsModal}
+              className="px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center space-x-1.5 cursor-pointer border bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
+              title="Мои договоры: открыть, создать, удалить"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span className="hidden lg:inline">Договоры</span>
+            </button>
+          )}
+
           {isOwnerAdmin && onOpenMigrationModal && (
             <button
               type="button"

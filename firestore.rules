@@ -231,7 +231,8 @@ service cloud.firestore {
           'partyA', 'partyB', 'clauses', 'customVariables',
           'bilingual', 'includeTitleInClause', 'includeNumbering',
           'bulletFormat', 'questionnaire', 'printTitle',
-          'showSystemPreamble', 'repeatingLists'
+          'showSystemPreamble', 'repeatingLists',
+          'templateId', 'qaAnswers', 'updatedAt', 'updatedBy'
         ]) &&
         isValidId(data.id) &&
         data.id == contractId &&
@@ -250,7 +251,18 @@ service cloud.firestore {
         optMapList(data, 'questionnaire', 200) &&
         optBool(data, 'printTitle') &&
         optBool(data, 'showSystemPreamble') &&
-        optMap(data, 'repeatingLists');
+        optMap(data, 'repeatingLists') &&
+        optNullStr(data, 'templateId', 128) &&
+        optMap(data, 'qaAnswers') &&
+        optNullStr(data, 'updatedBy', 200);
+    }
+
+    // updatedAt on contracts is optional (older clients/bots may omit it),
+    // but when present it must be the server time — or unchanged on update.
+    function contractUpdatedAtOk(isUpdate) {
+      return !('updatedAt' in incoming()) ||
+        incoming().updatedAt == request.time ||
+        (isUpdate && ('updatedAt' in existing()) && incoming().updatedAt == existing().updatedAt);
     }
 
     function isValidApiAccess(data, clientUid) {
@@ -390,11 +402,13 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
         isValidId(contractId) &&
         isValidContract(incoming(), contractId) &&
+        contractUpdatedAtOk(false) &&
         canWriteWorkspace();
 
       allow update: if isSignedIn() &&
         isValidId(contractId) &&
         isValidContract(incoming(), contractId) &&
+        contractUpdatedAtOk(true) &&
         incoming().id == existing().id &&
         canWriteWorkspace() && (
           isOwnerAdmin() ||
@@ -403,7 +417,8 @@ service cloud.firestore {
             'partyA', 'partyB', 'clauses', 'customVariables',
             'bilingual', 'includeTitleInClause', 'includeNumbering',
             'bulletFormat', 'questionnaire', 'printTitle',
-            'showSystemPreamble', 'repeatingLists'
+            'showSystemPreamble', 'repeatingLists',
+            'templateId', 'qaAnswers', 'updatedAt', 'updatedBy'
           ])
         );
 

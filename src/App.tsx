@@ -18,13 +18,15 @@ import { ApiAccessModal } from './components/modals/ApiAccessModal';
 import { ConflictModal } from './components/modals/ConflictModal';
 import { TrashModal } from './components/modals/TrashModal';
 import { MigrationModal } from './components/modals/MigrationModal';
+import { ContractsModal } from './components/modals/ContractsModal';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { useAuth } from './contexts/AuthContext';
 import { Clause, SampleTemplate } from './types';
 import { exportClausesToXml } from './services/xmlImportService';
 
 export default function App() {
-  const { user, isAuthReady, isOwnerAdmin, isAuthorized, logout } = useAuth();
+  const { user, isAuthReady, isOwnerAdmin, isAuthorized, accessRole, logout } = useAuth();
+  const canWrite = accessRole === 'owner' || accessRole === 'read_write';
 
   const {
     mainMode,
@@ -93,8 +95,16 @@ export default function App() {
     handleSaveTemplate,
     handleDeleteTemplate,
     handleSaveCurrentDocToActiveTemplate,
-    handleConvertClauseToAdHoc
-  } = useContractManager(isAuthReady && isAuthorized);
+    handleConvertClauseToAdHoc,
+    contracts,
+    saveStatus,
+    saveError,
+    lastSavedAt,
+    handleOpenContract,
+    handleNewContract,
+    handleDeleteContract,
+    handleRetrySave
+  } = useContractManager(isAuthReady && isAuthorized, canWrite);
 
   // Modals visibility state
   const [showTemplateModal, setShowTemplateModal] = useState(false);
@@ -104,6 +114,7 @@ export default function App() {
   const [showApiAccessModal, setShowApiAccessModal] = useState(false);
   const [showTrashModal, setShowTrashModal] = useState(false);
   const [showMigrationModal, setShowMigrationModal] = useState(false);
+  const [showContractsModal, setShowContractsModal] = useState(false);
   const [showInsertClauseModal, setShowInsertClauseModal] = useState(false);
   const [clauseToInsert, setClauseToInsert] = useState<Clause | null>(null);
   const [editModalTarget, setEditModalTarget] = useState<'library' | 'document'>('document');
@@ -351,6 +362,11 @@ export default function App() {
         onOpenApiAccessModal={() => setShowApiAccessModal(true)}
         onOpenMigrationModal={() => setShowMigrationModal(true)}
         onLogout={logout}
+        saveStatus={saveStatus}
+        saveError={saveError}
+        lastSavedAt={lastSavedAt}
+        onRetrySave={handleRetrySave}
+        onOpenContractsModal={() => setShowContractsModal(true)}
       />
 
       {schemaWarning && (
@@ -682,6 +698,17 @@ export default function App() {
           showToast={showToast}
         />
       )}
+
+      <ContractsModal
+        isOpen={showContractsModal}
+        onClose={() => setShowContractsModal(false)}
+        contracts={contracts}
+        currentContractId={document.id}
+        canWrite={canWrite}
+        onOpenContract={handleOpenContract}
+        onNewContract={handleNewContract}
+        onDeleteContract={handleDeleteContract}
+      />
 
       <TrashModal
         isOpen={showTrashModal}

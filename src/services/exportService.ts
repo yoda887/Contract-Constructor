@@ -16,7 +16,8 @@ import {
   ShadingType,
   VerticalMergeType,
   Packer,
-  XmlComponent
+  XmlComponent,
+  type ParagraphChild
 } from 'docx';
 
 export interface DocxExportOptions {
@@ -202,16 +203,24 @@ export function exportDocumentToJson(doc: ContractDocument) {
   downloadAnchor.remove();
 }
 
+/**
+ * SdtRun is a custom XmlComponent that docx serializes correctly at runtime,
+ * but it is not part of docx's ParagraphChild union. Cast it in one place.
+ */
+function sdtAsParagraphChild(run: SdtRun): ParagraphChild {
+  return run as unknown as ParagraphChild;
+}
+
 function parseHtmlFormattedLineToTextRuns(
   line: string,
   defaultSize: number = 24,
   asContentControls: boolean = false,
   doc?: ContractDocument
-): (TextRun | SdtRun)[] {
+): ParagraphChild[] {
   const safeLine = sanitizeXmlText(line);
   const tagRegex = /(<\/?(?:b|strong|i|em|u|sup)>)/gi;
   const parts = safeLine.split(tagRegex);
-  const runs: (TextRun | SdtRun)[] = [];
+  const runs: ParagraphChild[] = [];
   let isBold = false;
   let isItalic = false;
   let isUnderline = false;
@@ -268,14 +277,16 @@ function parseHtmlFormattedLineToTextRuns(
           const displayVal = sanitizeXmlText((resolvedVal !== undefined && resolvedVal !== '') ? resolvedVal : rawVarToken);
 
           runs.push(
-            new SdtRun(
-              sanitizeXmlText(varKey),
-              sanitizeXmlText(varKey),
-              displayVal,
-              isBold,
-              isItalic,
-              isUnderline,
-              defaultSize
+            sdtAsParagraphChild(
+              new SdtRun(
+                sanitizeXmlText(varKey),
+                sanitizeXmlText(varKey),
+                displayVal,
+                isBold,
+                isItalic,
+                isUnderline,
+                defaultSize
+              )
             )
           );
 
@@ -548,7 +559,7 @@ export async function exportDocumentToDocx(
       questionnaireVariables.forEach((val, key) => {
         const displayVal = val !== '' ? val : `[${key}]`;
         const valueCellChild = asContentControls
-          ? new SdtRun(key, key, displayVal, false, false, false, 20)
+          ? sdtAsParagraphChild(new SdtRun(key, key, displayVal, false, false, false, 20))
           : new TextRun({ text: displayVal, size: 20, font: 'Times New Roman' });
 
         questionTableRows.push(
