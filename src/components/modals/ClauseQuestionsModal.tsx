@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Save, Plus, Trash2, HelpCircle, AlertTriangle } from 'lucide-react';
 import { QuestionnaireAnswer } from '../../types';
 import { findOrphanedQuestions, isQuestionFieldMissing, normalizeVariableRef } from '../../utils/clauseFields';
+import { buildQuestion } from '../../utils/questions';
 
 interface ClauseQuestionsModalProps {
   isOpen: boolean;
@@ -40,14 +41,11 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
 
   const handleAddQuestion = () => {
     if (!newQuestionForm.label?.trim()) return;
-    const cleanVar = normalizeVariableRef(newQuestionForm.affectsVariable);
-    const q: QuestionnaireAnswer = {
-      id: `q-${Date.now()}`,
-      label: newQuestionForm.label.trim(),
-      type: newQuestionForm.type || 'text',
-      value: newQuestionForm.type === 'boolean' ? true : '',
-      affectsVariable: cleanVar || undefined
-    };
+    const q = buildQuestion({
+      label: newQuestionForm.label,
+      type: newQuestionForm.type,
+      affectsVariable: newQuestionForm.affectsVariable
+    });
 
     setItems(prev => [...prev, q]);
     setNewQuestionForm({ label: '', type: 'text', affectsVariable: '' });
