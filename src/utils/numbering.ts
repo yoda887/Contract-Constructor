@@ -1,6 +1,187 @@
 import { Clause } from '../types';
 import { isPipeTableLine } from './clauseTables';
-import { parseLine, contractLineNumber } from './clauseSyntax';
+import { parseLine, contractLineNumber, type ParsedLine } from './clauseSyntax';
+
+// ===========================================================================
+// Line numbering inside one clause — the SINGLE source of truth used by the
+// on-screen contract, DOCX/clipboard export, [ref:…] references and the
+// numbering of the following clauses.
+//
+// Rules:
+// - Blank lines and "~" lines (explicitly unnumbered) are skipped.
+// - Untitled clause: its own number goes on the FIRST content line; every
+//   following plain line gets a sub-number (tab 0/1 → 3.1, tab 2 → 3.1.1).
+// - Titled clause: every plain line gets a sub-number (tab 0 → 3.1, tab 1 → 3.1.1).
+// - ClauseBuddy explicit numbering ("1.", "1.1.") maps to contract numbers;
+//   markers ("*", "а)", "-", "•") and pipe-table rows get no number.
+// - disableAutoSubnumbers turns off sub-numbers only (the clause number stays).
+// ===========================================================================
+
+/** Leading tabs as levels; 4 or 2 leading spaces count as one level. */
+export function splitIndent(rawLine: string): { tabCount: number; text: string } {
+  let tabCount = 0;
+  let cleanLine = rawLine;
+  while (cleanLine.startsWith('\t')) {
+    tabCount++;
+    cleanLine = cleanLine.substring(1);
+  }
+  if (tabCount === 0 && cleanLine.startsWith('    ')) {
+    tabCount = 1;
+    cleanLine = cleanLine.substring(4);
+  } else if (tabCount === 0 && cleanLine.startsWith('  ')) {
+    tabCount = 1;
+    cleanLine = cleanLine.substring(2);
+  }
+  return { tabCount, text: cleanLine.trimStart() };
+}
+
+/** Manually typed prefixes ("1)", "а.", "-", "—", "•") — such lines are not auto-numbered. */
+const MANUAL_PREFIX_RE = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/;
+
+export type ClauseLineKind =
+  | 'blank'
+  | 'table'        // pipe-table row
+  | 'unnumbered'   // "~ text"
+  | 'numbered'     // ClauseBuddy "1." / "1.1."
+  | 'continuation' // repeated ClauseBuddy number (same paragraph continues)
+  | 'marker'       // bullet / letter / roman / manual prefix
+  | 'text';        // plain line (auto-numbered)
+
+export interface ClauseLine {
+  index: number;
+  raw: string;
+  kind: ClauseLineKind;
+  /** Indentation level for plain / unnumbered / manual-marker lines. */
+  tabCount: number;
+  /** Text without indentation, "~" and the ClauseBuddy prefix. */
+  text: string;
+  /** ClauseBuddy parse result for numbered / continuation / marker lines. */
+  parsed?: ParsedLine;
+  /** The clause's own number is shown on this line (untitled clauses only). */
+  isClauseLine: boolean;
+  /** Number shown before the line, without trailing dot ("3", "3.1"); '' if none. */
+  number: string;
+}
+
+export interface ClauseLineNumberingOptions {
+  /** Number of the clause, e.g. "3" or "2.1" ('' when the clause is unnumbered). */
+  clauseNum: string;
+  /** The clause title is shown (lines are then all sub-items). */
+  hasTitle: boolean;
+  disableAutoSubnumbers?: boolean;
+  /** Requisites / signatures columns: no numbering at all. */
+  multiColumn?: boolean;
+}
+
+export function numberClauseLines(text: string, options: ClauseLineNumberingOptions): ClauseLine[] {
+  const { clauseNum, hasTitle, disableAutoSubnumbers = false, multiColumn = false } = options;
+  const base = (clauseNum || '').replace(/\.$/, '');
+  const autoSubnumbers = !disableAutoSubnumbers && !multiColumn && Boolean(base || hasTitle);
+  const subCounters: number[] = [];
+  const nextSubNumber = (depth: number): string => {
+    while (subCounters.length < depth) subCounters.push(1);
+    if (subCounters.length <= depth) subCounters.push(0);
+    subCounters.length = depth + 1;
+    subCounters[depth] += 1;
+    const sub = subCounters.join('.');
+    return base ? `${base}.${sub}` : sub;
+  };
+
+  const lines: ClauseLine[] = [];
+  let lastNum = '';
+  let clauseLineClaimed = hasTitle || multiColumn;
+
+  (text || '').split('\n').forEach((raw, index) => {
+    const line: ClauseLine = { index, raw, kind: 'text', tabCount: 0, text: raw, isClauseLine: false, number: '' };
+    lines.push(line);
+
+    if (!raw.trim()) {
+      line.kind = 'blank';
+      return;
+    }
+    if (isPipeTableLine(raw)) {
+      line.kind = 'table';
+      line.text = raw.trim();
+      return;
+    }
+
+    const { tabCount, text: clean } = splitIndent(raw);
+    line.tabCount = tabCount;
+    line.text = clean;
+
+    if (clean.startsWith('~')) {
+      line.kind = 'unnumbered';
+      line.text = clean.replace(/^~\s*/, '');
+      return;
+    }
+
+    const claimClauseLine = () => {
+      if (!clauseLineClaimed) {
+        clauseLineClaimed = true;
+        line.isClauseLine = true;
+      }
+    };
+
+    if (!multiColumn) {
+      const cb = parseLine(raw, lastNum, false, true);
+      if (cb && cb.prefixType !== 'none') {
+        line.parsed = cb;
+        line.text = cb.cleanText;
+        if (cb.prefixType === 'number') {
+          if (cb.isContinuation) {
+            line.kind = 'continuation';
+            return;
+          }
+          lastNum = cb.rawNum;
+          line.kind = 'numbered';
+          line.number = (disableAutoSubnumbers ? cb.rawNum : contractLineNumber(cb.rawNum, clauseNum, hasTitle)).replace(/\.$/, '');
+        } else {
+          line.kind = 'marker';
+        }
+        claimClauseLine();
+        return;
+      }
+    }
+
+    if (MANUAL_PREFIX_RE.test(clean)) {
+      line.kind = 'marker';
+      claimClauseLine();
+      return;
+    }
+
+    line.kind = 'text';
+    if (!clauseLineClaimed) {
+      claimClauseLine();
+      line.number = base;
+      return;
+    }
+    if (autoSubnumbers) {
+      line.number = nextSubNumber(hasTitle ? tabCount : (tabCount > 0 ? tabCount - 1 : 0));
+    }
+  });
+
+  // A clause made only of table rows: the clause number goes on the table
+  if (!clauseLineClaimed) {
+    const first = lines.find((l) => l.kind === 'table');
+    if (first) first.isClauseLine = true;
+  }
+  return lines;
+}
+
+/**
+ * Counters after a clause whose own number is `counters`: its numbered lines
+ * (as shown in the contract) are taken into account, so that following
+ * deeper clauses continue the numbering.
+ */
+function continueCountersAfterClause(counters: number[], content: string, hasTitle: boolean): number[] {
+  let next = counters;
+  for (const line of numberClauseLines(content, { clauseNum: counters.join('.'), hasTitle })) {
+    if (line.number) {
+      next = line.number.split('.').map((n) => parseInt(n, 10) || 0);
+    }
+  }
+  return next;
+}
 
 /**
  * Computes hierarchical numbering (e.g., "1", "1.1", "1.1.1", "2", "2.1")
@@ -44,53 +225,8 @@ export function getHierarchicalNumber(
       }
 
       // Count all sub-lines in this titled clause so subsequent untitled clauses can continue numbering
-      const content = clause.contentRu || '';
-      const lines = content.split('\n');
-      const bodyBaseLevel = declLevel + 1;
-      let lastNumT = '';
-
       if (!clause.noAutoSubnumbers) {
-        for (const rawLine of lines) {
-          if (!rawLine.trim()) continue;
-
-          let tabCount = 0;
-          let cleanLine = rawLine;
-          while (cleanLine.startsWith('\t')) {
-            tabCount++;
-            cleanLine = cleanLine.substring(1);
-          }
-          if (tabCount === 0 && cleanLine.startsWith('    ')) {
-            tabCount = 1;
-            cleanLine = cleanLine.substring(4);
-          } else if (tabCount === 0 && cleanLine.startsWith('  ')) {
-            tabCount = 1;
-            cleanLine = cleanLine.substring(2);
-          }
-          cleanLine = cleanLine.trimStart();
-
-          // Skip lines marked with ~ (no numbering), pipe-table rows, or lines with existing custom prefix
-          if (cleanLine.startsWith('~') || isPipeTableLine(cleanLine)) continue;
-          // Явная нумерация ClauseBuddy "1.", "1.1." — пункты под заголовком (как при вставке в Word)
-          const cbT = parseLine(cleanLine, lastNumT);
-          if (cbT && cbT.prefixType === 'number') {
-            if (cbT.isContinuation) continue;
-            lastNumT = cbT.rawNum;
-            const lv = bodyBaseLevel + cbT.rawNum.split('.').filter(Boolean).length - 1;
-            while (counters.length <= lv) counters.push(0);
-            counters = counters.slice(0, lv + 1);
-            counters[lv] += 1;
-            continue;
-          }
-          const hasPrefix = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/.test(cleanLine);
-          if (hasPrefix) continue;
-
-          const lineLevel = bodyBaseLevel + tabCount;
-          while (counters.length <= lineLevel) {
-            counters.push(0);
-          }
-          counters = counters.slice(0, lineLevel + 1);
-          counters[lineLevel] += 1;
-        }
+        counters = continueCountersAfterClause(counters, clause.contentRu || '', true);
       }
     } else {
       let parentHasTitle = false;
@@ -119,61 +255,8 @@ export function getHierarchicalNumber(
       }
 
       // Count subsequent sub-lines in this untitled clause
-      const content = clause.contentRu || '';
-      const lines = content.split('\n');
-
       if (!clause.noAutoSubnumbers) {
-        let isFirstLine = true;
-        let lastNumU = '';
-        for (const rawLine of lines) {
-          if (!rawLine.trim()) continue;
-
-          let tabCount = 0;
-          let cleanLine = rawLine;
-          while (cleanLine.startsWith('\t')) {
-            tabCount++;
-            cleanLine = cleanLine.substring(1);
-          }
-          if (tabCount === 0 && cleanLine.startsWith('    ')) {
-            tabCount = 1;
-            cleanLine = cleanLine.substring(4);
-          } else if (tabCount === 0 && cleanLine.startsWith('  ')) {
-            tabCount = 1;
-            cleanLine = cleanLine.substring(2);
-          }
-          cleanLine = cleanLine.trimStart();
-
-          if (cleanLine.startsWith('~') || isPipeTableLine(cleanLine)) continue;
-          // Явная нумерация ClauseBuddy без заголовка: "1." — сам пункт, "2." — следующий, "1.1." — подпункт
-          const cbU = parseLine(cleanLine, lastNumU);
-          if (cbU && cbU.prefixType === 'number') {
-            if (cbU.isContinuation) continue;
-            lastNumU = cbU.rawNum;
-            const parts = cbU.rawNum.split('.').filter(Boolean);
-            if (isFirstLine && parts.length === 1) { isFirstLine = false; continue; }
-            isFirstLine = false;
-            const lv = effBaseLevel + parts.length - 1;
-            while (counters.length <= lv) counters.push(0);
-            counters = counters.slice(0, lv + 1);
-            counters[lv] += 1;
-            continue;
-          }
-          const hasPrefix = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/.test(cleanLine);
-          if (hasPrefix) continue;
-
-          if (isFirstLine) {
-            isFirstLine = false;
-            // The first line was already counted at effBaseLevel
-            continue;
-          }
-
-          const lineLevel = effBaseLevel + (tabCount > 0 ? tabCount : 1);
-          while (counters.length <= lineLevel) {
-            counters.push(0);
-          }
-          counters = counters.slice(0, lineLevel + 1);
-          counters[lineLevel] += 1;
-        }
+        counters = continueCountersAfterClause(counters, clause.contentRu || '', false);
       }
     }
   }
@@ -230,104 +313,35 @@ export function formatContentWithSubnumbers(
   disableAutoSubnumbers: boolean = false
 ): string {
   if (!text) return '';
-  const lines = text.split('\n');
-  const subCounters: number[] = [];
-  let lastNum = '';
-
-  return lines
-    .map((rawLine, idx) => {
-      if (!rawLine.trim()) return rawLine;
-
-      // Явная нумерация и маркеры ClauseBuddy — номера как при вставке в Word, уровни — табуляцией
-      if (!isPipeTableLine(rawLine)) {
-        const cb = parseLine(rawLine, lastNum, false, true);
-        if (cb && cb.prefixType !== 'none') {
+  const base = (clauseNum || '').replace(/\.$/, '');
+  return numberClauseLines(text, { clauseNum, hasTitle, disableAutoSubnumbers })
+    .map((line) => {
+      const clausePrefix = line.isClauseLine && base && !line.number ? `${base}. ` : '';
+      switch (line.kind) {
+        case 'blank':
+          return line.raw;
+        case 'table':
+          // Keep pipe-table rows intact without auto-numbering
+          return line.raw.trim();
+        case 'unnumbered':
+          return `${'\t'.repeat(line.tabCount)}${line.text}`;
+        case 'numbered':
+        case 'continuation':
+        case 'marker': {
+          const cb = line.parsed;
+          if (!cb) {
+            // Manually typed prefix ("1)", "-", …): keep the line as is
+            return `${'\t'.repeat(line.tabCount)}${clausePrefix}${line.text}`;
+          }
+          // Explicit ClauseBuddy numbering / markers — numbers as when inserted into Word, levels as tabs
           const tabs = '\t'.repeat(Math.max(0, cb.level - 1) + (hasTitle && cb.prefixType !== 'number' ? 1 : 0));
-          if (cb.prefixType === 'number') {
-            if (cb.isContinuation) return `${tabs}${cb.cleanText}`;
-            lastNum = cb.rawNum;
-            const num = disableAutoSubnumbers ? cb.rawNum : contractLineNumber(cb.rawNum, clauseNum, hasTitle);
-            return `${tabs}${num} ${cb.cleanText}`;
-          }
-          return `${tabs}${cb.prefixText} ${cb.cleanText}`;
+          if (line.kind === 'continuation') return `${tabs}${cb.cleanText}`;
+          if (line.kind === 'numbered') return `${tabs}${line.number}. ${cb.cleanText}`;
+          return `${tabs}${clausePrefix}${cb.prefixText} ${cb.cleanText}`;
         }
+        default:
+          return `${'\t'.repeat(line.tabCount)}${line.number ? `${line.number}. ` : ''}${line.text}`;
       }
-
-      let tabCount = 0;
-      let cleanLine = rawLine;
-      while (cleanLine.startsWith('\t')) {
-        tabCount++;
-        cleanLine = cleanLine.substring(1);
-      }
-      if (tabCount === 0 && cleanLine.startsWith('    ')) {
-        tabCount = 1;
-        cleanLine = cleanLine.substring(4);
-      } else if (tabCount === 0 && cleanLine.startsWith('  ')) {
-        tabCount = 1;
-        cleanLine = cleanLine.substring(2);
-      }
-      cleanLine = cleanLine.trimStart();
-
-      // Keep pipe-table rows intact without auto-numbering
-      if (isPipeTableLine(cleanLine)) {
-        return rawLine.trim();
-      }
-
-      // Check for explicit unnumbered paragraph marker: ~ or ~\s
-      if (cleanLine.startsWith('~')) {
-        const withoutMarker = cleanLine.replace(/^~\s*/, '');
-        return `${'\t'.repeat(tabCount)}${withoutMarker}`;
-      }
-
-      if (disableAutoSubnumbers) {
-        return `${'\t'.repeat(tabCount)}${cleanLine}`;
-      }
-
-      const hasPrefix = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/.test(cleanLine);
-
-      if (hasPrefix) {
-        return `${'\t'.repeat(tabCount)}${cleanLine}`;
-      }
-
-      // If there is no clause number (e.g., custom preamble or hidden numbering) and no title, don't generate artificial sub-numbers
-      if (!clauseNum && !hasTitle) {
-        return `${'\t'.repeat(tabCount)}${cleanLine}`;
-      }
-
-      let prefixStr = '';
-      if (hasTitle) {
-        const targetDepth = tabCount;
-        while (subCounters.length < targetDepth) {
-          subCounters.push(1);
-        }
-        if (subCounters.length <= targetDepth) {
-          subCounters.push(0);
-        }
-        subCounters.length = targetDepth + 1;
-        subCounters[targetDepth] += 1;
-
-        const subNumStr = subCounters.join('.');
-        prefixStr = clauseNum ? `${clauseNum}.${subNumStr}. ` : `${subNumStr}. `;
-      } else {
-        if (idx === 0) {
-          prefixStr = clauseNum ? `${clauseNum}. ` : '';
-        } else {
-          const targetDepth = tabCount > 0 ? tabCount - 1 : 0;
-          while (subCounters.length < targetDepth) {
-            subCounters.push(1);
-          }
-          if (subCounters.length <= targetDepth) {
-            subCounters.push(0);
-          }
-          subCounters.length = targetDepth + 1;
-          subCounters[targetDepth] += 1;
-
-          const subNumStr = subCounters.join('.');
-          prefixStr = clauseNum ? `${clauseNum}.${subNumStr}. ` : `${subNumStr}. `;
-        }
-      }
-
-      return `${'\t'.repeat(tabCount)}${prefixStr}${cleanLine}`;
     })
     .join('\n');
 }
@@ -353,6 +367,21 @@ export function extractClauseSubItems(
 
   const isTitle = isClauseTitleVisible(clause, hasTitle);
 
+  // Numbers shown for each line — exactly as in the contract (screen / Word).
+  // Anchors below keep their historical scheme so existing [ref:…] links still resolve.
+  const canonical = numberClauseLines(content, {
+    clauseNum: baseClauseNum,
+    hasTitle: isTitle,
+    disableAutoSubnumbers: clause.noAutoSubnumbers,
+  });
+  const base = (baseClauseNum || '').replace(/\.$/, '');
+  const displayNumberAt = (index: number, fallback: string): string => {
+    for (let i = index; i >= 0; i--) {
+      if (canonical[i]?.number) return canonical[i].number;
+    }
+    return base || fallback;
+  };
+
   const lines = content.split('\n');
   const subCounters: number[] = [];
   const items: ClauseSubItem[] = [];
@@ -360,7 +389,7 @@ export function extractClauseSubItems(
   let lineCounter = 0;
   let lastNumS = '';
 
-  lines.forEach((rawLine) => {
+  lines.forEach((rawLine, lineIndex) => {
     if (!rawLine.trim()) return;
 
     let tabCount = 0;
@@ -394,7 +423,7 @@ export function extractClauseSubItems(
       lastNumS = cbN.rawNum;
       lineCounter++;
       const anchorN = cbN.rawNum.replace(/\.$/, '');
-      const numN = contractLineNumber(cbN.rawNum, baseClauseNum, isTitle).replace(/\.$/, '');
+      const numN = displayNumberAt(lineIndex, contractLineNumber(cbN.rawNum, baseClauseNum, isTitle).replace(/\.$/, ''));
       const textN = cbN.cleanText.replace(/<[^>]+>/g, '').replace(/\[[^\]]+\]/g, '...').trim();
       if (clause.id) {
         items.push({
@@ -441,9 +470,7 @@ export function extractClauseSubItems(
       }
     }
 
-    const fullNum = subNumStr
-      ? (baseClauseNum ? `${baseClauseNum}.${subNumStr}` : subNumStr)
-      : (baseClauseNum || `${lineCounter}`);
+    const fullNum = displayNumberAt(lineIndex, `${lineCounter}`);
 
     const anchor = isTitle ? (subNumStr || `${lineCounter}`) : (subNumStr || `${lineCounter}`);
     const truncatedText = cleanWithoutBookmark.replace(/<[^>]+>/g, '').replace(/\[[^\]]+\]/g, '...').trim();

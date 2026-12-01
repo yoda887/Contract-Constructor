@@ -3,7 +3,8 @@ import { ContractDocument } from '../../types';
 import { resolveVariableValue, isPartyRoleVariable, evaluateInlineConditions, resolveClauseReference } from '../../utils/variableResolver';
 import { EditableVariableSpan } from './EditableVariableSpan';
 import { isPipeTableLine, buildTableMatrix } from '../../utils/clauseTables';
-import { parseLine, contractLineNumber, splitInline, isChoiceField, placeholderLabel } from '../../utils/clauseSyntax';
+import { splitInline, isChoiceField, placeholderLabel } from '../../utils/clauseSyntax';
+import { numberClauseLines } from '../../utils/numbering';
 
 interface HighlightedClauseTextProps {
   text: string;
@@ -177,10 +178,15 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
 
   const renderColumnLines = (colText: string, colIdx: number, isMultiCol: boolean) => {
     const colLines = colText.split('\n');
-    const subCounters: number[] = [];
+    // Numbers of all lines — shared with DOCX export and [ref:…] (utils/numbering.ts)
+    const numbered = numberClauseLines(colText, {
+      clauseNum: clauseNum || '',
+      hasTitle: Boolean(hasTitle),
+      disableAutoSubnumbers,
+      multiColumn: isMultiCol,
+    });
     const blocks: React.ReactNode[] = [];
     let i = 0;
-    let lastNum = '';            // для строк-продолжений "1.1." подряд (как в Word)
     let firstShown = false;      // номер пункта уже показан явной нумерацией строки
 
     while (i < colLines.length) {
@@ -205,7 +211,7 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
         const matrix = buildTableMatrix(tableLines);
         const totalIndent = clauseLevel || 0;
         const levelClass = totalIndent > 0 ? `level-${Math.min(totalIndent, 4)}` : 'level-0';
-        const renderPrimaryPrefix = startIdx === 0 && colIdx === 0 && prefix && !isMultiCol;
+        const renderPrimaryPrefix = numbered[startIdx].isClauseLine && colIdx === 0 && prefix && !isMultiCol;
 
         blocks.push(
           <div
@@ -244,18 +250,18 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
         continue;
       }
 
+      const line = numbered[idx];
+
       // Явная нумерация и маркеры ClauseBuddy ("1.", "1.1.", "*", "а)", "і.") — как при вставке в Word
-      const cb = !isMultiCol ? parseLine(rawLine, lastNum, false, true) : null;
-      if (cb && cb.prefixType !== 'none') {
-        if (cb.prefixType === 'number' && !cb.isContinuation) lastNum = cb.rawNum;
+      const cb = line.parsed;
+      if (cb) {
         let shown = cb.prefixText;
-        if (cb.prefixType === 'number' && !cb.isContinuation) {
-          shown = document.bulletFormat ? '•' : contractLineNumber(cb.rawNum, clauseNum, hasTitle);
-          if (disableAutoSubnumbers && clauseNum) shown = cb.rawNum;
+        if (line.kind === 'numbered') {
+          shown = document.bulletFormat ? '•' : `${line.number}.`;
         }
-        const usesPrimary = !hasTitle && idx === 0 && colIdx === 0 && cb.prefixType === 'number' && !!clauseNum;
+        const usesPrimary = !hasTitle && line.isClauseLine && colIdx === 0 && line.kind === 'numbered' && !!clauseNum;
         if (usesPrimary) firstShown = true;
-        const renderPrefix = idx === 0 && colIdx === 0 && prefix && !usesPrimary && !firstShown;
+        const renderPrefix = line.isClauseLine && colIdx === 0 && prefix && !usesPrimary && !firstShown;
         const indent = (clauseLevel || 0) + Math.max(0, cb.level - 1) + (hasTitle && cb.prefixType !== 'number' ? 1 : 0);
         blocks.push(
           <div
@@ -272,71 +278,11 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
         continue;
       }
 
-      let tabCount = 0;
-      let cleanLine = rawLine;
-      while (cleanLine.startsWith('\t')) {
-        tabCount++;
-        cleanLine = cleanLine.substring(1);
-      }
-      if (tabCount === 0 && cleanLine.startsWith('    ')) {
-        tabCount = 1;
-        cleanLine = cleanLine.substring(4);
-      } else if (tabCount === 0 && cleanLine.startsWith('  ')) {
-        tabCount = 1;
-        cleanLine = cleanLine.substring(2);
-      }
+      const tabCount = line.tabCount;
+      const cleanLine = line.text;
+      const autoSubPrefix = line.number && !line.isClauseLine ? `${line.number}. ` : '';
 
-      cleanLine = cleanLine.trimStart();
-
-      const isExplicitlyUnnumbered = cleanLine.startsWith('~');
-      if (isExplicitlyUnnumbered) {
-        cleanLine = cleanLine.replace(/^~\s*/, '');
-      }
-
-      const hasPrefix = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/.test(cleanLine);
-      let autoSubPrefix = '';
-
-      if (!hasPrefix && !isExplicitlyUnnumbered && !disableAutoSubnumbers && !isMultiCol && (clauseNum || hasTitle)) {
-        if (hasTitle) {
-          const targetDepth = tabCount;
-          while (subCounters.length < targetDepth) {
-            subCounters.push(1);
-          }
-          if (subCounters.length <= targetDepth) {
-            subCounters.push(0);
-          }
-          subCounters.length = targetDepth + 1;
-          subCounters[targetDepth] += 1;
-
-          const subNumStr = subCounters.join('.');
-          if (clauseNum) {
-            autoSubPrefix = `${clauseNum}.${subNumStr}. `;
-          } else {
-            autoSubPrefix = `${subNumStr}. `;
-          }
-        } else {
-          if (idx > 0 || tabCount > 0) {
-            const targetDepth = tabCount > 0 ? tabCount - 1 : 0;
-            while (subCounters.length < targetDepth) {
-              subCounters.push(1);
-            }
-            if (subCounters.length <= targetDepth) {
-              subCounters.push(0);
-            }
-            subCounters.length = targetDepth + 1;
-            subCounters[targetDepth] += 1;
-
-            const subNumStr = subCounters.join('.');
-            if (clauseNum) {
-              autoSubPrefix = `${clauseNum}.${subNumStr}. `;
-            } else {
-              autoSubPrefix = `${subNumStr}. `;
-            }
-          }
-        }
-      }
-
-      const renderPrimaryPrefix = idx === 0 && colIdx === 0 && prefix && !isExplicitlyUnnumbered && !isMultiCol;
+      const renderPrimaryPrefix = line.isClauseLine && colIdx === 0 && prefix && !isMultiCol;
       const totalIndent = (clauseLevel || 0) + tabCount;
       const levelClass = totalIndent > 0 ? `level-${Math.min(totalIndent, 4)}` : 'level-0';
 
@@ -393,7 +339,9 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
     !hasTitle &&
     !prefix &&
     !processedText.startsWith('~') &&
-    !isPipeTableLine(processedText)
+    !isPipeTableLine(processedText) &&
+    // a ClauseBuddy marker / number ("* x", "1. x") is rendered like in Word, not as raw text
+    !numberClauseLines(processedText, { clauseNum: clauseNum || '', hasTitle: false }).some((l) => l.parsed)
   ) {
     return <>{renderTextSegment(processedText)}</>;
   }
