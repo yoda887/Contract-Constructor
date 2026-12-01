@@ -419,3 +419,26 @@ describe('useContractManager: clause library', () => {
     expect(result.current.toastMessage).toMatch(/перемещён в корзину/);
   });
 });
+
+describe('useContractManager: editing contract-bound variables in the text', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('updates party requisites and keeps the value in the contract variables', async () => {
+    const { result } = renderHook(() => useContractManager(true, true));
+    await advance();
+    act(() => result.current.handleVariableChange('[Адрес стороны А]', 'г. Киев, ул. Новая, 1'));
+    act(() => result.current.handleVariableChange('Сторона 2', 'ТОВ Бета'));
+    act(() => result.current.handleVariableChange('Номер договора', '15'));
+    expect(result.current.document.partyA.address).toBe('г. Киев, ул. Новая, 1');
+    expect(result.current.document.partyB.name).toBe('ТОВ Бета');
+    expect(result.current.document.number).toBe('15');
+    expect(result.current.document.customVariables['Адрес стороны А']).toBe('г. Киев, ул. Новая, 1');
+  });
+});
+
