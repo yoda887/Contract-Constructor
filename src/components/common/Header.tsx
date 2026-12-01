@@ -31,6 +31,7 @@ const SAVE_STATUS_VIEW: Record<ContractSaveStatus, { label: string; dot: string;
   saving: { label: 'Сохранение…', dot: 'bg-blue-400', text: 'text-blue-200' },
   saved: { label: 'Сохранено в облаке', dot: 'bg-emerald-500', text: 'text-slate-200' },
   error: { label: 'Ошибка сохранения — повторить', dot: 'bg-rose-500', text: 'text-rose-200' },
+  conflict: { label: 'Конфликт версий — нужно решение', dot: 'bg-orange-500', text: 'text-orange-200' },
   readonly: { label: 'Только просмотр', dot: 'bg-slate-500', text: 'text-slate-300' },
 };
 
@@ -42,6 +43,8 @@ const SaveStatusIcon: React.FC<{ status: ContractSaveStatus }> = ({ status }) =>
       return <CloudCheck className="w-3.5 h-3.5 text-emerald-400" />;
     case 'error':
       return <CloudOff className="w-3.5 h-3.5 text-rose-400" />;
+    case 'conflict':
+      return <CloudOff className="w-3.5 h-3.5 text-orange-400" />;
     case 'readonly':
       return <Lock className="w-3.5 h-3.5 text-slate-400" />;
     default:

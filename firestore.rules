@@ -203,13 +203,71 @@ service cloud.firestore {
         data.deleted == false;
     }
 
+    // ---- Shared bookkeeping for /templates and /contracts -------------------
+    // rev / updatedAt / soft-delete fields are optional so that older clients
+    // (and bots that do not know about them) keep working. The web app always sends them.
+    function bookkeepingFieldsValid(data) {
+      return (!('rev' in data) || (data.rev is int && data.rev >= 1)) &&
+        optNullStr(data, 'updatedBy', 200) &&
+        optBool(data, 'deleted') &&
+        optNullTimestamp(data, 'deletedAt') &&
+        optNullStr(data, 'deletedBy', 200) &&
+        (!('deleted' in data) || data.deleted == false || data.deletedAt is timestamp);
+    }
+
+    // Optimistic concurrency: when rev is sent it must be existing.rev + 1
+    // (or 1 for documents created before rev existed).
+    function revOk(isUpdate) {
+      return !('rev' in incoming()) ||
+        (!isUpdate && incoming().rev == 1) ||
+        (isUpdate && !('rev' in existing()) && incoming().rev == 1) ||
+        (isUpdate && nextRev());
+    }
+
+    // updatedAt, when present, must be the server time (or unchanged on update).
+    function serverTimeOk(isUpdate) {
+      return !('updatedAt' in incoming()) ||
+        incoming().updatedAt == request.time ||
+        (isUpdate && ('updatedAt' in existing()) && incoming().updatedAt == existing().updatedAt);
+    }
+
+    // Moving to the trash must stamp deletedAt with the server time, so the
+    // 30-day purge protection cannot be bypassed with a back-dated deletedAt.
+    function deletedAtOk(isUpdate) {
+      return !('deleted' in incoming()) || incoming().deleted == false ||
+        incoming().deletedAt == request.time ||
+        (isUpdate && ('deleted' in existing()) && existing().deleted == true &&
+          incoming().deletedAt == existing().deletedAt);
+    }
+
+    function bookkeepingOk(isUpdate) {
+      return revOk(isUpdate) && serverTimeOk(isUpdate) && deletedAtOk(isUpdate);
+    }
+
+    function templateKeys() {
+      return [
+        'id', 'name', 'description', 'category',
+        'partyARole', 'partyBRole', 'clauseIds', 'clauses',
+        'questionnaire', 'defaultAnswers', 'customVariables',
+        'rev', 'updatedAt', 'updatedBy', 'deleted', 'deletedAt', 'deletedBy'
+      ];
+    }
+
+    function contractKeys() {
+      return [
+        'id', 'title', 'number', 'date', 'city',
+        'partyA', 'partyB', 'clauses', 'customVariables',
+        'bilingual', 'includeTitleInClause', 'includeNumbering',
+        'bulletFormat', 'questionnaire', 'printTitle',
+        'showSystemPreamble', 'repeatingLists',
+        'templateId', 'qaAnswers',
+        'rev', 'updatedAt', 'updatedBy', 'deleted', 'deletedAt', 'deletedBy'
+      ];
+    }
+
     function isValidTemplate(data, templateId) {
       return data.keys().hasAll(['id', 'name', 'category']) &&
-        data.keys().hasOnly([
-          'id', 'name', 'description', 'category',
-          'partyARole', 'partyBRole', 'clauseIds', 'clauses',
-          'questionnaire', 'defaultAnswers', 'customVariables'
-        ]) &&
+        data.keys().hasOnly(templateKeys()) &&
         isValidId(data.id) &&
         data.id == templateId &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 500 &&
@@ -221,19 +279,13 @@ service cloud.firestore {
         optMapList(data, 'clauses', 500) &&
         optMapList(data, 'questionnaire', 200) &&
         optMap(data, 'defaultAnswers') &&
-        optMap(data, 'customVariables');
+        optMap(data, 'customVariables') &&
+        bookkeepingFieldsValid(data);
     }
 
     function isValidContract(data, contractId) {
       return data.keys().hasAll(['id', 'title']) &&
-        data.keys().hasOnly([
-          'id', 'title', 'number', 'date', 'city',
-          'partyA', 'partyB', 'clauses', 'customVariables',
-          'bilingual', 'includeTitleInClause', 'includeNumbering',
-          'bulletFormat', 'questionnaire', 'printTitle',
-          'showSystemPreamble', 'repeatingLists',
-          'templateId', 'qaAnswers', 'updatedAt', 'updatedBy'
-        ]) &&
+        data.keys().hasOnly(contractKeys()) &&
         isValidId(data.id) &&
         data.id == contractId &&
         data.title is string && data.title.size() >= 1 && data.title.size() <= 1000 &&
@@ -254,15 +306,7 @@ service cloud.firestore {
         optMap(data, 'repeatingLists') &&
         optNullStr(data, 'templateId', 128) &&
         optMap(data, 'qaAnswers') &&
-        optNullStr(data, 'updatedBy', 200);
-    }
-
-    // updatedAt on contracts is optional (older clients/bots may omit it),
-    // but when present it must be the server time — or unchanged on update.
-    function contractUpdatedAtOk(isUpdate) {
-      return !('updatedAt' in incoming()) ||
-        incoming().updatedAt == request.time ||
-        (isUpdate && ('updatedAt' in existing()) && incoming().updatedAt == existing().updatedAt);
+        bookkeepingFieldsValid(data);
     }
 
     function isValidApiAccess(data, clientUid) {
@@ -373,23 +417,22 @@ service cloud.firestore {
 
       allow create: if isSignedIn() &&
         isValidId(templateId) &&
+        canWriteWorkspace() &&
         isValidTemplate(incoming(), templateId) &&
-        canWriteWorkspace();
+        bookkeepingOk(false);
 
       allow update: if isSignedIn() &&
         isValidId(templateId) &&
+        canWriteWorkspace() &&
         isValidTemplate(incoming(), templateId) &&
         incoming().id == existing().id &&
-        canWriteWorkspace() && (
-          isOwnerAdmin() ||
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'name', 'description', 'category',
-            'partyARole', 'partyBRole', 'clauseIds', 'clauses',
-            'questionnaire', 'defaultAnswers', 'customVariables'
-          ])
-        );
+        bookkeepingOk(true);
 
-      allow delete: if isSignedIn() && isValidId(templateId) && canWriteWorkspace();
+      // Physical delete only after 30 days in the trash (soft delete first)
+      allow delete: if isSignedIn() &&
+        isValidId(templateId) &&
+        canWriteWorkspace() &&
+        purgeable();
     }
 
     // =========================================================================
@@ -401,28 +444,22 @@ service cloud.firestore {
 
       allow create: if isSignedIn() &&
         isValidId(contractId) &&
+        canWriteWorkspace() &&
         isValidContract(incoming(), contractId) &&
-        contractUpdatedAtOk(false) &&
-        canWriteWorkspace();
+        bookkeepingOk(false);
 
       allow update: if isSignedIn() &&
         isValidId(contractId) &&
+        canWriteWorkspace() &&
         isValidContract(incoming(), contractId) &&
-        contractUpdatedAtOk(true) &&
         incoming().id == existing().id &&
-        canWriteWorkspace() && (
-          isOwnerAdmin() ||
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'title', 'number', 'date', 'city',
-            'partyA', 'partyB', 'clauses', 'customVariables',
-            'bilingual', 'includeTitleInClause', 'includeNumbering',
-            'bulletFormat', 'questionnaire', 'printTitle',
-            'showSystemPreamble', 'repeatingLists',
-            'templateId', 'qaAnswers', 'updatedAt', 'updatedBy'
-          ])
-        );
+        bookkeepingOk(true);
 
-      allow delete: if isSignedIn() && isValidId(contractId) && canWriteWorkspace();
+      // Physical delete only after 30 days in the trash (soft delete first)
+      allow delete: if isSignedIn() &&
+        isValidId(contractId) &&
+        canWriteWorkspace() &&
+        purgeable();
     }
 
     // =========================================================================

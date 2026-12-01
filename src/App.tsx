@@ -19,6 +19,7 @@ import { ConflictModal } from './components/modals/ConflictModal';
 import { TrashModal } from './components/modals/TrashModal';
 import { MigrationModal } from './components/modals/MigrationModal';
 import { ContractsModal } from './components/modals/ContractsModal';
+import { ContractConflictBanner } from './components/common/ContractConflictBanner';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { useAuth } from './contexts/AuthContext';
 import { Clause, SampleTemplate } from './types';
@@ -103,7 +104,14 @@ export default function App() {
     handleOpenContract,
     handleNewContract,
     handleDeleteContract,
-    handleRetrySave
+    handleRetrySave,
+    deletedContracts,
+    deletedTemplates,
+    contractConflict,
+    handleContractConflictTakeRemote,
+    handleContractConflictOverwrite,
+    handleContractConflictSaveCopy,
+    handleRestoreTrashDocument
   } = useContractManager(isAuthReady && isAuthorized, canWrite);
 
   // Modals visibility state
@@ -369,6 +377,15 @@ export default function App() {
         onOpenContractsModal={() => setShowContractsModal(true)}
       />
 
+      {contractConflict && (
+        <ContractConflictBanner
+          conflict={contractConflict}
+          onTakeRemote={handleContractConflictTakeRemote}
+          onOverwrite={handleContractConflictOverwrite}
+          onSaveCopy={handleContractConflictSaveCopy}
+        />
+      )}
+
       {schemaWarning && (
         <div className="bg-amber-500 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 shrink-0">
           <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -530,7 +547,7 @@ export default function App() {
                     <ClauseLibrary
                       clauses={clauses}
                       folders={folders}
-                      trashCount={deletedFolders.length + deletedClauses.length}
+                      trashCount={deletedFolders.length + deletedClauses.length + deletedTemplates.length + deletedContracts.length}
                       documentClauseIds={documentClauseIds}
                       selectedCategory={selectedCategory}
                       onSelectCategory={setSelectedCategory}
@@ -708,6 +725,11 @@ export default function App() {
         onOpenContract={handleOpenContract}
         onNewContract={handleNewContract}
         onDeleteContract={handleDeleteContract}
+        trashCount={deletedContracts.length}
+        onOpenTrash={() => {
+          setShowContractsModal(false);
+          setShowTrashModal(true);
+        }}
       />
 
       <TrashModal
@@ -718,6 +740,9 @@ export default function App() {
         onRestoreGroup={handleRestoreTrashGroup}
         onPurgeItem={handlePurgeTrashItem}
         onPurgeAllExpired={handlePurgeAllExpired}
+        deletedTemplates={deletedTemplates}
+        deletedContracts={deletedContracts}
+        onRestoreDocument={handleRestoreTrashDocument}
       />
 
       <ConflictModal
