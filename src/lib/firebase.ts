@@ -1,5 +1,13 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import {
+  getAuth,
+  initializeAuth,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  inMemoryPersistence,
+  browserPopupRedirectResolver,
+  type Auth,
+} from "firebase/auth";
 import { initializeFirestore, getFirestore, doc, getDocFromServer } from "firebase/firestore";
 import firebaseConfigData from "../../firebase-applet-config.json";
 
@@ -28,8 +36,19 @@ try {
   firestoreDb = getFirestore(app, databaseId);
 }
 
+let firebaseAuth: Auth;
+try {
+  // Avoid IndexedDBLocalPersistence which throws "Database is closing/hidden" in backgrounded/iframe tabs
+  firebaseAuth = initializeAuth(app, {
+    persistence: [browserLocalPersistence, browserSessionPersistence, inMemoryPersistence],
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
+} catch {
+  firebaseAuth = getAuth(app);
+}
+
 export const db = firestoreDb;
-export const auth = getAuth(app);
+export const auth = firebaseAuth;
 
 // Validate connection to Firestore on startup
 async function testConnection() {
