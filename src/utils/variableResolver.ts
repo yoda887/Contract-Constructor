@@ -1,5 +1,6 @@
 import { ContractDocument, Clause } from '../types';
 import { getHierarchicalNumber, extractClauseSubItems, isClauseTitleVisible } from './numbering';
+import { evaluateConditionString } from './conditionParser';
 
 export interface ClauseReferenceResult {
   found: boolean;
@@ -478,134 +479,58 @@ export function resolveVariableValue(
 /**
  * Helper to evaluate a condition expression string, e.g. "[АВАНС] == '30%'", "[СУММА] > 100000", or "[АВАНС]"
  */
+/**
+ * Clause9 @assigned(name): true if the variable, concept field (seller^company-name)
+ * or repeating list has a value.
+ */
+function isVariableAssigned(
+  varName: string,
+  customVariables: Record<string, string>,
+  doc?: ContractDocument
+): boolean {
+  const resolved = resolveVariableValue(varName, customVariables, doc);
+  if (resolved !== undefined && resolved !== '') {
+    return true;
+  }
+
+  // Check if it's a concept property (e.g. seller^company-name or buyer^first-name)
+  if (doc) {
+    const lowerVar = varName.toLowerCase();
+    if (lowerVar.includes('seller') || lowerVar.includes('partya') || lowerVar.includes('сторона а') || lowerVar.includes('сторонаа')) {
+      const field = varName.split('^')[1] || varName.split('.')[1] || 'name';
+      const val = (doc.partyA as any)?.[field] || (field === 'name' ? doc.partyA?.name : '');
+      if (val && val.trim() !== '') return true;
+    }
+    if (lowerVar.includes('buyer') || lowerVar.includes('partyb') || lowerVar.includes('сторона б') || lowerVar.includes('сторонаб')) {
+      const field = varName.split('^')[1] || varName.split('.')[1] || 'name';
+      const val = (doc.partyB as any)?.[field] || (field === 'name' ? doc.partyB?.name : '');
+      if (val && val.trim() !== '') return true;
+    }
+    // Also check repeating list variables if they exist in doc
+    if (doc.repeatingLists?.[varName] && doc.repeatingLists[varName].length > 0) {
+      return true;
+    }
+    if (doc.repeatingLists?.[`#${varName}`] && doc.repeatingLists[`#${varName}`].length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Evaluates a clause condition such as
+ *   [Тип оплаты] == 'Предоплата' && ([Сумма] > 1000 || !@assigned([Гарант]))
+ * See utils/conditionParser.ts for the full grammar.
+ */
 export function evaluateConditionExpression(
   exprStr: string,
   customVariables: Record<string, string>,
   doc?: ContractDocument
 ): boolean {
-  if (!exprStr) return false;
-  const trimmed = exprStr.trim();
-  if (!trimmed) return false;
-
-  // Support compound OR (||) and AND (&&) conditions (e.g. from XML <condition> imports)
-  if (trimmed.includes('||')) {
-    return trimmed.split('||').some(part => evaluateConditionExpression(part, customVariables, doc));
-  }
-  if (trimmed.includes('&&')) {
-    return trimmed.split('&&').every(part => evaluateConditionExpression(part, customVariables, doc));
-  }
-  
-  // Support Clause9 @assigned(...) function
-  const isAssignedMatch = trimmed.match(/^@assigned\(([^)]+)\)$/i);
-  if (isAssignedMatch) {
-    let varName = isAssignedMatch[1].trim();
-    if (varName.startsWith('[') && varName.endsWith(']')) {
-      varName = varName.slice(1, -1);
-    }
-    if (varName.startsWith('#')) {
-      varName = varName.slice(1);
-    }
-
-    // Resolve value from variables
-    const resolved = resolveVariableValue(varName, customVariables, doc);
-    if (resolved !== undefined && resolved !== '') {
-      return true;
-    }
-
-    // Check if it's a concept property (e.g. seller^company-name or buyer^first-name)
-    if (doc) {
-      const lowerVar = varName.toLowerCase();
-      if (lowerVar.includes('seller') || lowerVar.includes('partya') || lowerVar.includes('сторона а') || lowerVar.includes('сторонаа')) {
-        const field = varName.split('^')[1] || varName.split('.')[1] || 'name';
-        const val = (doc.partyA as any)?.[field] || (field === 'name' ? doc.partyA?.name : '');
-        if (val && val.trim() !== '') return true;
-      }
-      if (lowerVar.includes('buyer') || lowerVar.includes('partyb') || lowerVar.includes('сторона б') || lowerVar.includes('сторонаб')) {
-        const field = varName.split('^')[1] || varName.split('.')[1] || 'name';
-        const val = (doc.partyB as any)?.[field] || (field === 'name' ? doc.partyB?.name : '');
-        if (val && val.trim() !== '') return true;
-      }
-      // Also check repeating list variables if they exist in doc
-      if (doc.repeatingLists?.[varName] && doc.repeatingLists[varName].length > 0) {
-        return true;
-      }
-      if (doc.repeatingLists?.[`#${varName}`] && doc.repeatingLists[`#${varName}`].length > 0) {
-        return true;
-      }
-    }
-    return false;
-  }
-  
-  // Match binary expression: [VAR] (==|!=|>=|<=|>|<) 'VALUE' or "VALUE" or NUMBER or [OTHER_VAR]
-  const binaryMatch = trimmed.match(/^\[([^\]]+)\]\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
-  
-  if (binaryMatch) {
-    const varName = binaryMatch[1];
-    const op = binaryMatch[2];
-    let rightValStr = binaryMatch[3].trim();
-
-    // Strip quotes if present
-    if ((rightValStr.startsWith("'") && rightValStr.endsWith("'")) || (rightValStr.startsWith('"') && rightValStr.endsWith('"'))) {
-      rightValStr = rightValStr.slice(1, -1);
-    } else if (rightValStr.startsWith('[') && rightValStr.endsWith(']')) {
-      const otherVar = rightValStr.slice(1, -1);
-      rightValStr = resolveVariableValue(otherVar, customVariables, doc) || '';
-    }
-
-    const leftVal = resolveVariableValue(varName, customVariables, doc) || '';
-
-    // Numeric comparison if both look like numbers
-    const numLeft = parseFloat(leftVal.toString().replace(/\s/g, '').replace(',', '.'));
-    const numRight = parseFloat(rightValStr.replace(/\s/g, '').replace(',', '.'));
-
-    if (!isNaN(numLeft) && !isNaN(numRight)) {
-      switch (op) {
-        case '==': return numLeft === numRight;
-        case '!=': return numLeft !== numRight;
-        case '>': return numLeft > numRight;
-        case '<': return numLeft < numRight;
-        case '>=': return numLeft >= numRight;
-        case '<=': return numLeft <= numRight;
-      }
-    }
-
-    // String comparison (case insensitive)
-    const strLeft = leftVal.toString().trim().toLowerCase();
-    const strRight = rightValStr.toString().trim().toLowerCase();
-
-    // Special boolean mapping ("true" / "да" / "1")
-    const isBoolTrue = (s: string) => ['true', 'да', '1', 'yes'].includes(s);
-    const isBoolFalse = (s: string) => ['false', 'нет', '0', 'no', ''].includes(s);
-
-    if ((isBoolTrue(strLeft) || isBoolFalse(strLeft)) && (isBoolTrue(strRight) || isBoolFalse(strRight))) {
-      const boolLeft = isBoolTrue(strLeft);
-      const boolRight = isBoolTrue(strRight);
-      return op === '==' ? boolLeft === boolRight : boolLeft !== boolRight;
-    }
-
-    switch (op) {
-      case '==': return strLeft === strRight;
-      case '!=': return strLeft !== strRight;
-      case '>': return strLeft > strRight;
-      case '<': return strLeft < strRight;
-      case '>=': return strLeft >= strRight;
-      case '<=': return strLeft <= strRight;
-      default: return false;
-    }
-  }
-
-  // Single variable presence check: [VAR]
-  const singleVarMatch = trimmed.match(/^\[([^\]]+)\]$/);
-  if (singleVarMatch) {
-    const val = resolveVariableValue(singleVarMatch[1], customVariables, doc) || '';
-    const lower = val.toString().trim().toLowerCase();
-    return lower !== '' && lower !== 'false' && lower !== 'нет' && lower !== '0';
-  }
-
-  // Fallback direct key check
-  const val = resolveVariableValue(trimmed, customVariables, doc) || '';
-  const lower = val.toString().trim().toLowerCase();
-  return lower !== '' && lower !== 'false' && lower !== 'нет' && lower !== '0';
+  return evaluateConditionString(exprStr, {
+    resolve: (name) => resolveVariableValue(name, customVariables, doc),
+    isAssigned: (name) => isVariableAssigned(name, customVariables, doc),
+  });
 }
 
 /**
