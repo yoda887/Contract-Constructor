@@ -1,5 +1,6 @@
 import React from 'react';
 import { blocks, parseLine, scanBrackets, placeholderLabel, ParsedTable, contractLineNumber } from '../../utils/clauseSyntax';
+import { highlightMatches } from '../../utils/highlightMatches';
 
 /**
  * Текст пункта так же, как в карточке Word-надстройки (template.html, formatBody):
@@ -24,28 +25,6 @@ export interface ClauseBodyViewProps {
   className?: string;
 }
 
-function withHighlight(text: string, re: RegExp | null | undefined, key: string): React.ReactNode {
-  if (!re || !text) return text;
-  const out: React.ReactNode[] = [];
-  let last = 0;
-  re.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  let i = 0;
-  while ((m = re.exec(text)) !== null) {
-    if (m.index > last) out.push(text.substring(last, m.index));
-    out.push(
-      <span key={`${key}-h${i++}`} className="cb-hit">
-        {m[0]}
-      </span>
-    );
-    last = m.index + m[0].length;
-    if (!m[0].length) re.lastIndex++;
-  }
-  if (!out.length) return text;
-  if (last < text.length) out.push(text.substring(last));
-  return out;
-}
-
 /** <b> <i> <u> <sup> -> элементы; остальное — текст. */
 function formatTags(text: string, re: RegExp | null | undefined, key: string): React.ReactNode[] {
   const parts = text.split(/(<\/?(?:b|i|u|sup)>)/gi);
@@ -58,7 +37,7 @@ function formatTags(text: string, re: RegExp | null | undefined, key: string): R
       (st as Record<string, boolean>)[tag[2].toLowerCase()] = !tag[1];
       return;
     }
-    let node: React.ReactNode = withHighlight(part, re, `${key}-${idx}`);
+    let node: React.ReactNode = highlightMatches(part, re, `${key}-${idx}`);
     if (st.sup) node = <sup>{node}</sup>;
     if (st.u) node = <u>{node}</u>;
     if (st.i) node = <i>{node}</i>;
@@ -110,7 +89,7 @@ export function renderInline(
     }
     out.push(
       <span key={k} className="cb-placeholder">
-        {withHighlight(placeholderLabel(w), opts.highlight, k)}
+        {highlightMatches(placeholderLabel(w), opts.highlight, k)}
       </span>
     );
   });

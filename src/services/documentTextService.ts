@@ -1,6 +1,7 @@
 import { ContractDocument } from '../types';
 import { resolveDocumentText } from '../utils/variableResolver';
 import { getHierarchicalNumber, getClauseTitle, formatContentWithSubnumbers } from '../utils/numbering';
+import { downloadUrl } from '../utils/download';
 
 /**
  * Lightweight document actions (JSON download, plain text, clipboard, print).
@@ -12,12 +13,7 @@ export function exportDocumentToJson(doc: ContractDocument) {
   const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
     JSON.stringify(doc, null, 2)
   )}`;
-  const downloadAnchor = document.createElement('a');
-  downloadAnchor.setAttribute('href', jsonString);
-  downloadAnchor.setAttribute('download', `${doc.title.replace(/\s+/g, '_')}.json`);
-  document.body.appendChild(downloadAnchor);
-  downloadAnchor.click();
-  downloadAnchor.remove();
+  downloadUrl(jsonString, `${doc.title.replace(/\s+/g, '_')}.json`);
 }
 
 export function generateFullText(doc: ContractDocument): string {

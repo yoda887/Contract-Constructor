@@ -10,6 +10,7 @@ import {
   DocxImportResult, 
   ParsedClauseDraft 
 } from '../../services/docxImportService';
+import { useFileDrop } from '../../hooks/ui/useFileDrop';
 
 interface DocxImportModalProps {
   isOpen: boolean;
@@ -26,7 +27,6 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
   onApplyToDocument,
   showToast
 }) => {
-  const [isDragging, setIsDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [importResult, setImportResult] = useState<DocxImportResult | null>(null);
@@ -41,6 +41,8 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
   const [editClauseContent, setEditClauseContent] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // The file is processed by handleProcessFile below (defined after the isOpen guard)
+  const { isDragging, handleFileChange, handleDrop, handleDragOver, handleDragLeave } = useFileDrop((file) => handleProcessFile(file));
 
   if (!isOpen) return null;
 
@@ -73,31 +75,6 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
       setError(err?.message || 'Ошибка при разборе файла .docx. Убедитесь, что файл не поврежден.');
       setIsLoading(false);
     }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      handleProcessFile(file);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      handleProcessFile(file);
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = () => {
-    setIsDragging(false);
   };
 
   const handleReset = () => {

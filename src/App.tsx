@@ -18,6 +18,7 @@ import { LoginScreen } from './components/auth/LoginScreen';
 import { useAuth } from './contexts/AuthContext';
 import { Clause, SampleTemplate } from './types';
 import { ModalLoading } from './components/common/ModalLoading';
+import { downloadBlob } from './utils/download';
 
 // Modals that are opened rarely (or pull heavy libraries such as mammoth for DOCX import)
 // are loaded on first open instead of being part of the main bundle.
@@ -242,15 +243,7 @@ export default function App() {
     try {
       const { exportClausesToXml } = await import('./services/xmlImportService');
       const xml = exportClausesToXml(folders, clauses, { rootName: 'Boiler Plate' });
-      const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = window.document.createElement('a');
-      a.href = url;
-      a.download = 'clauses.xml';
-      window.document.body.appendChild(a);
-      a.click();
-      window.document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      downloadBlob(new Blob([xml], { type: 'application/xml;charset=utf-8' }), 'clauses.xml');
       showToast(`Экспортировано ${clauses.length} клауз в clauses.xml`);
     } catch (err) {
       console.error('XML Export Error:', err);

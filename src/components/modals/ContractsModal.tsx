@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { X, FolderOpen, Plus, Trash2, Search, FileText, CheckCircle2 } from 'lucide-react';
 import { ContractSummary } from '../../types';
+import { formatDateTimeRu } from '../../utils/dates';
 
 interface ContractsModalProps {
   isOpen: boolean;
@@ -13,17 +14,6 @@ interface ContractsModalProps {
   onDeleteContract: (id: string) => void | Promise<void>;
   trashCount?: number;
   onOpenTrash?: () => void;
-}
-
-function formatUpdatedAt(ms: number | null): string {
-  if (!ms) return '—';
-  return new Date(ms).toLocaleString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 export const ContractsModal: React.FC<ContractsModalProps> = ({
@@ -135,7 +125,7 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
                       {[c.number && `№ ${c.number}`, c.date, parties].filter(Boolean).join(' · ') || 'Без реквизитов'}
                     </p>
                     <p className="text-[10px] text-slate-400 mt-0.5">
-                      Изменён {formatUpdatedAt(c.updatedAtMs)}
+                      Изменён {formatDateTimeRu(c.updatedAtMs)}
                       {c.updatedBy && ` · ${c.updatedBy.replace(/^web:/, '')}`}
                     </p>
                   </button>

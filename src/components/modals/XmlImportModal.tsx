@@ -7,6 +7,7 @@ import {
 import { Clause, FolderNode } from '../../types';
 import { parseClausesXml, XmlParseResult } from '../../services/xmlImportService';
 import { batchImportClausesAndFolders } from '../../services/firebaseService';
+import { useFileDrop } from '../../hooks/ui/useFileDrop';
 
 interface XmlImportModalProps {
   isOpen: boolean;
@@ -21,7 +22,6 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
   onImportSuccess,
   showToast
 }) => {
-  const [isDragging, setIsDragging] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState<{ current: number; total: number }>({ current: 0, total: 0 });
@@ -30,6 +30,8 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
   const [fileName, setFileName] = useState<string>('');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // The file is processed by handleProcessFile below (defined after the isOpen guard)
+  const { isDragging, handleFileChange, handleDrop, handleDragOver, handleDragLeave } = useFileDrop((file) => handleProcessFile(file));
 
   if (!isOpen) return null;
 
@@ -71,31 +73,6 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
     };
 
     reader.readAsText(file);
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      handleProcessFile(file);
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file) {
-      handleProcessFile(file);
-    }
-  };
-
-  const handleDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(true);
-  };
-
-  const handleDragLeave = () => {
-    setIsDragging(false);
   };
 
   const handleExecuteImport = async () => {

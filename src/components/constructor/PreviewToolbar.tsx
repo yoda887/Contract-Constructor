@@ -1,8 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { LayoutTemplate, Trash2, FileEdit, Plus, Copy, Download, Printer, ChevronDown, ArrowUp, ArrowDown, ArrowUpToLine, ArrowDownToLine, Save, FolderOpen, FolderPlus, FileDown, FileUp, ListChecks } from 'lucide-react';
+import { LayoutTemplate, Trash2, FileEdit, Plus, Copy, Download, Printer, ChevronDown, Save, FolderOpen, FolderPlus, FileDown, FileUp, ListChecks } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SampleTemplate, ContractDocument, Clause } from '../../types';
 import { exportDocumentToJson, copyDocumentToClipboard, printDocument } from '../../services/documentTextService';
+import { InsertPositionMenu } from '../common/InsertPositionMenu';
+import { useClickOutside } from '../../hooks/ui/useClickOutside';
 
 // DOCX export pulls in the heavy `docx` + `jszip` libraries (~450 KB), so it is
 // loaded on demand: on hover over the export button, or at the latest on click.
@@ -52,15 +54,12 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
 
   const hasClauses = document.clauses.length > 0;
 
+  useClickOutside(popoverRef, () => setShowPopover(false));
+  // The DOCX menu closes on any mousedown (its items act on click)
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setShowPopover(false);
-      }
-      setShowDocxMenu(false);
-    };
-    window.document.addEventListener('mousedown', handleClickOutside);
-    return () => window.document.removeEventListener('mousedown', handleClickOutside);
+    const closeDocxMenu = () => setShowDocxMenu(false);
+    window.document.addEventListener('mousedown', closeDocxMenu);
+    return () => window.document.removeEventListener('mousedown', closeDocxMenu);
   }, []);
   const handleCopy = async () => {
     await copyDocumentToClipboard(document);
@@ -179,85 +178,17 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
                 {(hasClauses || selectedClause) && <ChevronDown className="w-3 h-3 ml-0.5 text-blue-200 shrink-0" />}
               </button>
 
-              <AnimatePresence>
-                {showPopover && (hasClauses || selectedClause) && (
-                  <motion.div
-                    key="preview-toolbar-popover"
-                    initial={{ opacity: 0, scale: 0.95, y: -4 }}
-                    animate={{ opacity: 1, scale: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.95, y: -4 }}
-                    transition={{ duration: 0.12 }}
-                    className="absolute top-full left-0 mt-1 z-50 w-56 bg-white rounded-xl shadow-xl border border-slate-200/90 p-1.5 text-xs text-slate-800 font-ui-sans"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {selectedClause ? (
-                      <>
-                        <div className="px-2.5 py-1.5 bg-blue-50/90 rounded-lg border border-blue-100 mb-1">
-                          <div className="text-[10px] font-bold text-blue-900 truncate">
-                            {selectedClauseNumber ? `Выделен пункт № ${selectedClauseNumber}` : 'Выделен пункт'}
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowPopover(false);
-                            onAddClause('above', selectedClause.id);
-                          }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs whitespace-nowrap"
-                        >
-                          <ArrowUp className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                          <span>Выше пункта № {selectedClauseNumber || ''}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowPopover(false);
-                            onAddClause('below', selectedClause.id);
-                          }}
-                          className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-blue-50 hover:text-blue-700 flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs whitespace-nowrap"
-                        >
-                          <ArrowDown className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                          <span>Ниже пункта № {selectedClauseNumber || ''}</span>
-                        </button>
-
-                        <div className="h-px bg-slate-100 my-1" />
-                      </>
-                    ) : (
-                      <div className="px-2.5 py-1.5 bg-slate-50 rounded-lg border border-slate-200 mb-1">
-                        <div className="text-[10px] font-bold text-slate-600 truncate">
-                          Выберите позицию в договоре
-                        </div>
-                      </div>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowPopover(false);
-                        onAddClause('start');
-                      }}
-                      className="w-full text-left px-2 py-1.5 rounded hover:bg-slate-100 hover:text-slate-900 flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs"
-                    >
-                      <ArrowUpToLine className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                      <span>В начало договора</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowPopover(false);
-                        onAddClause('end');
-                      }}
-                      className="w-full text-left px-2 py-1.5 rounded hover:bg-slate-100 hover:text-slate-900 flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs"
-                    >
-                      <ArrowDownToLine className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-                      <span>В конец договора</span>
-                    </button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <InsertPositionMenu
+                open={showPopover && Boolean(hasClauses || selectedClause)}
+                variant="toolbar"
+                motionKey="preview-toolbar-popover"
+                selectedClauseId={selectedClause?.id}
+                selectedClauseNumber={selectedClauseNumber}
+                onChoose={(position, relativeTo) => {
+                  setShowPopover(false);
+                  onAddClause(position, relativeTo);
+                }}
+              />
             </div>
           )}
 

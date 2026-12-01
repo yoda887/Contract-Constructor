@@ -1,5 +1,6 @@
 import { AttributeDef, Clause, FolderNode } from '../types';
 import { extractClauseVariablesFromText } from '../utils/clauseFields';
+import { escapeXml } from '../utils/xml';
 
 export interface XmlParseResult {
   rootName?: string;
@@ -40,17 +41,6 @@ function preserveMarkupText(text: string): string {
     .replace(/\r/g, '\n');
 }
 
-/**
- * Escapes special characters for XML text nodes and attributes.
- */
-function escapeXml(value: string): string {
-  return String(value ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
 
 /**
  * Extracts editable bracket fields excluding [ref:...] and [a|b] choice variants
@@ -181,36 +171,14 @@ function extractConditionsAndRules(element: Element): {
   function parseConditionNode(node: Element): string {
     const tagName = node.tagName.toLowerCase();
 
-    if (tagName === 'and' || tagName === 'all') {
-      const subExprs: string[] = [];
-      for (let i = 0; i < node.children.length; i++) {
-        const sub = parseConditionNode(node.children[i]);
-        if (sub) subExprs.push(sub);
-      }
+    // <and>/<all>, <or>/<any>, <not>: combine the conditions of the child tags
+    const childExprs = () => Array.from(node.children).map(parseConditionNode).filter(Boolean);
+    if (tagName === 'and' || tagName === 'all' || tagName === 'or' || tagName === 'any' || tagName === 'not') {
+      const subExprs = childExprs();
       if (subExprs.length > 0) {
-        return subExprs.length === 1 ? subExprs[0] : `(${subExprs.join(' && ')})`;
-      }
-    }
-
-    if (tagName === 'or' || tagName === 'any') {
-      const subExprs: string[] = [];
-      for (let i = 0; i < node.children.length; i++) {
-        const sub = parseConditionNode(node.children[i]);
-        if (sub) subExprs.push(sub);
-      }
-      if (subExprs.length > 0) {
-        return subExprs.length === 1 ? subExprs[0] : `(${subExprs.join(' || ')})`;
-      }
-    }
-
-    if (tagName === 'not') {
-      const subExprs: string[] = [];
-      for (let i = 0; i < node.children.length; i++) {
-        const sub = parseConditionNode(node.children[i]);
-        if (sub) subExprs.push(sub);
-      }
-      if (subExprs.length > 0) {
-        return `!(${subExprs.join(' && ')})`;
+        if (tagName === 'not') return `!(${subExprs.join(' && ')})`;
+        const op = tagName === 'or' || tagName === 'any' ? ' || ' : ' && ';
+        return subExprs.length === 1 ? subExprs[0] : `(${subExprs.join(op)})`;
       }
     }
 
