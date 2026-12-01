@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
 import { AlertTriangle, BookOpen, GitFork, Minimize2 } from 'lucide-react';
 import { useContractManager } from './hooks/useContractManager';
 import { Header } from './components/common/Header';
@@ -9,21 +9,25 @@ import { TemplateClauseEditor } from './components/constructor/TemplateClauseEdi
 import { PreviewToolbar } from './components/constructor/PreviewToolbar';
 import { ContractPaper } from './components/common/ContractPaper';
 import { QASurveyWizard } from './components/qa/QASurveyWizard';
-import { ClauseEditModal } from './components/modals/ClauseEditModal';
 import { TemplateManagerModal } from './components/modals/TemplateManagerModal';
 import { InsertClauseModal, InsertClauseSettings } from './components/modals/InsertClauseModal';
-import { DocxImportModal } from './components/modals/DocxImportModal';
-import { XmlImportModal } from './components/modals/XmlImportModal';
-import { ApiAccessModal } from './components/modals/ApiAccessModal';
 import { ConflictModal } from './components/modals/ConflictModal';
-import { TrashModal } from './components/modals/TrashModal';
-import { MigrationModal } from './components/modals/MigrationModal';
 import { ContractsModal } from './components/modals/ContractsModal';
 import { ContractConflictBanner } from './components/common/ContractConflictBanner';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { useAuth } from './contexts/AuthContext';
 import { Clause, SampleTemplate } from './types';
-import { exportClausesToXml } from './services/xmlImportService';
+import { ModalLoading } from './components/common/ModalLoading';
+
+// Modals that are opened rarely (or pull heavy libraries such as mammoth for DOCX import)
+// are loaded on first open instead of being part of the main bundle.
+const loadClauseEditModal = () => import('./components/modals/ClauseEditModal');
+const ClauseEditModal = lazy(() => loadClauseEditModal().then((m) => ({ default: m.ClauseEditModal })));
+const DocxImportModal = lazy(() => import('./components/modals/DocxImportModal').then((m) => ({ default: m.DocxImportModal })));
+const XmlImportModal = lazy(() => import('./components/modals/XmlImportModal').then((m) => ({ default: m.XmlImportModal })));
+const ApiAccessModal = lazy(() => import('./components/modals/ApiAccessModal').then((m) => ({ default: m.ApiAccessModal })));
+const MigrationModal = lazy(() => import('./components/modals/MigrationModal').then((m) => ({ default: m.MigrationModal })));
+const TrashModal = lazy(() => import('./components/modals/TrashModal').then((m) => ({ default: m.TrashModal })));
 
 export default function App() {
   const { user, isAuthReady, isOwnerAdmin, isAuthorized, accessRole, logout } = useAuth();
@@ -133,6 +137,16 @@ export default function App() {
   const [isDraggingSplitter, setIsDraggingSplitter] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
 
+  // The clause editor is opened often: fetch its chunk in the background once the app is idle,
+  // so the first "edit" click does not wait for the network.
+  useEffect(() => {
+    if (!isAuthorized) return;
+    const timer = window.setTimeout(() => {
+      void loadClauseEditModal().catch(() => {});
+    }, 3000);
+    return () => window.clearTimeout(timer);
+  }, [isAuthorized]);
+
   // Keyboard shortcut listener (Escape to exit Zen Mode)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -224,8 +238,9 @@ export default function App() {
   };
 
   // Export library clauses and folders to XML matching clauses.xml structure
-  const handleExportXml = () => {
+  const handleExportXml = async () => {
     try {
+      const { exportClausesToXml } = await import('./services/xmlImportService');
       const xml = exportClausesToXml(folders, clauses, { rootName: 'Boiler Plate' });
       const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -642,16 +657,20 @@ export default function App() {
       )}
 
       {/* MODALS & TOAST */}
-      <ClauseEditModal
-        isOpen={showEditModal}
-        onClose={() => setShowEditModal(false)}
-        clause={clauseToEdit}
-        folders={folders}
-        targetMode={editModalTarget}
-        documentClauses={document.clauses}
-        onSave={editModalTarget === 'document' ? handleSaveAdHocClause : handleSaveClauseToLibrary}
-        onSaveToLibrary={handleSaveClauseToLibrary}
-      />
+      {showEditModal && (
+        <Suspense fallback={<ModalLoading />}>
+          <ClauseEditModal
+            isOpen
+            onClose={() => setShowEditModal(false)}
+            clause={clauseToEdit}
+            folders={folders}
+            targetMode={editModalTarget}
+            documentClauses={document.clauses}
+            onSave={editModalTarget === 'document' ? handleSaveAdHocClause : handleSaveClauseToLibrary}
+            onSaveToLibrary={handleSaveClauseToLibrary}
+          />
+        </Suspense>
+      )}
 
       <TemplateManagerModal
         isOpen={showTemplateModal}
@@ -668,20 +687,28 @@ export default function App() {
         onOpenDocxImport={() => setShowDocxImportModal(true)}
       />
 
-      <DocxImportModal
-        isOpen={showDocxImportModal}
-        onClose={() => setShowDocxImportModal(false)}
-        onSaveAsTemplate={handleImportSaveAsTemplate}
-        onApplyToDocument={handleImportApplyToDocument}
-        folders={folders}
-        showToast={showToast}
-      />
+      {showDocxImportModal && (
+        <Suspense fallback={<ModalLoading />}>
+          <DocxImportModal
+            isOpen
+            onClose={() => setShowDocxImportModal(false)}
+            onSaveAsTemplate={handleImportSaveAsTemplate}
+            onApplyToDocument={handleImportApplyToDocument}
+            folders={folders}
+            showToast={showToast}
+          />
+        </Suspense>
+      )}
 
-      <XmlImportModal
-        isOpen={showXmlImportModal}
-        onClose={() => setShowXmlImportModal(false)}
-        showToast={showToast}
-      />
+      {showXmlImportModal && (
+        <Suspense fallback={<ModalLoading />}>
+          <XmlImportModal
+            isOpen
+            onClose={() => setShowXmlImportModal(false)}
+            showToast={showToast}
+          />
+        </Suspense>
+      )}
 
       <InsertClauseModal
         isOpen={showInsertClauseModal}
@@ -699,21 +726,25 @@ export default function App() {
         result={auditResult}
       />
 
-      {isOwnerAdmin && (
-        <ApiAccessModal
-          isOpen={showApiAccessModal}
-          onClose={() => setShowApiAccessModal(false)}
-          showToast={showToast}
-        />
+      {isOwnerAdmin && showApiAccessModal && (
+        <Suspense fallback={<ModalLoading />}>
+          <ApiAccessModal
+            isOpen
+            onClose={() => setShowApiAccessModal(false)}
+            showToast={showToast}
+          />
+        </Suspense>
       )}
 
-      {isOwnerAdmin && (
-        <MigrationModal
-          isOpen={showMigrationModal}
-          onClose={() => setShowMigrationModal(false)}
-          onExportXml={handleExportXml}
-          showToast={showToast}
-        />
+      {isOwnerAdmin && showMigrationModal && (
+        <Suspense fallback={<ModalLoading />}>
+          <MigrationModal
+            isOpen
+            onClose={() => setShowMigrationModal(false)}
+            onExportXml={handleExportXml}
+            showToast={showToast}
+          />
+        </Suspense>
       )}
 
       <ContractsModal
@@ -732,18 +763,22 @@ export default function App() {
         }}
       />
 
-      <TrashModal
-        isOpen={showTrashModal}
-        onClose={() => setShowTrashModal(false)}
-        deletedFolders={deletedFolders}
-        deletedClauses={deletedClauses}
-        onRestoreGroup={handleRestoreTrashGroup}
-        onPurgeItem={handlePurgeTrashItem}
-        onPurgeAllExpired={handlePurgeAllExpired}
-        deletedTemplates={deletedTemplates}
-        deletedContracts={deletedContracts}
-        onRestoreDocument={handleRestoreTrashDocument}
-      />
+      {showTrashModal && (
+        <Suspense fallback={<ModalLoading />}>
+          <TrashModal
+            isOpen
+            onClose={() => setShowTrashModal(false)}
+            deletedFolders={deletedFolders}
+            deletedClauses={deletedClauses}
+            onRestoreGroup={handleRestoreTrashGroup}
+            onPurgeItem={handlePurgeTrashItem}
+            onPurgeAllExpired={handlePurgeAllExpired}
+            deletedTemplates={deletedTemplates}
+            deletedContracts={deletedContracts}
+            onRestoreDocument={handleRestoreTrashDocument}
+          />
+        </Suspense>
+      )}
 
       <ConflictModal
         conflict={activeConflict}

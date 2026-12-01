@@ -2,7 +2,16 @@ import React, { useState, useRef, useEffect } from 'react';
 import { LayoutTemplate, Trash2, FileEdit, Plus, Copy, Download, Printer, ChevronDown, ArrowUp, ArrowDown, ArrowUpToLine, ArrowDownToLine, Save, FolderOpen, FolderPlus, FileDown, FileUp, ListChecks } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { SampleTemplate, ContractDocument, Clause } from '../../types';
-import { exportDocumentToJson, exportDocumentToDocx, copyDocumentToClipboard, printDocument } from '../../services/exportService';
+import { exportDocumentToJson, copyDocumentToClipboard, printDocument } from '../../services/documentTextService';
+
+// DOCX export pulls in the heavy `docx` + `jszip` libraries (~450 KB), so it is
+// loaded on demand: on hover over the export button, or at the latest on click.
+const loadDocxExport = () => import('../../services/exportService');
+const exportDocumentToDocx: typeof import('../../services/exportService').exportDocumentToDocx = async (...args) =>
+  (await loadDocxExport()).exportDocumentToDocx(...args);
+const preloadDocxExport = () => {
+  void loadDocxExport().catch(() => {});
+};
 
 interface PreviewToolbarProps {
   document: ContractDocument;
@@ -297,7 +306,7 @@ export const PreviewToolbar: React.FC<PreviewToolbarProps> = ({
 
             <div className="h-3.5 w-px bg-slate-200 mx-1" />
 
-            <div className="relative">
+            <div className="relative" onMouseEnter={preloadDocxExport} onFocus={preloadDocxExport}>
               <div className="flex items-center">
                 <button
                   type="button"
