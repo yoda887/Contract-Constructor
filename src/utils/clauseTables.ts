@@ -1,3 +1,5 @@
+import { parseTable } from './clauseSyntax';
+
 /**
  * Shared parser for ClauseBuddy pipe-delimited tables (Section 5 specification):
  *   | a | b | c |
@@ -67,51 +69,38 @@ export function splitTableRowCells(line: string): string[] {
 }
 
 /**
- * Converts consecutive pipe-table lines into a normalized 2D cell matrix
- * with colSpan (>) and rowSpan (^) merges computed.
+ * Converts consecutive pipe-table lines into a normalized 2D cell matrix.
+ * Merge rules are taken from the Word add-in (clauseSyntax.parseTable), so a table
+ * looks the same in the web app, in the Word card and in the inserted Word table:
+ * ">" extends the owner cell to the right, a row of "^" (and ">" under a wide cell)
+ * extends it down; ">"/"^" with no owner becomes an empty cell.
  */
 export function buildTableMatrix(rawRows: string[]): ParsedTableCell[][] {
   if (rawRows.length === 0) return [];
-
-  const rawCells = rawRows.map(splitTableRowCells);
-  const colCount = Math.max(1, ...rawCells.map((r) => r.length));
-
-  const matrix: ParsedTableCell[][] = rawCells.map((r) =>
-    Array.from({ length: colCount }, (_, cIdx) => ({
-      text: r[cIdx] ?? '',
-      colSpan: 1,
-      rowSpan: 1,
-      skip: false,
-      isHorizontalMergeSkip: false,
-      isVerticalMergeContinuation: false,
-    }))
+  const t = parseTable(rawRows);
+  return t.cells.map((row, r) =>
+    row.map((cell, c) => {
+      if (!cell.covered || !cell.owner) {
+        return {
+          text: cell.text,
+          colSpan: cell.colspan,
+          rowSpan: cell.rowspan,
+          skip: false,
+          isHorizontalMergeSkip: false,
+          isVerticalMergeContinuation: false,
+        };
+      }
+      const owner = t.cells[cell.owner.r][cell.owner.c];
+      // Строка ниже владельца, его первая колонка: в Word это ячейка с vMerge=continue и той же шириной
+      const vertical = r > cell.owner.r && c === cell.owner.c;
+      return {
+        text: '',
+        colSpan: vertical ? owner.colspan : 1,
+        rowSpan: 1,
+        skip: true,
+        isHorizontalMergeSkip: !vertical,
+        isVerticalMergeContinuation: vertical,
+      };
+    })
   );
-
-  // Horizontal merges: ">" merges with the cell to its left
-  for (let r = 0; r < matrix.length; r++) {
-    for (let c = 1; c < colCount; c++) {
-      if (matrix[r][c].text === '>') {
-        matrix[r][c].skip = true;
-        matrix[r][c].isHorizontalMergeSkip = true;
-        let left = c - 1;
-        while (left > 0 && matrix[r][left].isHorizontalMergeSkip) left--;
-        matrix[r][left].colSpan++;
-      }
-    }
-  }
-
-  // Vertical merges: "^" merges with the cell above
-  for (let c = 0; c < colCount; c++) {
-    for (let r = 1; r < matrix.length; r++) {
-      if (!matrix[r][c].isHorizontalMergeSkip && matrix[r][c].text === '^') {
-        matrix[r][c].skip = true;
-        matrix[r][c].isVerticalMergeContinuation = true;
-        let up = r - 1;
-        while (up > 0 && matrix[up][c].skip) up--;
-        matrix[up][c].rowSpan++;
-      }
-    }
-  }
-
-  return matrix;
 }

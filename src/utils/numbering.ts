@@ -1,5 +1,6 @@
 import { Clause } from '../types';
 import { isPipeTableLine } from './clauseTables';
+import { parseLine, contractLineNumber } from './clauseSyntax';
 
 /**
  * Computes hierarchical numbering (e.g., "1", "1.1", "1.1.1", "2", "2.1")
@@ -46,6 +47,7 @@ export function getHierarchicalNumber(
       const content = clause.contentRu || '';
       const lines = content.split('\n');
       const bodyBaseLevel = declLevel + 1;
+      let lastNumT = '';
 
       if (!clause.noAutoSubnumbers) {
         for (const rawLine of lines) {
@@ -68,6 +70,17 @@ export function getHierarchicalNumber(
 
           // Skip lines marked with ~ (no numbering), pipe-table rows, or lines with existing custom prefix
           if (cleanLine.startsWith('~') || isPipeTableLine(cleanLine)) continue;
+          // Явная нумерация ClauseBuddy "1.", "1.1." — пункты под заголовком (как при вставке в Word)
+          const cbT = parseLine(cleanLine, lastNumT);
+          if (cbT && cbT.prefixType === 'number') {
+            if (cbT.isContinuation) continue;
+            lastNumT = cbT.rawNum;
+            const lv = bodyBaseLevel + cbT.rawNum.split('.').filter(Boolean).length - 1;
+            while (counters.length <= lv) counters.push(0);
+            counters = counters.slice(0, lv + 1);
+            counters[lv] += 1;
+            continue;
+          }
           const hasPrefix = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/.test(cleanLine);
           if (hasPrefix) continue;
 
@@ -111,6 +124,7 @@ export function getHierarchicalNumber(
 
       if (!clause.noAutoSubnumbers) {
         let isFirstLine = true;
+        let lastNumU = '';
         for (const rawLine of lines) {
           if (!rawLine.trim()) continue;
 
@@ -130,6 +144,20 @@ export function getHierarchicalNumber(
           cleanLine = cleanLine.trimStart();
 
           if (cleanLine.startsWith('~') || isPipeTableLine(cleanLine)) continue;
+          // Явная нумерация ClauseBuddy без заголовка: "1." — сам пункт, "2." — следующий, "1.1." — подпункт
+          const cbU = parseLine(cleanLine, lastNumU);
+          if (cbU && cbU.prefixType === 'number') {
+            if (cbU.isContinuation) continue;
+            lastNumU = cbU.rawNum;
+            const parts = cbU.rawNum.split('.').filter(Boolean);
+            if (isFirstLine && parts.length === 1) { isFirstLine = false; continue; }
+            isFirstLine = false;
+            const lv = effBaseLevel + parts.length - 1;
+            while (counters.length <= lv) counters.push(0);
+            counters = counters.slice(0, lv + 1);
+            counters[lv] += 1;
+            continue;
+          }
           const hasPrefix = /^(\d+(\.\d+)*[\.\)]|\b[a-zA-Zа-яА-Я][\.\)]|[\-—•])\s/.test(cleanLine);
           if (hasPrefix) continue;
 
@@ -204,10 +232,26 @@ export function formatContentWithSubnumbers(
   if (!text) return '';
   const lines = text.split('\n');
   const subCounters: number[] = [];
+  let lastNum = '';
 
   return lines
     .map((rawLine, idx) => {
       if (!rawLine.trim()) return rawLine;
+
+      // Явная нумерация и маркеры ClauseBuddy — номера как при вставке в Word, уровни — табуляцией
+      if (!isPipeTableLine(rawLine)) {
+        const cb = parseLine(rawLine, lastNum, false, true);
+        if (cb && cb.prefixType !== 'none') {
+          const tabs = '\t'.repeat(Math.max(0, cb.level - 1) + (hasTitle && cb.prefixType !== 'number' ? 1 : 0));
+          if (cb.prefixType === 'number') {
+            if (cb.isContinuation) return `${tabs}${cb.cleanText}`;
+            lastNum = cb.rawNum;
+            const num = disableAutoSubnumbers ? cb.rawNum : contractLineNumber(cb.rawNum, clauseNum, hasTitle);
+            return `${tabs}${num} ${cb.cleanText}`;
+          }
+          return `${tabs}${cb.prefixText} ${cb.cleanText}`;
+        }
+      }
 
       let tabCount = 0;
       let cleanLine = rawLine;
@@ -314,6 +358,7 @@ export function extractClauseSubItems(
   const items: ClauseSubItem[] = [];
 
   let lineCounter = 0;
+  let lastNumS = '';
 
   lines.forEach((rawLine) => {
     if (!rawLine.trim()) return;
@@ -339,6 +384,27 @@ export function extractClauseSubItems(
     const cleanWithoutBookmark = cleanLine.replace(/\{#[a-zA-Z0-9_\-]+\}/g, '').trim();
 
     if (cleanWithoutBookmark.startsWith('~') || isPipeTableLine(cleanWithoutBookmark)) {
+      return;
+    }
+
+    // Явная нумерация ClauseBuddy ("1.", "1.1."): номер как при вставке в Word; повтор номера — продолжение
+    const cbN = parseLine(cleanWithoutBookmark, lastNumS);
+    if (cbN && cbN.prefixType === 'number') {
+      if (cbN.isContinuation) return;
+      lastNumS = cbN.rawNum;
+      lineCounter++;
+      const anchorN = cbN.rawNum.replace(/\.$/, '');
+      const numN = contractLineNumber(cbN.rawNum, baseClauseNum, isTitle).replace(/\.$/, '');
+      const textN = cbN.cleanText.replace(/<[^>]+>/g, '').replace(/\[[^\]]+\]/g, '...').trim();
+      if (clause.id) {
+        items.push({
+          id: `${clause.id}#${anchorN}`,
+          anchor: anchorN,
+          number: numN,
+          previewText: (textN.length > 50 ? textN.substring(0, 48) + '...' : textN) || `Подпункт ${numN}`,
+          isBookmark: false,
+        });
+      }
       return;
     }
 

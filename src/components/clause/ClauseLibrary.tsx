@@ -20,6 +20,7 @@ import {
 import { Clause, FolderNode } from '../../types';
 import { ClauseCard } from './ClauseCard';
 import { sortByOrderAndName } from '../../services/firebaseService';
+import { parseQuery, matchesQuery, clauseHaystack, highlightRegex, SearchScope } from '../../utils/clauseSyntax';
 
 interface ClauseLibraryProps {
   clauses: Clause[];
@@ -83,6 +84,10 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
   const INITIAL_BATCH_SIZE = 20;
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_BATCH_SIZE);
   const [isFolderSectionOpen, setIsFolderSectionOpen] = useState<boolean>(true);
+  // Как в библиотеке Word: где искать, язык текста карточек, развернуть все
+  const [scope, setScope] = useState<SearchScope>('all');
+  const [lang, setLang] = useState<'ru' | 'en'>('ru');
+  const [expandAll, setExpandAll] = useState(false);
 
   // Inline folder CRUD UI states (no window.prompt / window.confirm)
   const [creatingParentId, setCreatingParentId] = useState<string | null>(null);
@@ -93,35 +98,63 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
 
   useEffect(() => {
     setVisibleCount(INITIAL_BATCH_SIZE);
-  }, [searchQuery, selectedCategory, selectedFolderId, onlyFavorites]);
+  }, [searchQuery, selectedCategory, selectedFolderId, onlyFavorites, scope]);
 
   const activeFolders = useMemo(
     () => sortByOrderAndName(folders.filter((f) => !f.deleted)),
     [folders]
   );
 
+  const folderById = useMemo(() => {
+    const m: Record<string, FolderNode> = {};
+    folders.forEach((f) => { if (!f.deleted) m[f.id] = f; });
+    return m;
+  }, [folders]);
+
+  // Папка вместе с вложенными (как в Word)
+  const inFolder = (c: Clause, folderId: string) => {
+    let f = folderById[c.folderId || ''];
+    let guard = 0;
+    while (f && guard++ < 50) {
+      if (f.id === folderId) return true;
+      f = folderById[f.parentId || ''];
+    }
+    return folderId === '' && !c.folderId;
+  };
+
+  // Путь папки для карточки: "A » B » C"
+  const folderPath = (folderId?: string) => {
+    const parts: string[] = [];
+    let f = folderById[folderId || ''];
+    let guard = 0;
+    while (f && guard++ < 50) {
+      parts.unshift(f.name);
+      f = folderById[f.parentId || ''];
+    }
+    return parts.join(' » ');
+  };
+
+  // Запрос как в Word: все слова обязательны, "фраза", -исключение; е = ё
+  const query = useMemo(() => parseQuery(searchQuery), [searchQuery]);
+  const highlight = useMemo(() => highlightRegex(query), [query]);
+
   // Filter active clauses efficiently with useMemo (never show deleted == true)
   const filteredClauses = useMemo(() => {
     const active = clauses.filter((c) => !c.deleted);
+    const hasQuery = query.words.length || query.phrases.length || query.excludes.length;
     const filtered = active.filter((c) => {
       if (onlyFavorites && !c.isFavorite) return false;
       if (selectedCategory !== 'all' && c.category !== selectedCategory) return false;
-      if (selectedFolderId !== null && (c.folderId || '') !== selectedFolderId) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchName = (c.name || '').toLowerCase().includes(q);
-        const matchTitle = (c.titleRu || '').toLowerCase().includes(q) || (c.titleEn || '').toLowerCase().includes(q);
-        const matchContent = (c.contentRu || '').toLowerCase().includes(q) || (c.contentEn || '').toLowerCase().includes(q);
-        const matchDescription = (c.description || '').toLowerCase().includes(q);
-        const matchComments = (c.comments || '').toLowerCase().includes(q);
-        const matchTags = c.tags?.some((t) => t.toLowerCase().includes(q));
-        const matchKeywords = c.keywords?.some((k) => k.toLowerCase().includes(q));
-        return matchName || matchTitle || matchContent || matchDescription || matchComments || matchTags || matchKeywords;
+      if (selectedFolderId !== null && !inFolder(c, selectedFolderId)) return false;
+      if (hasQuery) {
+        const hay = clauseHaystack(c, scope) + (scope === 'all' ? ' \n ' + (c.comments || '') + ' ' + (c.tags || []).join(' ') : '');
+        return matchesQuery(hay, query);
       }
       return true;
     });
     return sortByOrderAndName(filtered);
-  }, [clauses, onlyFavorites, selectedCategory, selectedFolderId, searchQuery]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clauses, onlyFavorites, selectedCategory, selectedFolderId, query, scope, folderById]);
 
   const displayedClauses = useMemo(() => {
     return filteredClauses.slice(0, visibleCount);
@@ -345,7 +378,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
   const rootFolders = activeFolders.filter((f) => !f.parentId);
 
   return (
-    <div className="h-full flex flex-col min-h-0 space-y-3 font-ui-sans">
+    <div className="h-full flex flex-col min-h-0 space-y-3 cb-ui">
       {/* Fixed Top Controls */}
       <div className="shrink-0 space-y-2.5">
         {/* Top Search & Actions */}
@@ -354,10 +387,10 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
             <input
               type="text"
-              placeholder="Поиск по названию, тексту или тегам..."
+              placeholder='Текст для поиска  ("фраза", -исключить)'
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              className="cb-search"
             />
           </div>
 
@@ -514,16 +547,24 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
           )}
         </div>
 
-        {/* Status Bar */}
-        <div className="flex items-center justify-between text-xs text-slate-500 font-bold px-1 pt-0.5">
-          <span className="flex items-center gap-1.5">
-            <span>Найдено клауз:</span>
-            <span className="px-1.5 py-0.2 bg-slate-200/70 text-slate-700 rounded-md text-[11px] font-mono font-bold">
-              {filteredClauses.length}
-            </span>
-          </span>
+        {/* Строка под поиском — как в Word: Найдено, где искать, язык, развернуть */}
+        <div className="cb-sub flex items-center gap-2 flex-wrap px-1 pt-0.5">
+          <span>Найдено: {filteredClauses.length}</span>
+          <select className="cb-select" value={scope} onChange={(e) => setScope(e.target.value as SearchScope)} title="Где искать">
+            <option value="all">везде</option>
+            <option value="name">в названиях</option>
+            <option value="text">в тексте</option>
+          </select>
+          <select className="cb-select" value={lang} onChange={(e) => setLang(e.target.value as 'ru' | 'en')} title="Язык текста">
+            <option value="ru">Українська</option>
+            <option value="en">English</option>
+          </select>
+          <label className="flex items-center gap-1 cursor-pointer ml-auto">
+            <input type="checkbox" checked={expandAll} onChange={(e) => setExpandAll(e.target.checked)} />
+            Развернуть
+          </label>
           {filteredClauses.length > INITIAL_BATCH_SIZE && (
-            <span className="text-[11px] text-slate-400 font-normal">
+            <span className="w-full text-[11px] text-slate-400">
               Показано {displayedClauses.length} из {filteredClauses.length}
             </span>
           )}
@@ -531,7 +572,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
       </div>
 
       {/* Clause Cards List (Scrollable Area) */}
-      <div className="flex-1 overflow-y-auto min-h-0 space-y-3.5 pl-4 pr-2 pt-3.5 pb-4">
+      <div className="flex-1 overflow-y-auto min-h-0 pl-4 pr-2 pt-3.5 pb-4">
         {filteredClauses.length === 0 ? (
           <div className="p-8 text-center bg-slate-50/80 rounded-2xl border border-dashed border-slate-200 space-y-2.5">
             <div className="w-10 h-10 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
@@ -561,6 +602,10 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                 key={clause.id}
                 clause={clause}
                 inDocument={false}
+                folderPath={folderPath(clause.folderId)}
+                highlight={highlight}
+                lang={lang}
+                expanded={expandAll}
                 selectedClause={selectedClause}
                 selectedClauseNumber={selectedClauseNumber}
                 hasClauses={documentClauseIds.length > 0}

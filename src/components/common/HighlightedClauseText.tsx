@@ -3,6 +3,7 @@ import { ContractDocument } from '../../types';
 import { resolveVariableValue, isPartyRoleVariable, evaluateInlineConditions, resolveClauseReference } from '../../utils/variableResolver';
 import { EditableVariableSpan } from './EditableVariableSpan';
 import { isPipeTableLine, buildTableMatrix } from '../../utils/clauseTables';
+import { parseLine, contractLineNumber, splitInline, isChoiceField, placeholderLabel } from '../../utils/clauseSyntax';
 
 interface HighlightedClauseTextProps {
   text: string;
@@ -40,7 +41,8 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
 
   const renderTextSegment = (str: string) => {
     // Splits HTML formatting tags (<b>, </b>, <strong>, <i>, <u>, <sup>, etc.) and variables/references ([...])
-    const parts = str.split(/(<\/?(?:b|strong|i|em|u|sup)>|\[[^\]]+\])/gi);
+    // Разбор как в Word: вложенные поля [Компанія[ТОВ|ПАТ]] остаются одним полем
+    const parts = splitInline(str);
     let isBold = false;
     let isItalic = false;
     let isUnderline = false;
@@ -113,14 +115,20 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
           );
         }
 
-        // ClauseBuddy choice variants [a|b]
-        if (innerKey.includes('|')) {
+        // Поле с вариантами [a|b] — как в Word: выбранный вариант (значение поля) или «a / b»
+        if (isChoiceField(innerKey)) {
+          const chosen = document.customVariables?.[innerKey];
           return (
-            <span
-              key={`opt-${idx}`}
-              className={`font-medium text-indigo-800 bg-indigo-50 px-1 rounded border border-indigo-200 ${styleClasses}`}
-            >
-              {part}
+            <span key={`opt-wrap-${idx}`} className={styleClasses || undefined}>
+              <EditableVariableSpan
+                key={`opt-${innerKey}-${idx}`}
+                varKey={innerKey}
+                value={chosen || ''}
+                isRole={false}
+                isUnresolved={!chosen}
+                rawPart={`[${placeholderLabel(innerKey)}]`}
+                onVariableChange={onVariableChange}
+              />
             </span>
           );
         }
@@ -172,6 +180,8 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
     const subCounters: number[] = [];
     const blocks: React.ReactNode[] = [];
     let i = 0;
+    let lastNum = '';            // для строк-продолжений "1.1." подряд (как в Word)
+    let firstShown = false;      // номер пункта уже показан явной нумерацией строки
 
     while (i < colLines.length) {
       const idx = i;
@@ -210,7 +220,7 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
               <table className="w-full border-collapse text-[13px] text-slate-800 border border-slate-300 bg-white text-left">
                 <tbody>
                   {matrix.map((row, rIdx) => (
-                    <tr key={`r-${rIdx}`} className={rIdx === 0 ? 'bg-slate-50 font-semibold' : ''}>
+                    <tr key={`r-${rIdx}`}>
                       {row.map((cell, cIdx) => {
                         if (cell.skip) return null;
                         return (
@@ -231,6 +241,34 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
             </div>
           </div>
         );
+        continue;
+      }
+
+      // Явная нумерация и маркеры ClauseBuddy ("1.", "1.1.", "*", "а)", "і.") — как при вставке в Word
+      const cb = !isMultiCol ? parseLine(rawLine, lastNum, false, true) : null;
+      if (cb && cb.prefixType !== 'none') {
+        if (cb.prefixType === 'number' && !cb.isContinuation) lastNum = cb.rawNum;
+        let shown = cb.prefixText;
+        if (cb.prefixType === 'number' && !cb.isContinuation) {
+          shown = document.bulletFormat ? '•' : contractLineNumber(cb.rawNum, clauseNum, hasTitle);
+          if (disableAutoSubnumbers && clauseNum) shown = cb.rawNum;
+        }
+        const usesPrimary = !hasTitle && idx === 0 && colIdx === 0 && cb.prefixType === 'number' && !!clauseNum;
+        if (usesPrimary) firstShown = true;
+        const renderPrefix = idx === 0 && colIdx === 0 && prefix && !usesPrimary && !firstShown;
+        const indent = (clauseLevel || 0) + Math.max(0, cb.level - 1) + (hasTitle && cb.prefixType !== 'number' ? 1 : 0);
+        blocks.push(
+          <div
+            key={`ln-${idx}`}
+            className={`leading-[1.5] preview-line ${indent > 0 ? `level-${Math.min(indent, 4)}` : 'level-0'}`}
+            style={{ paddingLeft: indent > 0 ? `calc(var(--clause-indent-unit, 24px) * ${indent})` : undefined }}
+          >
+            {renderPrefix ? prefix : null}
+            {shown ? <span className={cb.prefixType === 'bullet' ? 'mr-1' : 'font-bold text-slate-900 mr-1'}>{shown}{' '}</span> : null}
+            {renderTextSegment(cb.cleanText)}
+          </div>
+        );
+        i++;
         continue;
       }
 

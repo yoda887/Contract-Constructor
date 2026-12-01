@@ -171,12 +171,12 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
       <span
         onMouseEnter={() => triggerHover(true)}
         onMouseLeave={() => triggerHover(false)}
-        className={`bg-rose-100 text-rose-800 font-mono font-bold px-1 rounded border border-rose-200 transition-all ${className} ${
-          isHoveredExternally ? 'ring-4 ring-rose-400 scale-105 shadow-md bg-rose-200' : ''
+        className={`cb-field-empty transition-all ${className} ${
+          isHoveredExternally ? 'ring-4 ring-amber-400' : ''
         }`}
-        title={title || "Переменная не заполнена"}
+        title={title || "Поле не заполнено"}
       >
-        {rawPart || `[${varKey}]`}
+        {(rawPart || varKey).replace(/^\[|\]$/g, '')}
       </span>
     );
   }
@@ -230,11 +230,11 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
         setIsEditing(true);
       }}
       title={title || `Нажмите, чтобы заполнить переменную [${varKey}]`}
-      className={`bg-rose-100 text-rose-800 hover:bg-rose-200 hover:ring-2 hover:ring-rose-400 font-mono font-bold px-1.5 py-0.5 rounded border border-rose-300 cursor-pointer transition-all whitespace-nowrap ${className} ${
-        isHoveredExternally ? 'ring-4 ring-rose-400 scale-105 shadow-md bg-rose-200' : ''
+      className={`cb-field-empty cursor-pointer hover:ring-2 hover:ring-amber-400 transition-all whitespace-nowrap ${className} ${
+        isHoveredExternally ? 'ring-4 ring-amber-400' : ''
       }`}
     >
-      {rawPart || `[${varKey}]`}
+      {(rawPart || varKey).replace(/^\[|\]$/g, '')}
     </span>
   );
 };

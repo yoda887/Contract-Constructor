@@ -370,7 +370,7 @@ export async function exportDocumentToDocx(
         const cellRuns = cell.isVerticalMergeContinuation
           ? [new TextRun({ text: '', size: fontSize, font: 'Times New Roman' })]
           : parseHtmlFormattedLineToTextRuns(
-              rIdx === 0 && cell.text && !/<b>/i.test(cell.text) ? `<b>${cell.text}</b>` : cell.text,
+              cell.text,
               fontSize,
               asContentControls,
               doc
@@ -382,7 +382,6 @@ export async function exportDocumentToDocx(
             columnSpan: cell.colSpan > 1 ? cell.colSpan : undefined,
             verticalMerge,
             borders: standardTableBorders,
-            shading: rIdx === 0 ? { type: ShadingType.CLEAR, fill: 'F8FAFC' } : undefined,
             margins: { top: 80, bottom: 80, left: 120, right: 120 },
             children: [
               new Paragraph({
@@ -396,7 +395,6 @@ export async function exportDocumentToDocx(
       });
 
       return new TableRow({
-        tableHeader: rIdx === 0,
         children: cells,
       });
     });

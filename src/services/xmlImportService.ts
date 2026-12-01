@@ -358,6 +358,31 @@ export function parseClausesXml(xmlContent: string): XmlParseResult {
     return extractElementTextWithParagraphs(child, preserveExact);
   }
 
+  /**
+   * Старый формат ClauseBuddy: несколько <content level="N"> подряд. Как в Word (CloudSync.ContentText):
+   * абзацы превращаются в строки с номерами "1.", "1.1.", "2." по уровням. null — формат не старый.
+   */
+  function legacyLevelContent(element: Element, tag: string): string | null {
+    const nodes: Element[] = [];
+    for (let i = 0; i < element.children.length; i++) {
+      const ch = element.children[i];
+      if (ch.tagName.toLowerCase() === tag) nodes.push(ch);
+    }
+    if (!nodes.length) return null;
+    if (nodes.length === 1 && !nodes[0].hasAttribute('level')) return null;
+    const counters: number[] = [];
+    return nodes
+      .map((n) => {
+        const lvl = Math.max(1, parseInt(n.getAttribute('level') || '1', 10) || 1);
+        while (counters.length < lvl) counters.push(0);
+        counters.length = lvl;
+        counters[lvl - 1] += 1;
+        for (let k = 0; k < lvl - 1; k++) if (!counters[k]) counters[k] = 1;
+        return counters.join('.') + '. ' + (n.textContent || '').trim();
+      })
+      .join('\n');
+  }
+
   function getDirectChildren(parent: Element): Element[] {
     const result: Element[] = [];
     for (let i = 0; i < parent.children.length; i++) {
@@ -458,8 +483,8 @@ export function parseClausesXml(xmlContent: string): XmlParseResult {
         const titleUk = getDirectChildText(child, ['title-uk', 'title-ua', 'titleUk'], true);
 
         // Parse <content>, <content-eng>, <content-uk> byte-for-byte (only \r\n -> \n)
-        const contentRu = getDirectChildText(child, ['content', 'content-ru', 'contentRu', 'text', 'body'], true);
-        const contentEn = getDirectChildText(child, ['content-eng', 'content-en', 'contentEn', 'text-en'], true);
+        const contentRu = legacyLevelContent(child, 'content') ?? getDirectChildText(child, ['content', 'content-ru', 'contentRu', 'text', 'body'], true);
+        const contentEn = legacyLevelContent(child, 'content-eng') ?? getDirectChildText(child, ['content-eng', 'content-en', 'contentEn', 'text-en'], true);
         const contentUk = getDirectChildText(child, ['content-uk', 'content-ua', 'contentUk', 'text-uk'], true);
 
         // Parse <favorite>1</favorite> child element OR favorite="..." attribute

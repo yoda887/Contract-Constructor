@@ -1,3 +1,4 @@
+import { fieldsOf } from './clauseSyntax';
 import { Clause, QuestionnaireAnswer } from '../types';
 
 export interface OrphanedQuestionInfo {
@@ -22,27 +23,9 @@ export function normalizeVariableRef(raw?: string | null): string {
  */
 export function extractClauseVariablesFromText(text?: string | null): string[] {
   if (!text || typeof text !== 'string') return [];
-
-  const regex = /\[([^\[\]]+)\]/g;
-  const seen = new Set<string>();
-  const result: string[] = [];
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(text)) !== null) {
-    const raw = match[1].trim();
-    if (!raw) continue;
-    // Exclude cross-references: [ref:...] or [#...]
-    if (/^ref\s*:/i.test(raw) || raw.startsWith('#')) continue;
-    // Exclude choice variants: [a|b]
-    if (raw.includes('|')) continue;
-
-    if (!seen.has(raw)) {
-      seen.add(raw);
-      result.push(raw);
-    }
-  }
-
-  return result;
+  // Разбор как в Word-надстройке (clauseSyntax.scanBrackets): вложенные скобки
+  // [Компанія[ТОВ|ПАТ]] — одно поле с вариантами, а не два поля
+  return fieldsOf(text, false).filter((w) => !/^ref\s*:/i.test(w));
 }
 
 /**

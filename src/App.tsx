@@ -11,7 +11,7 @@ import { ContractPaper } from './components/common/ContractPaper';
 import { QASurveyWizard } from './components/qa/QASurveyWizard';
 import { ClauseEditModal } from './components/modals/ClauseEditModal';
 import { TemplateManagerModal } from './components/modals/TemplateManagerModal';
-import { InsertClauseModal } from './components/modals/InsertClauseModal';
+import { InsertClauseModal, InsertClauseSettings } from './components/modals/InsertClauseModal';
 import { DocxImportModal } from './components/modals/DocxImportModal';
 import { XmlImportModal } from './components/modals/XmlImportModal';
 import { ApiAccessModal } from './components/modals/ApiAccessModal';
@@ -247,15 +247,7 @@ export default function App() {
   const handleConfirmInsertClause = (
     clause: Clause,
     adaptedVariables: Record<string, string>,
-    settings: {
-      showTitle: boolean;
-      showNumbering: boolean;
-      isBullet: boolean;
-      language: 'ru' | 'uk' | 'en';
-      relativeToClauseId?: string;
-      position?: 'above' | 'below' | 'start' | 'end';
-      isLinkedToLibrary?: boolean;
-    }
+    settings: InsertClauseSettings
   ) => {
     // 1. Save adapted variables to document
     setDocument(prev => ({
@@ -271,17 +263,25 @@ export default function App() {
     const fallbackTitle = clause.titleRu || clause.titleEn || clause.titleUk || clause.name;
     const fallbackContent = clause.contentRu || clause.contentEn || clause.contentUk || '';
 
+    // Как при вставке в Word: язык, заголовок (прописными), нумерация и уровень выбираются в окне вставки
+    const useEn = settings.language === 'en' && Boolean(clause.titleEn || clause.contentEn);
+    const up = (t: string) => (settings.upperTitle ? t.toUpperCase() : t);
+    const titleMain = useEn ? (clause.titleEn || clause.titleRu || '') : (clause.titleRu || '');
     const modifiedClause: Clause = {
       ...clause,
-      titleRu: settings.showTitle ? (clause.titleRu || fallbackTitle) : '',
-      titleUk: settings.showTitle ? (clause.titleUk || fallbackTitle) : '',
-      titleEn: settings.showTitle ? (clause.titleEn || fallbackTitle) : '',
-      contentRu: clause.contentRu || fallbackContent,
+      titleRu: settings.showTitle ? up(titleMain) : '',
+      titleUk: settings.showTitle ? up(clause.titleUk || titleMain) : '',
+      titleEn: settings.showTitle ? up(clause.titleEn || titleMain) : '',
+      contentRu: useEn ? (clause.contentEn || fallbackContent) : (clause.contentRu || fallbackContent),
       contentEn: clause.contentEn || fallbackContent,
+      level: settings.level ? settings.level - 1 : clause.level,
+      showTitle: settings.showTitle && Boolean(titleMain.trim()),
+      hideNumber: !settings.showNumbering,
       isLinkedToLibrary: isLinked,
       libraryClauseId: isLinked ? clause.id : undefined,
       isAdHoc: !isLinked
     };
+    void fallbackTitle;
 
     handleAddClauseToDocument(
       modifiedClause,

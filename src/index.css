@@ -342,3 +342,123 @@ body {
 }
 
 
+
+/* =====================================================================
+   ClauseBuddy: оформление как в Word-надстройке (template.html,
+   edit_temp.html, insert_temp.html). Палитра: #5b3fd1 / #4a3bb5 / #ebe8fb.
+   ===================================================================== */
+:root {
+  --cb-violet: #5b3fd1;
+  --cb-violet-dark: #4a3bb5;
+  --cb-lilac: #ebe8fb;
+  --cb-lilac-border: #ddd8f7;
+  --cb-teal: #4fb3c8;
+}
+.cb-ui, .cb-ui button, .cb-ui input, .cb-ui select, .cb-ui textarea {
+  font-family: 'Segoe UI', Tahoma, 'Plus Jakarta Sans', sans-serif;
+}
+
+/* ---- карточка ---- */
+.cb-card-wrap { position: relative; margin: 0 0 22px 0; padding-left: 0; }
+.cb-card-wrap.in-doc .cb-card { box-shadow: 0 0 0 2px rgba(91, 63, 209, 0.35); }
+.cb-add-anchor { position: absolute; left: -9px; top: -9px; z-index: 20; }
+.cb-add-button { width: 19px; height: 19px; border-radius: 50%; border: 1.6px solid var(--cb-violet); background: #fff; color: var(--cb-violet);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.cb-add-button:hover { background: var(--cb-violet); color: #fff; }
+.cb-card { border: 1px solid var(--cb-lilac-border); border-radius: 10px; background: #fff; box-shadow: 0 1px 3px rgba(80, 60, 180, 0.08); }
+.cb-card-head { background: var(--cb-lilac); border-radius: 9px 9px 0 0; padding: 9px 12px 9px 14px; color: var(--cb-violet); font-weight: 600;
+  font-size: 14px; position: relative; display: flex; align-items: center; gap: 6px; }
+.cb-card-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cb-fav { width: 14px; height: 14px; fill: #f59e0b; color: #f59e0b; flex-shrink: 0; }
+.cb-rev { font-size: 10.5px; font-weight: 400; color: #8a80c9; font-family: ui-monospace, monospace; }
+.cb-head-right { position: relative; display: flex; align-items: center; gap: 2px; flex-shrink: 0; }
+.cb-icon-btn { border: none; background: transparent; color: var(--cb-violet); border-radius: 6px; padding: 2px; cursor: pointer; }
+.cb-icon-btn:hover { background: rgba(91, 63, 209, 0.12); }
+.cb-icon-btn[disabled] { color: #c4bde8; cursor: default; background: transparent; }
+.cb-option-button { border: none; background: transparent; color: var(--cb-violet); font-weight: 700; letter-spacing: 1px; cursor: pointer;
+  border-radius: 6px; padding: 0 6px 4px 6px; line-height: 16px; }
+.cb-option-button:hover { background: rgba(91, 63, 209, 0.12); }
+.cb-dropdown { position: absolute; right: 0; top: 24px; z-index: 300; background: #fff; border: 1px solid #cfc8f2; border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15); padding: 3px 0; min-width: 200px; font-weight: 400; font-size: 13.5px; }
+.cb-dropdown a { display: block; padding: 6px 14px; color: #333; text-decoration: none; }
+.cb-dropdown a:hover { background: #f1eefd; }
+.cb-dropdown a.danger { color: #b91c1c; }
+.cb-dropdown .sep { border-top: 1px solid #eee; margin: 3px 0; }
+.cb-card-path { padding: 9px 14px 0 14px; color: #888; font-size: 13px; }
+.cb-card-desc { margin: 9px 44px 2px 30px; padding: 7px 11px; background: #f7f7f9; border: 1px solid #e6e6ea; border-radius: 8px; color: #444;
+  font-size: 12.5px; line-height: 18px; overflow-wrap: anywhere; }
+.cb-chips { padding: 8px 14px 0 14px; display: flex; flex-wrap: wrap; gap: 5px; }
+.cb-chip-attr { font-size: 12px; color: #555; background: #f4f2fd; border: 1px solid #e4dffa; border-radius: 10px; padding: 1px 8px; }
+.cb-chip-attr .yes { color: var(--cb-violet); margin-left: 5px; font-weight: 600; }
+.cb-card-main { position: relative; padding: 8px 40px 12px 14px; }
+.cb-card-tools { position: absolute; right: 8px; top: 6px; width: 24px; }
+.cb-action-button { display: block; border: none; background: transparent; color: #1f6fbf; padding: 2px; border-radius: 5px; cursor: pointer; margin-bottom: 4px; }
+.cb-action-button:hover { background: #e7f0fa; }
+.cb-card-title { font-weight: 700; color: #333; margin: 4px 0 6px 0; font-size: 14px; }
+.cb-no-en { margin-left: 8px; font-size: 11px; font-weight: 400; color: #b45309; background: #fef3c7; border-radius: 6px; padding: 0 6px; }
+.cb-card-body { color: #333; line-height: 22px; font-size: 14px; padding-left: 14px; position: relative; }
+.cb-card-body.collapsed { max-height: 176px; overflow: hidden; }
+.cb-card-body.collapsed:after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 36px; background: linear-gradient(rgba(255,255,255,0), #fff); }
+.cb-card-more { display: block; padding: 0 14px 10px 28px; color: var(--cb-violet); font-size: 13px; text-decoration: none; }
+.cb-card-more:hover { text-decoration: underline; }
+
+/* ---- текст пункта (ClauseBodyView) ---- */
+.cb-body { color: #333; }
+.cb-line { padding-bottom: 4px; }
+.cb-lvl-1 { padding-left: 0; }
+.cb-lvl-2 { padding-left: 22px; }
+.cb-lvl-3 { padding-left: 44px; }
+.cb-lvl-4 { padding-left: 66px; }
+.cb-num-prefix { font-weight: 700; margin-right: 1px; }
+.cb-bullet-prefix { margin-right: 2px; }
+.cb-placeholder { background: #fff59d; padding: 0 3px; border-radius: 2px; }
+.cb-ref { background: #f472b6; color: #fff; padding: 0 3px; border-radius: 2px; }
+.cb-hit { background: #b9efe7; border-radius: 2px; }
+.cb-table { border-collapse: collapse; width: 100%; margin: 4px 0 8px 0; font-size: 13.5px; line-height: 19px; table-layout: fixed; }
+.cb-table td { border: 1px solid #d9d9e0; padding: 4px 7px; vertical-align: top; overflow-wrap: anywhere; }
+.cb-chip { background: #fff59d; padding: 0 3px; border-radius: 2px; cursor: pointer; border-bottom: 1px dashed #c9a400; }
+.cb-chip:hover { background: #ffe94d; }
+.cb-chip.filled { background: #d9f2df; border-bottom-color: #3f9d5a; }
+.cb-chip.active { box-shadow: 0 0 0 2px var(--cb-violet); }
+
+/* ---- общие элементы (полоса, кнопки, поиск) ---- */
+.cb-topbar { background: var(--cb-lilac); padding: 7px 14px; display: flex; align-items: center; gap: 8px; }
+.cb-mode-title { color: var(--cb-violet-dark); font-size: 15px; font-weight: 600; }
+.cb-search { width: 100%; padding: 6px 28px 6px 31px; border: 1px solid #cdd5df; border-radius: 8px; color: #333; font-size: 14px; background: #fff; }
+.cb-search:focus { outline: none; border-color: var(--cb-teal); box-shadow: 0 0 0 1px var(--cb-teal); }
+.cb-select { padding: 4px 8px; border: 1px solid #cdd5df; border-radius: 8px; color: #333; background: #fff; font-size: 13.5px; }
+.cb-sub { color: #777; font-size: 13px; }
+.cb-btn { border: 1px solid #c9c0f3; background: #fff; color: var(--cb-violet-dark); border-radius: 8px; padding: 4px 12px; font-size: 13.5px; cursor: pointer; }
+.cb-btn:hover { background: #f3f0ff; }
+.cb-btn.primary { background: var(--cb-violet); border-color: var(--cb-violet); color: #fff; }
+.cb-btn.primary:hover { background: var(--cb-violet-dark); }
+.cb-btn.green { background: #16a34a; border-color: #16a34a; color: #fff; }
+.cb-btn.green:hover { background: #15803d; }
+.cb-btn[disabled] { opacity: 0.5; cursor: default; }
+.cb-ibtn { border: 1px solid #d6d0f5; background: #fff; color: #555; padding: 3px 9px; font-size: 13px; cursor: pointer; margin-left: -1px; }
+.cb-ibtn:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+.cb-ibtn:last-child { border-radius: 0 7px 7px 0; }
+.cb-ibtn:only-child { border-radius: 7px; }
+.cb-ibtn.active { background: #ece8fd; color: var(--cb-violet-dark); border-color: #b9adf0; position: relative; z-index: 1; }
+
+/* ---- редактор пункта (как edit_temp.html): метка слева, поле справа ---- */
+.cb-section { display: flex; margin-bottom: 10px; border-radius: 8px; }
+.cb-section-label { width: 150px; min-width: 150px; background: var(--cb-lilac); color: var(--cb-violet-dark); font-weight: 600; font-size: 14px;
+  padding: 10px 12px; border-radius: 8px 0 0 8px; }
+.cb-section-label small { display: block; font-weight: 400; color: #8a80c9; font-size: 11.5px; margin-top: 2px; }
+.cb-section-body { flex: 1; min-width: 0; background: #fbfaff; border: 1px solid #ebe8fb; border-left: none; border-radius: 0 8px 8px 0; padding: 8px 10px; }
+@media (max-width: 640px) {
+  .cb-section { flex-direction: column; }
+  .cb-section-label { width: auto; border-radius: 8px 8px 0 0; padding: 7px 12px; }
+  .cb-section-body { border-left: 1px solid #ebe8fb; border-top: none; border-radius: 0 0 8px 8px; }
+}
+/* Узкий экран: метки разделов редактора над полями (как в панели Word) */
+@media (max-width: 640px) {
+  .cb-edit-section { flex-direction: column; }
+  .cb-edit-section > div:first-child { width: auto !important; min-width: 0 !important; border-radius: 8px 8px 0 0 !important; padding: 7px 12px !important; }
+  .cb-edit-section > div:nth-child(2) { border-radius: 0 0 8px 8px !important; }
+}
+
+/* Поля в договоре — как в Word: жёлтая подсветка; незаполненное поле — подпись с пунктиром */
+.cb-field-empty { background: #fff59d; color: #6b5800; padding: 0 3px; border-radius: 2px; border-bottom: 1px dashed #c9a400; }
+.var-highlight { background-color: #fff59d !important; border-color: transparent !important; font-weight: 400 !important; }

@@ -892,10 +892,10 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 font-sans">
-      <div className="bg-[#f0f4f8] rounded-xl max-w-[900px] w-full shadow-2xl border border-slate-300 flex flex-col max-h-[92vh] overflow-hidden text-slate-800">
+      <div className="bg-white rounded-xl max-w-[900px] w-full shadow-2xl border border-[#ddd8f7] flex flex-col max-h-[92vh] overflow-hidden text-slate-800 cb-ui">
         
         {/* Scrollable Content Container */}
-        <div className="flex-1 overflow-y-auto bg-[#f0f4f8]">
+        <div className="flex-1 overflow-y-auto bg-white">
           {/* Target Mode Banner */}
           {targetMode === 'document' ? (
             (!clause || form.id?.startsWith('adhoc-')) ? (
@@ -910,9 +910,9 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
               </div>
             )
           ) : (
-            <div className="bg-blue-600 text-white px-4 py-2 text-xs font-semibold flex items-center justify-between gap-2 flex-wrap shadow-xs">
-              <span>📚 Редактирование пункта библиотеки клауз — изменения сохранятся транзакцией (rev + 1)</span>
-              <span className="text-[11px] opacity-95 font-mono">
+            <div className="bg-[#ebe8fb] text-[#4a3bb5] px-4 py-2.5 flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[15px] font-semibold">{clause ? 'Редактирование пункта' : 'Новый пункт'}</span>
+              <span className="text-[11px] text-[#8a80c9] font-mono">
                 {clause && typeof clause.rev === 'number' && clause.rev > 0
                   ? `rev ${clause.rev}${clause.updatedBy ? ` • ${clause.updatedBy}` : ''}${clause.updatedAt ? ` • ${formatTimestampRu(clause.updatedAt)}` : ''}`
                   : 'Новый пункт (rev 1)'}
@@ -946,14 +946,14 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
           )}
 
-          <form id="clause-form" onSubmit={handleSubmit} className="divide-y-2 divide-[#f0f4f8]">
+          <form id="clause-form" onSubmit={handleSubmit} className="p-3">
             
             {/* NAME SECTION */}
-            <div className="flex bg-white">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8] flex flex-col justify-center">
+            <div className="flex mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg flex flex-col justify-center">
                 Name
               </div>
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] flex items-center">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0 flex items-center">
                 <input
                   type="text"
                   required
@@ -966,11 +966,11 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
 
             {/* LOCATION SECTION */}
-            <div className="flex bg-white">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8] flex flex-col justify-start pt-3">
+            <div className="flex mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg flex flex-col justify-start pt-3">
                 Location
               </div>
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] space-y-2">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0 space-y-2">
                 <div className="inline-block bg-[#dce8f5] rounded-xl p-0.5">
                   <button
                     type="button"
@@ -1059,8 +1059,8 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
 
             {/* TITLE SECTION */}
-            <div className="flex bg-white relative">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8] flex flex-col justify-between">
+            <div className="flex relative mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg flex flex-col justify-between">
                 <span>Title</span>
                 <div className="relative" ref={activeMenuSection === 'title' ? menuRef : null}>
                   <button
@@ -1096,7 +1096,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] space-y-2">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0 space-y-2">
                 <div className="flex items-start space-x-2">
                   <div className="flex flex-col items-center space-y-1">
                     <span className="bg-[#dce8f5] text-[#555] text-[11px] font-bold px-2 py-0.5 rounded min-w-[30px] text-center">
@@ -1165,7 +1165,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowEnglishTitle(true)}
-                      className="bg-[#dce8f5] hover:bg-[#cbe0f5] text-[#334155] text-xs font-bold px-2.5 py-1 rounded-full transition-colors"
+                      className="bg-[#dce8f5] hover:bg-[#d3e2f2] text-[#334155] text-xs font-bold px-2.5 py-1 rounded-full transition-colors"
                     >
                       + English
                     </button>
@@ -1175,8 +1175,8 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
 
             {/* BODY SECTION */}
-            <div className="flex bg-white relative">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8] flex flex-col justify-between">
+            <div className="flex relative mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg flex flex-col justify-between">
                 <span>Body</span>
                 <div className="relative" ref={activeMenuSection === 'body' ? menuRef : null}>
                   <button
@@ -1212,7 +1212,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                 </div>
               </div>
 
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] space-y-3">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0 space-y-3">
                 {/* Numbering & Layout Mode Toggles for Body */}
                 <div className="flex flex-wrap items-center justify-between gap-3 p-2 bg-[#f8fafc] rounded-lg border border-slate-200/80 text-xs">
                   <div className="flex flex-wrap items-center gap-3">
@@ -2101,7 +2101,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowEnglishBody(true)}
-                      className="bg-[#dce8f5] hover:bg-[#cbe0f5] text-[#334155] text-xs font-bold px-2.5 py-1 rounded-full transition-colors cursor-pointer"
+                      className="bg-[#dce8f5] hover:bg-[#d3e2f2] text-[#334155] text-xs font-bold px-2.5 py-1 rounded-full transition-colors cursor-pointer"
                     >
                       + English
                     </button>
@@ -2111,11 +2111,11 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
 
             {/* DESCRIPTION SECTION (<description>) */}
-            <div className="flex bg-white">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8]">
+            <div className="flex mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg">
                 Description
               </div>
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8]">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0">
                 <input
                   type="text"
                   value={form.description || ''}
@@ -2127,11 +2127,11 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
 
             {/* CONDITION & RATE SECTION (<condition>, <rate>) */}
-            <div className="flex bg-white">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8]">
+            <div className="flex mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg">
                 Condition
               </div>
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div className="sm:col-span-2">
                   <input
                     type="text"
@@ -2155,11 +2155,11 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
 
             {/* TAGS & KEYWORDS SECTION (<tag>, <keywords>) */}
-            <div className="flex bg-white">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8]">
+            <div className="flex mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg">
                 Tags &amp; Keys
               </div>
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <input
                   type="text"
                   value={tagsInput}
@@ -2178,11 +2178,11 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
 
             {/* ATTRIBUTES SECTION (<favorite> & <attributes><attr .../></attributes>) */}
-            <div className="flex bg-white">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333] border-b-2 border-[#f0f4f8]">
+            <div className="flex mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg">
                 Attributes
               </div>
-              <div className="flex-1 bg-white p-3 px-4 border-b-2 border-[#f0f4f8] space-y-2.5">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0 space-y-2.5">
                 <div className="flex items-center flex-wrap gap-2.5">
                   <button
                     type="button"
@@ -2313,11 +2313,11 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
             </div>
 
             {/* COMMENTS SECTION (<comments>) */}
-            <div className="flex bg-white">
-              <div className="w-[110px] min-w-[110px] bg-[#dce8f5] p-3.5 font-bold text-[13px] text-[#333]">
+            <div className="flex mb-2.5 cb-edit-section">
+              <div className="w-[132px] min-w-[132px] bg-[#e3edf7] px-3.5 py-3 font-bold text-[15px] text-[#24497a] rounded-l-lg">
                 Comments
               </div>
-              <div className="flex-1 bg-white p-3 px-4">
+              <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0">
                 <textarea
                   value={form.comments || ''}
                   onChange={(e) => setForm(prev => ({ ...prev, comments: e.target.value }))}
@@ -2359,13 +2359,13 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
         />
 
         {/* BOTTOM BUTTON BAR */}
-        <div className="bg-[#dce8f5] p-3.5 px-4 flex items-center justify-between border-t border-slate-300">
+        <div className="bg-[#e3edf7] p-3 px-4 flex items-center justify-between">
           <div className="flex items-center space-x-2.5">
             <button
               type="submit"
               form="clause-form"
               disabled={isSaving}
-              className="bg-[#2a6db5] hover:bg-[#205896] disabled:opacity-50 text-white font-bold text-sm px-6 py-1.5 rounded transition-colors shadow-xs cursor-pointer"
+              className="bg-[#2a6db5] hover:bg-[#1a5a9a] disabled:opacity-50 text-white font-bold text-[15px] px-[22px] py-[7px] rounded-lg transition-colors cursor-pointer"
             >
               {isSaving ? 'Сохранение...' : 'Save'}
             </button>
@@ -2373,7 +2373,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSaving}
-              className="bg-white hover:bg-slate-100 text-[#333] border border-[#bbb] font-medium text-sm px-6 py-1.5 rounded transition-colors cursor-pointer"
+              className="bg-white hover:bg-[#eee] text-[#333] border border-[#bbb] text-[15px] px-[22px] py-[7px] rounded-lg transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -2382,7 +2382,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 hover:bg-[#cbe0f5] text-slate-500 hover:text-slate-800 rounded transition-colors cursor-pointer"
+            className="p-1 hover:bg-[#d3e2f2] text-slate-500 hover:text-slate-800 rounded transition-colors cursor-pointer"
             title="Закрыть"
           >
             <X className="w-5 h-5" />
