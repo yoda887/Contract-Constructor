@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Crown, Loader2, Plus, Trash2, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Crown, Loader2, Plus, Trash2 } from 'lucide-react';
 import {
   WorkspaceAdmin,
   subscribeToAdmins,
@@ -11,7 +11,7 @@ import { useAuth } from '../../contexts/AuthContext';
 
 /** Lists workspace administrators (/admins) and lets an admin add or remove others. */
 export const AdminsPanel: React.FC = () => {
-  const { user, isRegisteredAdmin } = useAuth();
+  const { user } = useAuth();
   const [admins, setAdmins] = useState<WorkspaceAdmin[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -67,25 +67,6 @@ export const AdminsPanel: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {isRegisteredAdmin ? (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-          <span>
-            Вы зарегистрированы как администратор в коллекции <code className="font-mono">/admins</code>.
-            Права больше не зависят от email, прописанного в коде.
-          </span>
-        </div>
-      ) : (
-        <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-          <span>
-            Вы вошли как администратор только через временный email из правил, записи в{' '}
-            <code className="font-mono">/admins</code> пока нет. Скорее всего, ещё не опубликованы новые
-            правила Firestore — опубликуйте их и войдите заново.
-          </span>
-        </div>
-      )}
-
       <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 space-y-1">
         <p className="font-bold text-slate-900">Как добавить администратора</p>
         <p>

@@ -51,28 +51,12 @@ describe('AuthContext: admin detection', () => {
     admins.add('u-anna');
     const auth = await signIn({ uid: 'u-anna', email: 'anna@example.com', emailVerified: true });
     expect(auth.isOwnerAdmin).toBe(true);
-    expect(auth.isRegisteredAdmin).toBe(true);
+    expect(auth.isAuthorized).toBe(true);
     expect(auth.accessRole).toBe('owner');
-    expect(addWorkspaceAdmin).not.toHaveBeenCalled();
   });
 
-  it('registers the bootstrap owner in /admins on first sign-in', async () => {
-    const auth = await signIn({ uid: 'u-owner', email: 'DEDUST1980@gmail.com', emailVerified: true, displayName: 'Владелец' });
-    expect(addWorkspaceAdmin).toHaveBeenCalledWith(expect.objectContaining({ uid: 'u-owner' }));
-    expect(admins.has('u-owner')).toBe(true);
-    expect(auth.isOwnerAdmin).toBe(true);
-    expect(auth.isRegisteredAdmin).toBe(true);
-  });
-
-  it('keeps the bootstrap owner as admin even if registration fails (old rules)', async () => {
-    failAddAdmin = true;
-    const auth = await signIn({ uid: 'u-owner', email: 'dedust1980@gmail.com', emailVerified: true });
-    expect(auth.isOwnerAdmin).toBe(true);
-    expect(auth.isRegisteredAdmin).toBe(false);
-  });
-
-  it('does not trust an unverified bootstrap email', async () => {
-    const auth = await signIn({ uid: 'u-spoof', email: 'dedust1980@gmail.com', emailVerified: false });
+  it('gives no admin rights by email alone (the former hard-coded owner email)', async () => {
+    const auth = await signIn({ uid: 'u-other', email: 'dedust1980@gmail.com', emailVerified: true });
     expect(auth.isOwnerAdmin).toBe(false);
     expect(auth.isAuthorized).toBe(false);
     expect(addWorkspaceAdmin).not.toHaveBeenCalled();

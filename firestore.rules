@@ -27,14 +27,6 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    // TEMPORARY bootstrap owner. Its only job is to let the first admin register
-    // themselves in /admins (the app does it automatically on sign-in).
-    // Remove this function (and its use below) once /admins/{your uid} exists.
-    function isBootstrapOwner() {
-      return request.auth.token.email == 'dedust1980@gmail.com' &&
-        request.auth.token.email_verified == true;
-    }
-
     // Workspace administrators are listed in /admins/{uid} (managed in the app UI).
     function isListedAdmin() {
       return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
@@ -42,7 +34,7 @@ service cloud.firestore {
 
     // Admin: manages /api_access, /admins, migration. (Name kept for compatibility.)
     function isOwnerAdmin() {
-      return isSignedIn() && (isBootstrapOwner() || isListedAdmin());
+      return isSignedIn() && isListedAdmin();
     }
 
     // Delegated external bot/service account check (ClauseBuddy) via owner-managed api_access

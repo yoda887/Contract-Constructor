@@ -33,10 +33,10 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
   },
   {
     id: 3,
-    name: 'Email spoofing with email_verified = false',
+    name: 'User not listed in /admins (e-mail grants no rights)',
     collectionPath: '/clauses/71',
     operation: 'get',
-    auth: { uid: 'spoof-uid', email: 'dedust1980@gmail.com', email_verified: false },
+    auth: { uid: 'spoof-uid', email: 'former-owner@example.com', email_verified: false },
     expected: 'PERMISSION_DENIED',
   },
   {
@@ -95,8 +95,8 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     name: 'Update with client-forged updatedAt != request.time',
     collectionPath: '/clauses/71',
     operation: 'update',
-    auth: { uid: 'owner-uid', email: 'dedust1980@gmail.com', email_verified: true },
-    payload: { rev: 2, updatedAt: '2026-01-01T00:00:00Z', updatedBy: 'web:dedust1980@gmail.com', deleted: false },
+    auth: { uid: 'owner-uid', email: 'admin@example.com', email_verified: true },
+    payload: { rev: 2, updatedAt: '2026-01-01T00:00:00Z', updatedBy: 'web:admin@example.com', deleted: false },
     expected: 'PERMISSION_DENIED',
   },
   {
@@ -104,7 +104,7 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     name: 'Premature physical delete of clause deleted less than 30 days ago',
     collectionPath: '/clauses/71',
     operation: 'delete',
-    auth: { uid: 'owner-uid', email: 'dedust1980@gmail.com', email_verified: true },
+    auth: { uid: 'owner-uid', email: 'admin@example.com', email_verified: true },
     expected: 'PERMISSION_DENIED',
   },
   {
@@ -112,7 +112,7 @@ export const DIRTY_DOZEN_TESTS: SecurityTestCase[] = [
     name: 'Unauthorized update on /meta/schema (immutable after bootstrap)',
     collectionPath: '/meta/schema',
     operation: 'update',
-    auth: { uid: 'owner-uid', email: 'dedust1980@gmail.com', email_verified: true },
+    auth: { uid: 'owner-uid', email: 'admin@example.com', email_verified: true },
     payload: { schemaVersion: 3 },
     expected: 'PERMISSION_DENIED',
   },

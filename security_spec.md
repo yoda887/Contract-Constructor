@@ -2,7 +2,7 @@
 
 ## Data Invariants
 1. **Default-Deny Baseline**: Any path not explicitly matched is denied for all reads and writes.
-2. **Admin Identity**: Administrators are listed in `/admins/{uid}` (`isListedAdmin()`). Only admins can manage `/api_access/{clientUid}` and `/admins/{uid}`; an admin cannot remove themselves, so at least one admin always remains. **Temporary bootstrap:** the verified owner account (`dedust1980@gmail.com` with `email_verified == true`, `isBootstrapOwner()`) is also treated as admin so that it can register itself in `/admins` on first sign-in; this clause is to be removed once that document exists.
+2. **Admin Identity**: Administrators are listed in `/admins/{uid}` (`isListedAdmin()`); no e-mail address grants admin rights. Only admins can manage `/api_access/{clientUid}` and `/admins/{uid}`; an admin cannot remove themselves, so at least one admin always remains.
 3. **Delegated Bot/Service Access (ClauseBuddy)**: An external bot or service account authenticated via Firebase Auth (Email/Password) is granted access to `/clauses`, `/folders`, `/meta`, `/templates`, and `/contracts` ONLY if `/api_access/$(request.auth.uid)` exists and has `active == true`. Write operations additionally require `role == 'read_write'`.
 4. **Revocation**: Deleting `/api_access/{clientUid}` or setting `active = false` immediately revokes all access for that bot/service UID.
 5. **Optimistic Concurrency & Server Time (`validWrite` + `nextRev`)**:
@@ -29,7 +29,7 @@
 ## The "Dirty Dozen" Adversarial Payloads (Must Return PERMISSION_DENIED)
 1. **Unauthenticated Read**: Anonymous `GET /clauses/71` with `request.auth == null`.
 2. **Unauthenticated Write**: Anonymous `CREATE /clauses/evil-1`.
-3. **Email Spoofing Attack**: `GET /clauses/71` with `token.email == 'dedust1980@gmail.com'` and `token.email_verified == false`.
+3. **Email-Based Admin Claim**: User not listed in `/admins` (with any e-mail, verified or not) attempting `LIST /api_access`.
 4. **Unauthorized Signed-In User**: Authenticated user not in `/api_access` attempting `LIST /clauses`.
 5. **Self-Assigned API Access**: Non-owner attempting `CREATE /api_access/$(uid)`.
 6. **Access List Scraping**: Authorized bot attempting `LIST /api_access` or `GET /api_access/other-uid`.
