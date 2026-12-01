@@ -1,336 +1,47 @@
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { 
-  Clause, ClauseConflict, FolderNode, ContractDocument, SampleTemplate, 
-  QuestionnaireAnswer, AuditResult, ContractSummary
-} from '../types';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { Clause, ContractDocument, SampleTemplate, QuestionnaireAnswer, AuditResult } from '../types';
 import { runDocumentAudit } from '../services/auditService';
 import { stemsMatch } from '../utils/variableResolver';
 import { generateUniqueClauseId } from '../utils/idGenerator';
-import { 
-  SUPPORTED_SCHEMA_VERSION,
-  seedFirestoreIfEmpty,
-  subscribeToClauses,
-  subscribeToTemplates,
-  subscribeToFolders,
-  getMetaSchema,
-  createClauseInDb,
-  updateClauseTransactional,
-  duplicateClauseAsCopy,
-  softDeleteClause,
-  softDeleteFolderCascade,
-  createFolderInDb,
-  renameOrMoveFolderTransactional,
-  reorderClauseInFolder,
-  restoreDeletedItems,
-  purgeExpiredDeletedItem,
-  purgeAllExpiredTrash,
-  sortByOrderAndName,
-  saveTemplateToDb,
+import {
   generateContractId,
-  serializeContractForSave,
-  saveContractToDb,
-  getContractFromDb,
-  softDeleteDocument,
+  purgeAllExpiredTrash,
   restoreDocument,
-  subscribeToContracts,
   type TrashableCollection,
 } from '../services/firebaseService';
+import {
+  applyLibraryClause,
+  buildTemplateDraft,
+  contractTitleForTemplate,
+  createBlankDocument,
+  isLinkedToLibraryClause,
+  upsertQuestions,
+} from './contract/contractHelpers';
+import { useToast } from './contract/useToast';
+import { useTemplates } from './contract/useTemplates';
+import { useClauseLibrary } from './contract/useClauseLibrary';
+import { useContractPersistence } from './contract/useContractPersistence';
+
+export type { ContractSaveStatus, ContractConflict } from './contract/contractHelpers';
 
 /**
- * Autosave state of the open contract:
- * - pristine: freshly created from a template, nothing to save yet
- * - dirty:    there are unsaved edits (save is scheduled)
- * - saving:   write in flight
- * - saved:    Firestore has the current version
- * - error:    last write failed (will retry on next edit or via retry)
- * - conflict: someone else changed or deleted the contract; autosave is paused until resolved
- * - readonly: the user has no write access
+ * State and actions of the contract editor. Composes the focused hooks in ./contract/:
+ * - useClauseLibrary        — folders and clauses, clause conflicts, library trash
+ * - useTemplates            — templates, versioned saves, clause propagation
+ * - useContractPersistence  — autosave of the open contract, contract list, conflicts
+ * and owns the open contract itself (editing, Q&A, applying templates).
  */
-export type ContractSaveStatus = 'pristine' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict' | 'readonly';
-
-/** Another user's version of the open contract (null if they moved it to the trash or it is gone). */
-export interface ContractConflict {
-  remote: ContractDocument | null;
-}
-
-const AUTOSAVE_DELAY_MS = 1500;
-const LAST_CONTRACT_KEY = 'contract-constructor:lastContractId';
-
-function readLastContractId(): string | null {
-  try {
-    return window.localStorage.getItem(LAST_CONTRACT_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeLastContractId(id: string | null) {
-  try {
-    if (id) window.localStorage.setItem(LAST_CONTRACT_KEY, id);
-    else window.localStorage.removeItem(LAST_CONTRACT_KEY);
-  } catch {
-    // Storage can be unavailable (private mode, iframe) — not critical.
-  }
-}
-
-function errorMessage(err: unknown): string {
-  if (!(err instanceof Error)) return String(err);
-  try {
-    const parsed = JSON.parse(err.message);
-    return parsed?.error || err.message;
-  } catch {
-    return err.message;
-  }
-}
-
-function createBlankDocument(): ContractDocument {
-  const blankParty = (shortName: string, role: string) => ({
-    name: '',
-    shortName,
-    role,
-    code: '',
-    address: '',
-    director: '',
-    directorGenitive: '',
-    bankAccount: '',
-    bankName: '',
-    mfo: '',
-    email: '',
-    phone: ''
-  });
-  return {
-    id: generateContractId(),
-    title: 'НОВЫЙ ДОГОВОР',
-    number: 'Б/Н',
-    date: new Date().toISOString().split('T')[0],
-    city: 'г. Москва',
-    partyA: blankParty('Сторона А', 'Поставщик'),
-    partyB: blankParty('Сторона Б', 'Покупатель'),
-    clauses: [],
-    customVariables: {},
-    bilingual: false,
-    includeTitleInClause: true,
-    includeNumbering: true,
-    bulletFormat: false,
-    questionnaire: [],
-    printTitle: true,
-    showSystemPreamble: false,
-    repeatingLists: {}
-  };
-}
-
 export function useContractManager(isAuthorized: boolean = false, canWrite: boolean = false) {
   // Main Top Mode: 'drafting' (Конструктор шаблонов) vs 'qa' (Q&A Заполнение)
   const [mainMode, setActiveMainMode] = useState<'drafting' | 'qa'>('drafting');
-
-  // Templates Management State
-  // Raw templates from Firestore (includes soft-deleted ones for the Trash)
-  const [allTemplates, setTemplates] = useState<SampleTemplate[]>([]);
-  const templates = useMemo(() => allTemplates.filter((t) => !t.deleted), [allTemplates]);
-  const deletedTemplates = useMemo(() => allTemplates.filter((t) => t.deleted === true), [allTemplates]);
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
-
-  // Raw Library State (includes soft-deleted docs for Trash)
-  const [allFolders, setAllFolders] = useState<FolderNode[]>([]);
-  const [allClauses, setAllClauses] = useState<Clause[]>([]);
-
-  // Active (non-deleted) & Trash (deleted) views (Section 4, п. 3)
-  const folders = useMemo(
-    () => sortByOrderAndName(allFolders.filter((f) => !f.deleted)),
-    [allFolders]
-  );
-  const deletedFolders = useMemo(
-    () => allFolders.filter((f) => f.deleted === true),
-    [allFolders]
-  );
-  const clauses = useMemo(
-    () => sortByOrderAndName(allClauses.filter((c) => !c.deleted)),
-    [allClauses]
-  );
-  const deletedClauses = useMemo(
-    () => allClauses.filter((c) => c.deleted === true),
-    [allClauses]
-  );
-
-  // Schema version guard (Section 2: meta/schema)
-  const [schemaWarning, setSchemaWarning] = useState<string | null>(null);
-
-  // Optimistic concurrency conflict state (Section 3, п. 1.2)
-  const [activeConflict, setActiveConflict] = useState<ClauseConflict | null>(null);
-
-  // Sync with Firestore
-  const [isDbLoaded, setIsDbLoaded] = useState<boolean>(false);
-
-  // Restore of the last opened contract: runs once per sign-in, before the default template is applied.
-  const [restoreState, setRestoreState] = useState<'pending' | 'restored' | 'none'>('pending');
-
-  useEffect(() => {
-    if (!isAuthorized) {
-      setAllClauses([]);
-      setTemplates([]);
-      setAllFolders([]);
-      setSchemaWarning(null);
-      setIsDbLoaded(false);
-      setRestoreState('pending');
-      setAllContracts([]);
-      return;
-    }
-
-    seedFirestoreIfEmpty();
-
-    getMetaSchema()
-      .then((schema) => {
-        if (schema && typeof schema.schemaVersion === 'number' && schema.schemaVersion > SUPPORTED_SCHEMA_VERSION) {
-          setSchemaWarning(
-            `Версия схемы базы данных (${schema.schemaVersion}) новее поддерживаемой этим веб-приложением (${SUPPORTED_SCHEMA_VERSION}). Обновите приложение перед сохранением правок.`
-          );
-        } else {
-          setSchemaWarning(null);
-        }
-      })
-      .catch(() => {
-        // Non-blocking if meta/schema does not exist yet before migration
-      });
-
-    const unsubClauses = subscribeToClauses((dbClauses) => {
-      setAllClauses(dbClauses);
-    });
-
-    const unsubTemplates = subscribeToTemplates((dbTemplates) => {
-      setTemplates(dbTemplates);
-    });
-
-    const unsubFolders = subscribeToFolders((dbFolders) => {
-      setAllFolders(dbFolders);
-    });
-
-    const unsubContracts = subscribeToContracts(
-      (items) => setAllContracts(items),
-      () => setAllContracts([])
-    );
-
-    // Try to reopen the contract the user worked on last time.
-    const lastId = readLastContractId();
-    if (!lastId) {
-      setRestoreState('none');
-    } else {
-      getContractFromDb(lastId)
-        .then((loaded) => {
-          if (loaded && !loaded.deleted) {
-            loadContractIntoState(loaded);
-            setIsDbLoaded(true);
-            setRestoreState('restored');
-          } else {
-            writeLastContractId(null);
-            setRestoreState('none');
-          }
-        })
-        .catch(() => setRestoreState('none'));
-    }
-
-    return () => {
-      unsubClauses();
-      unsubTemplates();
-      unsubFolders();
-      unsubContracts();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthorized]);
-
-  // On initial DB load ONLY (and only if no saved contract was restored), select default template
-  useEffect(() => {
-    if (restoreState !== 'none') return;
-    if (templates.length === 0 || clauses.length === 0 || isDbLoaded) return;
-
-    // Determine default template from DB on startup
-    const targetTemplateId = selectedTemplateId && templates.some(t => t.id === selectedTemplateId)
-      ? selectedTemplateId
-      : templates[0].id;
-
-    setSelectedTemplateId(targetTemplateId);
-
-    const activeTpl = templates.find(t => t.id === targetTemplateId) || templates[0];
-    if (activeTpl) {
-      // Build clauses strictly in order of activeTpl.clauses or activeTpl.clauseIds
-      const templateClauses: Clause[] = [];
-      if (activeTpl.clauses && activeTpl.clauses.length > 0) {
-        templateClauses.push(...activeTpl.clauses);
-      } else {
-        (activeTpl.clauseIds || []).forEach(cid => {
-          const found = clauses.find(c => c.id === cid);
-          if (found) templateClauses.push(found);
-        });
-      }
-
-      // Collect clause-level questions
-      const clauseQuestions: QuestionnaireAnswer[] = [];
-      templateClauses.forEach(c => {
-        if (c.questions && c.questions.length > 0) {
-          c.questions.forEach(q => {
-            if (!clauseQuestions.some(existing => existing.id === q.id)) {
-              clauseQuestions.push(q);
-            }
-          });
-        }
-      });
-
-      // Combine template questionnaire questions + clause-level questions
-      const combinedQuestionnaire = [...(activeTpl.questionnaire || [])];
-      clauseQuestions.forEach(cq => {
-        if (!combinedQuestionnaire.some(fq => fq.id === cq.id)) {
-          combinedQuestionnaire.push(cq);
-        }
-      });
-
-      setDocument(prev => ({
-        ...prev,
-        title: `ДОГОВОР (${activeTpl.name.toUpperCase()}) № 2026/01`,
-        partyA: { ...prev.partyA, role: activeTpl.partyARole },
-        partyB: { ...prev.partyB, role: activeTpl.partyBRole },
-        clauses: templateClauses,
-        questionnaire: combinedQuestionnaire,
-        customVariables: activeTpl.customVariables || {}
-      }));
-
-      const initialAns: Record<string, any> = {};
-      combinedQuestionnaire.forEach(q => {
-        if (q.value !== undefined) initialAns[q.id] = q.value;
-      });
-      setQaAnswers(initialAns);
-      baselinePendingRef.current = true; // fresh from template — don't save until edited
-      setIsDbLoaded(true);
-    }
-  }, [templates, clauses, isDbLoaded, selectedTemplateId, restoreState]);
-
-  // Saved contracts list ("Мои договоры"); soft-deleted ones go to the Trash
-  const [allContracts, setAllContracts] = useState<ContractSummary[]>([]);
-  const contracts = useMemo(() => allContracts.filter((c) => !c.deleted), [allContracts]);
-  const deletedContracts = useMemo(() => allContracts.filter((c) => c.deleted), [allContracts]);
-
-  // Autosave bookkeeping
-  const [saveStatus, setSaveStatus] = useState<ContractSaveStatus>('pristine');
-  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saveTick, setSaveTick] = useState(0); // bumps after each save to re-check for newer edits
-  const lastSavedJsonRef = useRef<string | null>(null);
-  const baselinePendingRef = useRef(false); // next payload becomes the baseline instead of being saved
-  const saveInFlightRef = useRef(false);
-  // rev of the Firestore version the editor is based on (0 = never saved)
-  const baseRevRef = useRef(0);
-  const [contractConflict, setContractConflict] = useState<ContractConflict | null>(null);
+  const { toastMessage, showToast } = useToast();
 
   // Active Draft / Document State
   const [document, setDocument] = useState<ContractDocument>(createBlankDocument);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
 
   // Selection state for active clause in template
   const [selectedClauseId, setSelectedClauseId] = useState<string | null>(null);
-
-  // Library State
-  const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [expandedFolderIds, setExpandedFolderIds] = useState<string[]>(['1', '2', '8', '11']);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [onlyFavorites, setOnlyFavorites] = useState(false);
 
   // Drafting Sub-Tabs: 'structure' | 'library'
   const [draftingTab, setDraftingTab] = useState<'structure' | 'library'>('library');
@@ -350,349 +61,105 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
   // Q&A Wizard Step Index
   const [qaStepIndex, setQaStepIndex] = useState<number>(0);
 
-  // Toast Notification
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
-
   // Modals visibility
   const [showEditModal, setShowEditModal] = useState(false);
   const [clauseToEdit, setClauseToEdit] = useState<Clause | null>(null);
   const [showAuditModal, setShowAuditModal] = useState(false);
   const [auditResult, setAuditResult] = useState<AuditResult | null>(null);
 
+  // True once the default template was applied to the fresh contract on startup
+  const [isDbLoaded, setIsDbLoaded] = useState<boolean>(false);
+  useEffect(() => {
+    if (!isAuthorized) setIsDbLoaded(false);
+  }, [isAuthorized]);
+
+  // ---- Composed hooks ------------------------------------------------------
+
+  const templatesApi = useTemplates(isAuthorized, showToast);
+  const { templates, deletedTemplates, setTemplates } = templatesApi;
+
+  const library = useClauseLibrary(isAuthorized, {
+    showToast,
+    onLibraryClauseSaved: (clause, noChanges) => syncSavedClauseIntoDocumentAndTemplates(clause, noChanges),
+    onLibraryClauseDeleted: (clauseId) =>
+      setDocument(prev => ({
+        ...prev,
+        clauses: prev.clauses.filter(c => c.id !== clauseId && c.libraryClauseId !== clauseId)
+      })),
+    onShowRemoteClause: (clause) => setClauseToEdit(clause),
+    onCloseClauseEditor: () => setShowEditModal(false),
+  });
+  const { allFolders, allClauses, folders, clauses, deletedFolders, deletedClauses } = library;
+
+  const onStartFreshContractRef = useRef<(() => void) | null>(null);
+  const persistence = useContractPersistence({
+    isAuthorized,
+    canWrite,
+    document,
+    setDocument,
+    qaAnswers,
+    setQaAnswers,
+    selectedTemplateId,
+    setSelectedTemplateId,
+    setQaStepIndex,
+    isDefaultContractReady: isDbLoaded,
+    onStartFreshContractRef,
+    showToast,
+  });
+  const { restoreState, deletedContracts, markFreshContract } = persistence;
+
   const activeTemplate = useMemo(() => {
     return templates.find(t => t.id === selectedTemplateId) || templates[0];
   }, [templates, selectedTemplateId]);
 
-  // ===========================================================================
-  // Contract persistence (autosave to /contracts/{id})
-  // ===========================================================================
+  // ---- Templates → contract ------------------------------------------------
 
-  /** Puts a contract loaded from Firestore into the editor without triggering a save. */
-  const loadContractIntoState = (loaded: ContractDocument) => {
-    const {
-      qaAnswers: loadedAnswers, templateId,
-      updatedAt: _u, updatedBy: _b, rev, deleted: _d, deletedAt: _da, deletedBy: _db,
-      ...rest
-    } = loaded;
-    const blank = createBlankDocument();
-    setDocument({
-      ...blank,
-      ...rest,
-      partyA: { ...blank.partyA, ...(rest.partyA || {}) },
-      partyB: { ...blank.partyB, ...(rest.partyB || {}) },
-    });
-    setQaAnswers(loadedAnswers || {});
-    setSelectedTemplateId(templateId || '');
-    setQaStepIndex(0);
-    baselinePendingRef.current = true;
-    baseRevRef.current = typeof rev === 'number' ? rev : 0;
-    setContractConflict(null);
-    setLastSavedAt(loaded.updatedAt ? Date.now() : null);
-    writeLastContractId(loaded.id);
-  };
-
-  const contractPayloadJson = useMemo(
-    () => serializeContractForSave({
-      ...document,
-      qaAnswers,
-      templateId: selectedTemplateId || undefined,
-    }),
-    [document, qaAnswers, selectedTemplateId]
-  );
-
-  // Always-fresh view of the current contract for async handlers
-  const latestContractRef = useRef<ContractDocument>(document);
-  latestContractRef.current = { ...document, qaAnswers, templateId: selectedTemplateId || undefined };
-  const latestJsonRef = useRef(contractPayloadJson);
-  latestJsonRef.current = contractPayloadJson;
-
-  const isContractHydrated = restoreState === 'restored' || (restoreState === 'none' && isDbLoaded);
-
-  const performSave = useCallback(async (): Promise<boolean> => {
-    if (saveInFlightRef.current) return false;
-    const snapshot = latestContractRef.current;
-    const json = latestJsonRef.current;
-    if (json === lastSavedJsonRef.current) return true;
-
-    saveInFlightRef.current = true;
-    setSaveStatus('saving');
-    try {
-      const result = await saveContractToDb(snapshot, baseRevRef.current);
-      if (result.status === 'conflict') {
-        setContractConflict({ remote: result.remote });
-        setSaveStatus('conflict');
-        return false;
-      }
-      baseRevRef.current = result.rev;
-      lastSavedJsonRef.current = json;
-      setLastSavedAt(Date.now());
-      setSaveError(null);
-      setSaveStatus(latestJsonRef.current === json ? 'saved' : 'dirty');
-      writeLastContractId(snapshot.id);
-      return true;
-    } catch (err) {
-      setSaveError(errorMessage(err));
-      setSaveStatus('error');
-      return false;
-    } finally {
-      saveInFlightRef.current = false;
-      setSaveTick((t) => t + 1);
-    }
-  }, []);
-
-  // Debounced autosave
-  useEffect(() => {
-    if (!isContractHydrated) return;
-
-    if (baselinePendingRef.current) {
-      baselinePendingRef.current = false;
-      lastSavedJsonRef.current = contractPayloadJson;
-      const isPersisted = baseRevRef.current > 0 || lastSavedAt !== null;
-      setSaveStatus(canWrite ? (isPersisted ? 'saved' : 'pristine') : 'readonly');
-      return;
-    }
-    if (!canWrite) {
-      setSaveStatus('readonly');
-      return;
-    }
-    if (contractConflict) return; // paused until the user resolves the conflict
-    if (contractPayloadJson === lastSavedJsonRef.current) return;
-    if (saveInFlightRef.current) return; // re-checked via saveTick when the write finishes
-
-    setSaveStatus((prev) => (prev === 'error' ? 'error' : 'dirty'));
-    const timer = window.setTimeout(() => {
-      void performSave();
-    }, AUTOSAVE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contractPayloadJson, isContractHydrated, canWrite, saveTick, performSave, contractConflict]);
-
-  // Warn before closing the tab with unsaved edits
-  useEffect(() => {
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (canWrite && isContractHydrated && !contractConflict && latestJsonRef.current !== lastSavedJsonRef.current) {
-        void performSave();
-        e.preventDefault();
-        e.returnValue = '';
-      }
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [canWrite, isContractHydrated, performSave, contractConflict]);
-
-  /** Saves pending edits of the current contract before switching to another one. */
-  const flushBeforeSwitch = async (): Promise<boolean> => {
-    if (contractConflict) {
-      showToast('Сначала разрешите конфликт версий текущего договора');
-      return false;
-    }
-    if (!canWrite || latestJsonRef.current === lastSavedJsonRef.current) return true;
-    const ok = await performSave();
-    if (!ok) {
-      showToast('Не удалось сохранить текущий договор — переключение отменено');
-    }
-    return ok;
-  };
-
-  const handleOpenContract = async (contractId: string) => {
-    if (contractId === document.id) return;
-    if (!(await flushBeforeSwitch())) return;
-    try {
-      const loaded = await getContractFromDb(contractId);
-      if (!loaded || loaded.deleted) {
-        showToast('Договор не найден — возможно, он был удалён');
-        return;
-      }
-      loadContractIntoState(loaded);
-      setSaveStatus(canWrite ? 'saved' : 'readonly');
-      showToast(`Открыт договор «${loaded.title}»`);
-    } catch (err) {
-      showToast(`Ошибка загрузки договора: ${errorMessage(err)}`);
-    }
-  };
-
-  /** Replaces the editor with a fresh contract (from the active template if there is one). */
-  const startFreshContract = () => {
-    setDocument(createBlankDocument());
-    setLastSavedAt(null);
-    setContractConflict(null);
-    baseRevRef.current = 0;
-    if (activeTemplate) {
-      handleApplyTemplate(activeTemplate);
-    } else {
-      setQaAnswers({});
-      baselinePendingRef.current = true;
-    }
-  };
-
-  const handleNewContract = async () => {
-    if (!(await flushBeforeSwitch())) return;
-    startFreshContract();
-    showToast('Создан новый договор');
-  };
-
-  /** Moves a contract to the trash (it can be restored for 30 days). */
-  const handleDeleteContract = async (contractId: string) => {
-    try {
-      await softDeleteDocument('contracts', contractId);
-      if (contractId === document.id) {
-        writeLastContractId(null);
-        lastSavedJsonRef.current = null;
-        startFreshContract();
-      }
-      showToast('Договор перемещён в корзину');
-    } catch (err) {
-      showToast(`Не удалось удалить договор: ${errorMessage(err)}`);
-    }
-  };
-
-  const handleRetrySave = () => {
-    void performSave();
-  };
-
-  // ---- Contract version conflict resolution --------------------------------
-
-  /** Discard my unsaved edits and load the other user's version. */
-  const handleContractConflictTakeRemote = () => {
-    const conflict = contractConflict;
-    if (!conflict) return;
-    if (conflict.remote) {
-      loadContractIntoState(conflict.remote);
-      setSaveStatus('saved');
-      showToast('Загружена актуальная версия договора');
-    } else {
-      writeLastContractId(null);
-      startFreshContract();
-      showToast('Договор был удалён другим пользователем — открыт новый договор');
-    }
-  };
-
-  /** Overwrite the stored version (or a trashed contract) with mine. */
-  const handleContractConflictOverwrite = async () => {
-    const snapshot = latestContractRef.current;
-    const json = latestJsonRef.current;
-    setSaveStatus('saving');
-    try {
-      const result = await saveContractToDb(snapshot, baseRevRef.current, { force: true });
-      if (result.status === 'saved') {
-        baseRevRef.current = result.rev;
-        lastSavedJsonRef.current = json;
-        setContractConflict(null);
-        setLastSavedAt(Date.now());
-        setSaveError(null);
-        setSaveStatus('saved');
-        showToast('Ваша версия договора сохранена');
-      }
-    } catch (err) {
-      setSaveError(errorMessage(err));
-      setSaveStatus('conflict');
-      showToast(`Не удалось перезаписать договор: ${errorMessage(err)}`);
-    }
-  };
-
-  /** Keep both: save my version as a new contract. */
-  const handleContractConflictSaveCopy = () => {
-    setContractConflict(null);
-    baseRevRef.current = 0;
-    lastSavedJsonRef.current = null;
-    setLastSavedAt(null);
-    setDocument((prev) => ({
-      ...prev,
-      id: generateContractId(),
-      title: `${prev.title} (копия)`.slice(0, 1000),
-    }));
-    showToast('Ваша версия будет сохранена как новый договор');
-  };
-
-  // Apply Template
-  const handleApplyTemplate = (tpl: SampleTemplate) => {
+  /** Fills the open contract from a template (a fresh, not yet saved contract). */
+  const fillDocumentFromTemplate = (tpl: SampleTemplate, assignNewId: boolean) => {
+    const draft = buildTemplateDraft(tpl, clauses);
     setSelectedTemplateId(tpl.id);
-    
-    // Order clauses strictly according to tpl.clauses or tpl.clauseIds
-    const templateClauses: Clause[] = [];
-    if (tpl.clauses && tpl.clauses.length > 0) {
-      templateClauses.push(...tpl.clauses);
-    } else {
-      (tpl.clauseIds || []).forEach(cid => {
-        const found = clauses.find(c => c.id === cid);
-        if (found) templateClauses.push(found);
-      });
-    }
-
-    const clauseQuestions: QuestionnaireAnswer[] = [];
-    templateClauses.forEach(c => {
-      if (c.questions && c.questions.length > 0) {
-        c.questions.forEach(q => {
-          if (!clauseQuestions.some(existing => existing.id === q.id)) {
-            clauseQuestions.push(q);
-          }
-        });
-      }
-    });
-
-    const combinedQuestionnaire = [...(tpl.questionnaire || [])];
-    clauseQuestions.forEach(cq => {
-      if (!combinedQuestionnaire.some(fq => fq.id === cq.id)) {
-        combinedQuestionnaire.push(cq);
-      }
-    });
-
-    // Applying a template starts a NEW contract (new id), so the previously
-    // filled contract stays intact in Firestore instead of being overwritten.
     setDocument(prev => ({
       ...prev,
-      id: generateContractId(),
-      title: `ДОГОВОР (${tpl.name.toUpperCase()}) № ${new Date().getFullYear()}/01`,
+      ...(assignNewId ? { id: generateContractId() } : {}),
+      title: contractTitleForTemplate(tpl),
       partyA: { ...prev.partyA, role: tpl.partyARole },
       partyB: { ...prev.partyB, role: tpl.partyBRole },
-      clauses: templateClauses,
-      questionnaire: combinedQuestionnaire,
+      clauses: draft.clauses,
+      questionnaire: draft.questionnaire,
       customVariables: tpl.customVariables || {}
     }));
+    setQaAnswers(draft.initialAnswers);
+    markFreshContract(); // not saved until the user edits something
+  };
 
-    const initialAns: Record<string, any> = {};
-    combinedQuestionnaire.forEach(q => {
-      if (q.value !== undefined) initialAns[q.id] = q.value;
-    });
-    setQaAnswers(initialAns);
+  // On initial DB load ONLY (and only if no saved contract was restored), apply the default template
+  useEffect(() => {
+    if (restoreState !== 'none') return;
+    if (templates.length === 0 || clauses.length === 0 || isDbLoaded) return;
+
+    const targetTemplateId = selectedTemplateId && templates.some(t => t.id === selectedTemplateId)
+      ? selectedTemplateId
+      : templates[0].id;
+    const activeTpl = templates.find(t => t.id === targetTemplateId) || templates[0];
+    if (activeTpl) {
+      fillDocumentFromTemplate(activeTpl, false);
+      setIsDbLoaded(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templates, clauses, isDbLoaded, selectedTemplateId, restoreState]);
+
+  // Apply Template: starts a NEW contract (new id), so the previously filled
+  // contract stays intact in Firestore instead of being overwritten.
+  const handleApplyTemplate = (tpl: SampleTemplate) => {
+    fillDocumentFromTemplate(tpl, true);
     setQaStepIndex(0);
-    setLastSavedAt(null);
-    baseRevRef.current = 0;
-    setContractConflict(null);
-    baselinePendingRef.current = true; // not saved until the user edits something
-
     showToast(`Загружен шаблон "${tpl.name}" из базы данных`);
   };
 
-  const templateConflictMessage = (name: string) =>
-    `Шаблон «${name}» уже изменил другой пользователь. Ваши изменения не сохранены: ` +
-    'откройте шаблон заново и повторите.';
-
-  /**
-   * Saves a template with optimistic concurrency and puts the stored version
-   * (with its new rev) into local state. Returns false on conflict or error.
-   */
-  const saveTemplateVersioned = async (tpl: SampleTemplate, successMessage: string): Promise<boolean> => {
-    try {
-      const result = await saveTemplateToDb(tpl);
-      if (result.status === 'conflict') {
-        showToast(templateConflictMessage(tpl.name));
-        return false;
-      }
-      const stored: SampleTemplate = { ...tpl, rev: result.rev, deleted: false };
-      setTemplates(prev =>
-        prev.some(t => t.id === tpl.id) ? prev.map(t => (t.id === tpl.id ? stored : t)) : [stored, ...prev]
-      );
-      showToast(successMessage);
-      return true;
-    } catch (err) {
-      showToast(`Не удалось сохранить шаблон «${tpl.name}»: ${errorMessage(err)}`);
-      return false;
-    }
+  // "New contract" / contract deleted: fill the blank contract from the active template
+  onStartFreshContractRef.current = () => {
+    if (activeTemplate) handleApplyTemplate(activeTemplate);
+    else setQaAnswers({});
   };
 
   // Save current document state (clauses & questionnaire) to active template in Firestore DB
@@ -705,8 +172,19 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
       questionnaire: document.questionnaire,
       customVariables: document.customVariables
     };
-    await saveTemplateVersioned(updatedTpl, `Шаблон "${activeTemplate.name}" сохранен в базе данных`);
+    await templatesApi.saveTemplateVersioned(updatedTpl, `Шаблон "${activeTemplate.name}" сохранен в базе данных`);
   };
+
+  // Delete template: moves it to the trash (restorable for 30 days).
+  // The open contract is NOT touched: it keeps its clauses even if it was created from this template.
+  const handleDeleteTemplate = async (templateId: string) => {
+    const moved = await templatesApi.moveTemplateToTrash(templateId);
+    if (moved && selectedTemplateId === templateId) {
+      setSelectedTemplateId('');
+    }
+  };
+
+  // ---- Editing the open contract -------------------------------------------
 
   // Q&A Answer Change
   const handleQaAnswerChange = (questionId: string, val: any) => {
@@ -982,125 +460,21 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     setDocument(prev => ({ ...prev, clauses: newClauses }));
   };
 
+  /** A library clause was saved: update linked clauses in the open contract and in templates. */
   const syncSavedClauseIntoDocumentAndTemplates = (savedClause: Clause, noChanges?: boolean) => {
-    setAllClauses(prev => {
-      const exists = prev.some(c => c.id === savedClause.id);
-      if (exists) {
-        return prev.map(c => c.id === savedClause.id ? savedClause : c);
-      }
-      return [savedClause, ...prev];
-    });
-
     if (noChanges) {
       showToast('Изменений нет — документ оставлен без изменений (0 байт изменено)');
       return;
     }
 
-    const updateLinkedClauseData = (c: Clause, saved: Clause): Clause => {
-      return {
-        ...saved,
-        id: c.id,
-        isLinkedToLibrary: true,
-        libraryClauseId: saved.id,
-        isAdHoc: false,
-        level: c.level,
-        showTitle: c.showTitle !== undefined ? c.showTitle : saved.showTitle,
-        titleRu: c.showTitle === false ? '' : (saved.titleRu || saved.name),
-        titleUk: c.showTitle === false ? '' : (saved.titleUk || saved.name),
-        titleEn: c.showTitle === false ? '' : (saved.titleEn || saved.name),
-        dependsOnClauseId: c.dependsOnClauseId,
-        conditionRule: c.conditionRule,
-        formatAsTitle: c.formatAsTitle,
-        hideNumber: c.hideNumber,
-        noAutoSubnumbers: c.noAutoSubnumbers,
-        position: c.position,
-        repeatClauseField: c.repeatClauseField,
-        enabledCondition: c.enabledCondition,
-        columnsCount: c.columnsCount,
-        isMultiColumn: c.isMultiColumn
-      };
-    };
+    const syncedDocLinkedCount = document.clauses.filter(c => isLinkedToLibraryClause(c, savedClause.id)).length;
+    setDocument(prev => ({
+      ...prev,
+      clauses: prev.clauses.map(c => (isLinkedToLibraryClause(c, savedClause.id) ? applyLibraryClause(c, savedClause) : c)),
+      questionnaire: upsertQuestions(prev.questionnaire, savedClause.questions)
+    }));
 
-    const syncQuestions = (currentQuestions: QuestionnaireAnswer[], newQuestions?: QuestionnaireAnswer[]) => {
-      const nextQuestions = [...currentQuestions];
-      (newQuestions || []).forEach(q => {
-        const existingIdx = nextQuestions.findIndex(existing => existing.id === q.id);
-        if (existingIdx >= 0) {
-          nextQuestions[existingIdx] = q;
-        } else {
-          nextQuestions.push(q);
-        }
-      });
-      return nextQuestions;
-    };
-
-    let syncedDocLinkedCount = 0;
-    setDocument(prev => {
-      const updatedClauses = prev.clauses.map(c => {
-        const isExactId = c.id === savedClause.id;
-        const isLinkedToThis = (c.isLinkedToLibrary !== false && !c.isAdHoc && (c.libraryClauseId === savedClause.id || c.id === savedClause.id));
-
-        if (isExactId || isLinkedToThis) {
-          syncedDocLinkedCount++;
-          return updateLinkedClauseData(c, savedClause);
-        }
-        return c;
-      });
-
-      return {
-        ...prev,
-        clauses: updatedClauses,
-        questionnaire: syncQuestions(prev.questionnaire, savedClause.questions)
-      };
-    });
-
-    // Propagate the saved clause into every template that contains it.
-    // Done outside the state updater (no side effects there); on a version conflict
-    // the change is re-applied once on top of the other user's version.
-    const applyClauseToTemplate = (tpl: SampleTemplate): SampleTemplate | null => {
-      if (!tpl.clauses || tpl.clauses.length === 0) return null;
-      let tplChanged = false;
-      const nextTplClauses = tpl.clauses.map(c => {
-        const isExactId = c.id === savedClause.id;
-        const isLinkedToThis = (c.isLinkedToLibrary !== false && !c.isAdHoc && (c.libraryClauseId === savedClause.id || c.id === savedClause.id));
-        if (isExactId || isLinkedToThis) {
-          tplChanged = true;
-          return updateLinkedClauseData(c, savedClause);
-        }
-        return c;
-      });
-      if (!tplChanged) return null;
-      return {
-        ...tpl,
-        clauses: nextTplClauses,
-        questionnaire: syncQuestions(tpl.questionnaire || [], savedClause.questions)
-      };
-    };
-
-    const templatesToSync = templates
-      .map(tpl => applyClauseToTemplate(tpl))
-      .filter((tpl): tpl is SampleTemplate => tpl !== null);
-    const syncedTemplatesCount = templatesToSync.length;
-
-    if (templatesToSync.length > 0) {
-      const synced = new Map(templatesToSync.map(t => [t.id, t]));
-      setTemplates(prev => prev.map(t => synced.get(t.id) ?? t));
-      templatesToSync.forEach(async (updatedTpl) => {
-        try {
-          let result = await saveTemplateToDb(updatedTpl);
-          if (result.status === 'conflict' && result.remote && !result.remote.deleted) {
-            const reapplied = applyClauseToTemplate(result.remote);
-            if (!reapplied) return; // other version no longer contains the clause
-            result = await saveTemplateToDb(reapplied);
-          }
-          if (result.status === 'conflict') {
-            showToast(templateConflictMessage(updatedTpl.name));
-          }
-        } catch (err) {
-          showToast(`Не удалось синхронизировать шаблон "${updatedTpl.name}": ${errorMessage(err)}`);
-        }
-      });
-    }
+    const syncedTemplatesCount = templatesApi.syncLibraryClauseIntoTemplates(savedClause);
 
     const revLabel = savedClause.rev ? ` (rev ${savedClause.rev})` : '';
     if (syncedDocLinkedCount > 0 || syncedTemplatesCount > 0) {
@@ -1108,73 +482,6 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     } else {
       showToast(`Сохранен пункт "${savedClause.name}"${revLabel} в библиотеке`);
     }
-  };
-
-  // Clause Library Operations (Schema v2: runTransaction + rev check + conflict modal)
-  const handleSaveClauseToLibrary = async (
-    savedClause: Clause,
-    originalSnapshot?: Clause | null
-  ): Promise<boolean> => {
-    try {
-      const existingInLibrary = originalSnapshot
-        ? allClauses.find((c) => c.id === originalSnapshot.id)
-        : allClauses.find((c) => c.id === savedClause.id);
-
-      if (!originalSnapshot || !existingInLibrary) {
-        // Brand new clause -> random 16-char [a-z0-9] ID, rev: 1, serverTimestamp()
-        const created = await createClauseInDb(savedClause, allClauses);
-        syncSavedClauseIntoDocumentAndTemplates(created);
-        return true;
-      }
-
-      // Existing clause -> runTransaction verifying rev == originalSnapshot.rev
-      const result = await updateClauseTransactional(originalSnapshot, savedClause);
-      if (result.status === 'conflict') {
-        setActiveConflict(result.conflict);
-        showToast(`Конфликт версий: пункт изменён (${result.conflict.remoteUpdatedBy})`);
-        return false;
-      }
-
-      syncSavedClauseIntoDocumentAndTemplates(result.clause, result.noChanges);
-      return true;
-    } catch (err: any) {
-      console.error('Save clause error:', err);
-      showToast(`Ошибка сохранения: ${err?.message || 'проверьте права доступа'}`);
-      return false;
-    }
-  };
-
-  // Conflict Resolution Handlers (Section 3, п. 1.2)
-  const handleResolveConflictTakeRemote = () => {
-    if (!activeConflict) return;
-    const remote = activeConflict.remoteClause;
-    setAllClauses((prev) => prev.map((c) => (c.id === remote.id ? remote : c)));
-    setClauseToEdit(remote);
-    setActiveConflict(null);
-    showToast(`Загружена актуальная версия из базы (rev ${remote.rev})`);
-  };
-
-  const handleResolveConflictOverwrite = async () => {
-    if (!activeConflict) return;
-    const result = await updateClauseTransactional(
-      activeConflict.remoteClause,
-      activeConflict.localClause,
-      { forceOverwrite: true }
-    );
-    if (result.status === 'saved') {
-      syncSavedClauseIntoDocumentAndTemplates(result.clause);
-      setActiveConflict(null);
-      setShowEditModal(false);
-    }
-  };
-
-  const handleResolveConflictSaveCopy = async () => {
-    if (!activeConflict) return;
-    const createdCopy = await duplicateClauseAsCopy(activeConflict.localClause, allClauses);
-    syncSavedClauseIntoDocumentAndTemplates(createdCopy);
-    setActiveConflict(null);
-    setShowEditModal(false);
-    showToast(`Создана копия "${createdCopy.name}" (rev 1)`);
   };
 
   // Add or update Ad-hoc Clause directly in Document without saving to Library
@@ -1254,122 +561,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     showToast(`Пункт "${savedClause.name}" сохранен в договоре`);
   };
 
-  // Soft-delete clause -> moves to Trash (Section 4: NEVER calls deleteDoc)
-  const handleDeleteClauseFromLibrary = async (clauseId: string) => {
-    const target = allClauses.find((c) => c.id === clauseId);
-    if (!target) return;
-    try {
-      await softDeleteClause(target);
-      setDocument(prev => ({
-        ...prev,
-        clauses: prev.clauses.filter(c => c.id !== clauseId && c.libraryClauseId !== clauseId)
-      }));
-      showToast(`Пункт «${target.name || target.titleRu}» перемещён в корзину`);
-    } catch (err: any) {
-      console.error('Soft delete clause error:', err);
-      showToast(`Не удалось переместить в корзину: ${err?.message || 'ошибка'}`);
-    }
-  };
-
-  const handleToggleFavorite = async (clauseId: string) => {
-    const target = allClauses.find(c => c.id === clauseId);
-    if (!target) return;
-    try {
-      const updated = { ...target, isFavorite: !target.isFavorite };
-      const res = await updateClauseTransactional(target, updated);
-      if (res.status === 'conflict') {
-        setActiveConflict(res.conflict);
-      }
-    } catch (err: any) {
-      showToast(`Ошибка обновления «Избранное»: ${err?.message || 'ошибка'}`);
-    }
-  };
-
-  // Folder Operations (Section 3, п. 7 & Section 4, п. 2)
-  const handleCreateFolder = async (name: string, parentId: string = '') => {
-    try {
-      const created = await createFolderInDb(name, parentId, allFolders);
-      if (parentId && !expandedFolderIds.includes(parentId)) {
-        setExpandedFolderIds((prev) => [...prev, parentId]);
-      }
-      showToast(`Создана папка «${created.name}»`);
-    } catch (err: any) {
-      showToast(`Ошибка создания папки: ${err?.message || 'ошибка'}`);
-    }
-  };
-
-  const handleRenameFolder = async (folder: FolderNode, newName: string) => {
-    try {
-      await renameOrMoveFolderTransactional(folder, { name: newName }, allFolders);
-      showToast(`Папка переименована в «${newName.trim()}»`);
-    } catch (err: any) {
-      showToast(`Ошибка переименования: ${err?.message || 'ошибка'}`);
-    }
-  };
-
-  const handleMoveFolder = async (folder: FolderNode, newParentId: string) => {
-    try {
-      await renameOrMoveFolderTransactional(folder, { parentId: newParentId }, allFolders);
-      showToast(`Папка «${folder.name}» перемещена`);
-    } catch (err: any) {
-      showToast(`Ошибка перемещения: ${err?.message || 'ошибка'}`);
-    }
-  };
-
-  const handleDeleteFolderCascade = async (folderId: string) => {
-    const target = allFolders.find((f) => f.id === folderId);
-    if (!target) return;
-    try {
-      const res = await softDeleteFolderCascade(folderId, allFolders, allClauses);
-      if (selectedFolderId === folderId) {
-        setSelectedFolderId(null);
-      }
-      showToast(
-        `В корзину перемещено: папок ${res.foldersCount}, пунктов ${res.clausesCount}`
-      );
-    } catch (err: any) {
-      showToast(`Ошибка удаления папки: ${err?.message || 'ошибка'}`);
-    }
-  };
-
-  const handleReorderLibraryClause = async (
-    clauseId: string,
-    folderId: string,
-    direction: 'up' | 'down'
-  ) => {
-    const siblings = sortByOrderAndName(
-      clauses.filter((c) => (c.folderId || '') === folderId)
-    );
-    const currentIdx = siblings.findIndex((c) => c.id === clauseId);
-    if (currentIdx === -1) return;
-    const targetIdx = direction === 'up' ? currentIdx - 1 : currentIdx + 1;
-    if (targetIdx < 0 || targetIdx >= siblings.length) return;
-    try {
-      await reorderClauseInFolder(clauseId, folderId, targetIdx, allClauses);
-    } catch (err: any) {
-      showToast(`Ошибка изменения порядка: ${err?.message || 'ошибка'}`);
-    }
-  };
-
-  // Trash Operations (Section 4)
-  const handleRestoreTrashGroup = async (target: {
-    deleteGroup?: string;
-    singleType?: 'folders' | 'clauses';
-    singleId?: string;
-  }) => {
-    const res = await restoreDeletedItems(target, allFolders, allClauses);
-    showToast(
-      `Восстановлено: папок ${res.foldersRestored}, пунктов ${res.clausesRestored}`
-    );
-  };
-
-  const handlePurgeTrashItem = async (
-    collectionName: 'folders' | 'clauses' | TrashableCollection,
-    item: { id: string; deleted?: boolean; deletedAt?: any }
-  ) => {
-    await purgeExpiredDeletedItem(collectionName, item);
-    showToast('Документ удалён навсегда');
-  };
+  // ---- Trash (all collections) & audit --------------------------------------
 
   const handlePurgeAllExpired = async () => {
     const res = await purgeAllExpiredTrash(allFolders, allClauses, deletedTemplates, deletedContracts);
@@ -1379,6 +571,12 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     );
   };
 
+  // Restore a template or contract from the trash
+  const handleRestoreTrashDocument = async (collectionName: TrashableCollection, id: string) => {
+    await restoreDocument(collectionName, id);
+    showToast(collectionName === 'templates' ? 'Шаблон восстановлен' : 'Договор восстановлен');
+  };
+
   // Run Audit
   const handleRunAudit = () => {
     const result = runDocumentAudit(document);
@@ -1386,32 +584,22 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     setShowAuditModal(true);
   };
 
-  // Save template
-  const handleSaveTemplate = async (tpl: SampleTemplate) => {
-    await saveTemplateVersioned(tpl, `Шаблон "${tpl.name}" сохранен`);
-  };
-
-  // Delete template: moves it to the trash (restorable for 30 days).
-  // The open contract is NOT touched: it keeps its clauses even if it was created from this template.
-  const handleDeleteTemplate = async (templateId: string) => {
-    try {
-      await softDeleteDocument('templates', templateId);
-    } catch (err) {
-      showToast(`Не удалось удалить шаблон: ${errorMessage(err)}`);
-      return;
-    }
-    setTemplates(prev => prev.map(t => (t.id === templateId ? { ...t, deleted: true } : t)));
-    if (selectedTemplateId === templateId) {
-      setSelectedTemplateId('');
-    }
-    showToast('Шаблон перемещён в корзину');
-  };
-
-  // Restore a template or contract from the trash
-  const handleRestoreTrashDocument = async (collectionName: TrashableCollection, id: string) => {
-    await restoreDocument(collectionName, id);
-    showToast(collectionName === 'templates' ? 'Шаблон восстановлен' : 'Договор восстановлен');
-  };
+  const {
+    schemaWarning, activeConflict, setActiveConflict,
+    handleResolveConflictTakeRemote, handleResolveConflictOverwrite, handleResolveConflictSaveCopy,
+    selectedFolderId, setSelectedFolderId, selectedCategory, setSelectedCategory,
+    expandedFolderIds, setExpandedFolderIds, searchQuery, setSearchQuery, onlyFavorites, setOnlyFavorites,
+    handleSaveClauseToLibrary, handleDeleteClauseFromLibrary, handleToggleFavorite,
+    handleCreateFolder, handleRenameFolder, handleMoveFolder, handleDeleteFolderCascade,
+    handleReorderLibraryClause, handleRestoreTrashGroup, handlePurgeTrashItem,
+    setAllFolders, setAllClauses,
+  } = library;
+  const handleSaveTemplate = templatesApi.handleSaveTemplate;
+  const {
+    contracts, contractConflict, saveStatus, saveError, lastSavedAt,
+    handleOpenContract, handleNewContract, handleDeleteContract, handleRetrySave,
+    handleContractConflictTakeRemote, handleContractConflictOverwrite, handleContractConflictSaveCopy,
+  } = persistence;
 
   return {
     mainMode,

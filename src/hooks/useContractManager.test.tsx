@@ -9,6 +9,7 @@ const templateStore: Record<string, any> = {};
 const softDeleted: string[] = [];
 let failNextContractSave = false;
 let failTemplateSaves = false;
+let nextClauseUpdateResult: any = null;
 
 function versionedSave(target: Record<string, any>, item: any, expectedRev: number, force?: boolean) {
   const remote = target[item.id];
@@ -55,6 +56,11 @@ vi.mock('../services/firebaseService', () => ({
     if (failTemplateSaves) throw new Error(JSON.stringify({ error: 'Missing or insufficient permissions.' }));
     return versionedSave(templateStore, t, t.rev ?? 0);
   }),
+  updateClauseTransactional: vi.fn(async (_orig: any, updated: any) =>
+    nextClauseUpdateResult ?? { status: 'saved', clause: { ...updated, rev: (updated.rev ?? 1) + 1 } }
+  ),
+  createClauseInDb: vi.fn(async (c: any) => ({ ...c, id: 'newclause', rev: 1 })),
+  softDeleteClause: vi.fn(async () => {}),
 }));
 vi.mock('../services/auditService', () => ({ runDocumentAudit: vi.fn() }));
 
@@ -349,5 +355,67 @@ describe('useContractManager: templates', () => {
     expect(result.current.deletedTemplates.map((t) => t.id)).toContain('t1');
     expect(result.current.document.clauses).toHaveLength(clausesBefore);
     expect(result.current.document.partyA.name).toBe('ООО Ромашка');
+  });
+});
+
+describe('useContractManager: clause library', () => {
+  const libClause = { ...clause, rev: 3, contentRu: 'Старый текст' };
+
+  beforeEach(() => {
+    nextClauseUpdateResult = null;
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function renderWithLibrary() {
+    const hook = renderHook(() => useContractManager(true, true));
+    await advance();
+    act(() => { clausesCb([libClause]); templatesCb([tpl]); foldersCb([]); });
+    await advance(100);
+    return hook;
+  }
+
+  it('updates linked clauses in the open contract when a library clause is saved', async () => {
+    const { result } = await renderWithLibrary();
+    expect(result.current.document.clauses[0].contentRu).toBe('Старый текст');
+
+    let ok = false;
+    await act(async () => {
+      ok = await result.current.handleSaveClauseToLibrary({ ...libClause, contentRu: 'Новый текст' } as any, libClause as any);
+    });
+    expect(ok).toBe(true);
+    expect(result.current.document.clauses[0].contentRu).toBe('Новый текст');
+    expect(result.current.clauses[0].contentRu).toBe('Новый текст');
+    expect(result.current.toastMessage).toMatch(/в активном документе: 1/);
+  });
+
+  it('opens the conflict dialog when the clause was changed by someone else', async () => {
+    const { result } = await renderWithLibrary();
+    const remote = { ...libClause, rev: 9, contentRu: 'Чужой текст' };
+    nextClauseUpdateResult = {
+      status: 'conflict',
+      conflict: { localClause: { ...libClause, contentRu: 'Мой текст' }, remoteClause: remote, remoteUpdatedBy: 'web:colleague@example.com' },
+    };
+    let ok = true;
+    await act(async () => {
+      ok = await result.current.handleSaveClauseToLibrary({ ...libClause, contentRu: 'Мой текст' } as any, libClause as any);
+    });
+    expect(ok).toBe(false);
+    expect(result.current.activeConflict?.remoteClause.rev).toBe(9);
+
+    act(() => result.current.handleResolveConflictTakeRemote());
+    expect(result.current.activeConflict).toBeNull();
+    expect(result.current.clauseToEdit?.contentRu).toBe('Чужой текст');
+  });
+
+  it('removes a clause from the open contract when it is moved to the trash', async () => {
+    const { result } = await renderWithLibrary();
+    expect(result.current.document.clauses).toHaveLength(1);
+    await act(async () => { await result.current.handleDeleteClauseFromLibrary('c1'); });
+    expect(result.current.document.clauses).toHaveLength(0);
+    expect(result.current.toastMessage).toMatch(/перемещён в корзину/);
   });
 });

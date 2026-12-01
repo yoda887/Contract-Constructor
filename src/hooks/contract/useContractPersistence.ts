@@ -1,0 +1,366 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { ContractDocument, ContractSummary } from '../../types';
+import {
+  generateContractId,
+  serializeContractForSave,
+  saveContractToDb,
+  getContractFromDb,
+  softDeleteDocument,
+  subscribeToContracts,
+} from '../../services/firebaseService';
+import {
+  AUTOSAVE_DELAY_MS,
+  ContractConflict,
+  ContractSaveStatus,
+  createBlankDocument,
+  errorMessage,
+  readLastContractId,
+  writeLastContractId,
+} from './contractHelpers';
+
+export interface ContractPersistenceOptions {
+  isAuthorized: boolean;
+  canWrite: boolean;
+  document: ContractDocument;
+  setDocument: Dispatch<SetStateAction<ContractDocument>>;
+  qaAnswers: Record<string, any>;
+  setQaAnswers: Dispatch<SetStateAction<Record<string, any>>>;
+  selectedTemplateId: string;
+  setSelectedTemplateId: (id: string) => void;
+  setQaStepIndex: (index: number) => void;
+  /** True once the default template has been applied to a fresh contract on startup. */
+  isDefaultContractReady: boolean;
+  /** Fills a freshly created blank contract (e.g. applies the active template). */
+  onStartFreshContractRef: MutableRefObject<(() => void) | null>;
+  showToast: (msg: string) => void;
+}
+
+/**
+ * Saving of the open contract to /contracts/{id}: restore of the last contract on startup,
+ * debounced autosave with optimistic concurrency (rev), version conflicts,
+ * open / new / move-to-trash, and the live list of contracts.
+ */
+export function useContractPersistence(options: ContractPersistenceOptions) {
+  const {
+    isAuthorized, canWrite, document, setDocument, qaAnswers, setQaAnswers,
+    selectedTemplateId, setSelectedTemplateId, setQaStepIndex,
+    isDefaultContractReady, onStartFreshContractRef, showToast,
+  } = options;
+
+  // Saved contracts list ("Мои договоры"); soft-deleted ones go to the Trash
+  const [allContracts, setAllContracts] = useState<ContractSummary[]>([]);
+  const contracts = useMemo(() => allContracts.filter((c) => !c.deleted), [allContracts]);
+  const deletedContracts = useMemo(() => allContracts.filter((c) => c.deleted), [allContracts]);
+
+  // Restore of the last opened contract: runs once per sign-in, before the default template is applied.
+  const [restoreState, setRestoreState] = useState<'pending' | 'restored' | 'none'>('pending');
+
+  // Autosave bookkeeping
+  const [saveStatus, setSaveStatus] = useState<ContractSaveStatus>('pristine');
+  const [lastSavedAt, setLastSavedAt] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveTick, setSaveTick] = useState(0); // bumps after each save to re-check for newer edits
+  const lastSavedJsonRef = useRef<string | null>(null);
+  const baselinePendingRef = useRef(false); // next payload becomes the baseline instead of being saved
+  const saveInFlightRef = useRef(false);
+  // rev of the Firestore version the editor is based on (0 = never saved)
+  const baseRevRef = useRef(0);
+  const [contractConflict, setContractConflict] = useState<ContractConflict | null>(null);
+
+  /**
+   * Marks the editor content as a brand-new, not yet saved contract
+   * (after applying a template). Nothing is written until the user edits something.
+   */
+  const markFreshContract = () => {
+    setLastSavedAt(null);
+    baseRevRef.current = 0;
+    setContractConflict(null);
+    baselinePendingRef.current = true;
+  };
+
+  /** Puts a contract loaded from Firestore into the editor without triggering a save. */
+  const loadContractIntoState = (loaded: ContractDocument) => {
+    const {
+      qaAnswers: loadedAnswers, templateId,
+      updatedAt: _u, updatedBy: _b, rev, deleted: _d, deletedAt: _da, deletedBy: _db,
+      ...rest
+    } = loaded;
+    const blank = createBlankDocument();
+    setDocument({
+      ...blank,
+      ...rest,
+      partyA: { ...blank.partyA, ...(rest.partyA || {}) },
+      partyB: { ...blank.partyB, ...(rest.partyB || {}) },
+    });
+    setQaAnswers(loadedAnswers || {});
+    setSelectedTemplateId(templateId || '');
+    setQaStepIndex(0);
+    baselinePendingRef.current = true;
+    baseRevRef.current = typeof rev === 'number' ? rev : 0;
+    setContractConflict(null);
+    setLastSavedAt(loaded.updatedAt ? Date.now() : null);
+    writeLastContractId(loaded.id);
+  };
+
+  const contractPayloadJson = useMemo(
+    () => serializeContractForSave({
+      ...document,
+      qaAnswers,
+      templateId: selectedTemplateId || undefined,
+    }),
+    [document, qaAnswers, selectedTemplateId]
+  );
+
+  // Always-fresh view of the current contract for async handlers
+  const latestContractRef = useRef<ContractDocument>(document);
+  latestContractRef.current = { ...document, qaAnswers, templateId: selectedTemplateId || undefined };
+  const latestJsonRef = useRef(contractPayloadJson);
+  latestJsonRef.current = contractPayloadJson;
+
+  const isContractHydrated = restoreState === 'restored' || (restoreState === 'none' && isDefaultContractReady);
+
+  const performSave = useCallback(async (): Promise<boolean> => {
+    if (saveInFlightRef.current) return false;
+    const snapshot = latestContractRef.current;
+    const json = latestJsonRef.current;
+    if (json === lastSavedJsonRef.current) return true;
+
+    saveInFlightRef.current = true;
+    setSaveStatus('saving');
+    try {
+      const result = await saveContractToDb(snapshot, baseRevRef.current);
+      if (result.status === 'conflict') {
+        setContractConflict({ remote: result.remote });
+        setSaveStatus('conflict');
+        return false;
+      }
+      baseRevRef.current = result.rev;
+      lastSavedJsonRef.current = json;
+      setLastSavedAt(Date.now());
+      setSaveError(null);
+      setSaveStatus(latestJsonRef.current === json ? 'saved' : 'dirty');
+      writeLastContractId(snapshot.id);
+      return true;
+    } catch (err) {
+      setSaveError(errorMessage(err));
+      setSaveStatus('error');
+      return false;
+    } finally {
+      saveInFlightRef.current = false;
+      setSaveTick((t) => t + 1);
+    }
+  }, []);
+
+  // Debounced autosave
+  useEffect(() => {
+    if (!isContractHydrated) return;
+
+    if (baselinePendingRef.current) {
+      baselinePendingRef.current = false;
+      lastSavedJsonRef.current = contractPayloadJson;
+      const isPersisted = baseRevRef.current > 0 || lastSavedAt !== null;
+      setSaveStatus(canWrite ? (isPersisted ? 'saved' : 'pristine') : 'readonly');
+      return;
+    }
+    if (!canWrite) {
+      setSaveStatus('readonly');
+      return;
+    }
+    if (contractConflict) return; // paused until the user resolves the conflict
+    if (contractPayloadJson === lastSavedJsonRef.current) return;
+    if (saveInFlightRef.current) return; // re-checked via saveTick when the write finishes
+
+    setSaveStatus((prev) => (prev === 'error' ? 'error' : 'dirty'));
+    const timer = window.setTimeout(() => {
+      void performSave();
+    }, AUTOSAVE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contractPayloadJson, isContractHydrated, canWrite, saveTick, performSave, contractConflict]);
+
+  // Warn before closing the tab with unsaved edits
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (canWrite && isContractHydrated && !contractConflict && latestJsonRef.current !== lastSavedJsonRef.current) {
+        void performSave();
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [canWrite, isContractHydrated, performSave, contractConflict]);
+
+  /** Saves pending edits of the current contract before switching to another one. */
+  const flushBeforeSwitch = async (): Promise<boolean> => {
+    if (contractConflict) {
+      showToast('Сначала разрешите конфликт версий текущего договора');
+      return false;
+    }
+    if (!canWrite || latestJsonRef.current === lastSavedJsonRef.current) return true;
+    const ok = await performSave();
+    if (!ok) {
+      showToast('Не удалось сохранить текущий договор — переключение отменено');
+    }
+    return ok;
+  };
+
+  const handleOpenContract = async (contractId: string) => {
+    if (contractId === document.id) return;
+    if (!(await flushBeforeSwitch())) return;
+    try {
+      const loaded = await getContractFromDb(contractId);
+      if (!loaded || loaded.deleted) {
+        showToast('Договор не найден — возможно, он был удалён');
+        return;
+      }
+      loadContractIntoState(loaded);
+      setSaveStatus(canWrite ? 'saved' : 'readonly');
+      showToast(`Открыт договор «${loaded.title}»`);
+    } catch (err) {
+      showToast(`Ошибка загрузки договора: ${errorMessage(err)}`);
+    }
+  };
+
+  /** Replaces the editor with a fresh contract (from the active template if there is one). */
+  const startFreshContract = () => {
+    setDocument(createBlankDocument());
+    markFreshContract();
+    if (onStartFreshContractRef.current) {
+      onStartFreshContractRef.current(); // e.g. apply the active template
+    } else {
+      setQaAnswers({});
+    }
+  };
+
+  const handleNewContract = async () => {
+    if (!(await flushBeforeSwitch())) return;
+    startFreshContract();
+    showToast('Создан новый договор');
+  };
+
+  /** Moves a contract to the trash (it can be restored for 30 days). */
+  const handleDeleteContract = async (contractId: string) => {
+    try {
+      await softDeleteDocument('contracts', contractId);
+      if (contractId === document.id) {
+        writeLastContractId(null);
+        lastSavedJsonRef.current = null;
+        startFreshContract();
+      }
+      showToast('Договор перемещён в корзину');
+    } catch (err) {
+      showToast(`Не удалось удалить договор: ${errorMessage(err)}`);
+    }
+  };
+
+  const handleRetrySave = () => {
+    void performSave();
+  };
+
+  // ---- Contract version conflict resolution --------------------------------
+
+  /** Discard my unsaved edits and load the other user's version. */
+  const handleContractConflictTakeRemote = () => {
+    const conflict = contractConflict;
+    if (!conflict) return;
+    if (conflict.remote) {
+      loadContractIntoState(conflict.remote);
+      setSaveStatus('saved');
+      showToast('Загружена актуальная версия договора');
+    } else {
+      writeLastContractId(null);
+      startFreshContract();
+      showToast('Договор был удалён другим пользователем — открыт новый договор');
+    }
+  };
+
+  /** Overwrite the stored version (or a trashed contract) with mine. */
+  const handleContractConflictOverwrite = async () => {
+    const snapshot = latestContractRef.current;
+    const json = latestJsonRef.current;
+    setSaveStatus('saving');
+    try {
+      const result = await saveContractToDb(snapshot, baseRevRef.current, { force: true });
+      if (result.status === 'saved') {
+        baseRevRef.current = result.rev;
+        lastSavedJsonRef.current = json;
+        setContractConflict(null);
+        setLastSavedAt(Date.now());
+        setSaveError(null);
+        setSaveStatus('saved');
+        showToast('Ваша версия договора сохранена');
+      }
+    } catch (err) {
+      setSaveError(errorMessage(err));
+      setSaveStatus('conflict');
+      showToast(`Не удалось перезаписать договор: ${errorMessage(err)}`);
+    }
+  };
+
+  /** Keep both: save my version as a new contract. */
+  const handleContractConflictSaveCopy = () => {
+    setContractConflict(null);
+    baseRevRef.current = 0;
+    lastSavedJsonRef.current = null;
+    setLastSavedAt(null);
+    setDocument((prev) => ({
+      ...prev,
+      id: generateContractId(),
+      title: `${prev.title} (копия)`.slice(0, 1000),
+    }));
+    showToast('Ваша версия будет сохранена как новый договор');
+  };
+
+  useEffect(() => {
+    if (!isAuthorized) {
+      setRestoreState('pending');
+      setAllContracts([]);
+      return;
+    }
+
+    const unsubContracts = subscribeToContracts(
+      (items) => setAllContracts(items),
+      () => setAllContracts([])
+    );
+
+    // Try to reopen the contract the user worked on last time.
+    const lastId = readLastContractId();
+    if (!lastId) {
+      setRestoreState('none');
+    } else {
+      getContractFromDb(lastId)
+        .then((loaded) => {
+          if (loaded && !loaded.deleted) {
+            loadContractIntoState(loaded);
+            setRestoreState('restored');
+          } else {
+            writeLastContractId(null);
+            setRestoreState('none');
+          }
+        })
+        .catch(() => setRestoreState('none'));
+    }
+
+    return () => unsubContracts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthorized]);
+
+  return {
+    contracts,
+    deletedContracts,
+    restoreState,
+    saveStatus,
+    saveError,
+    lastSavedAt,
+    contractConflict,
+    markFreshContract,
+    handleOpenContract,
+    handleNewContract,
+    handleDeleteContract,
+    handleRetrySave,
+    handleContractConflictTakeRemote,
+    handleContractConflictOverwrite,
+    handleContractConflictSaveCopy,
+  };
+}
