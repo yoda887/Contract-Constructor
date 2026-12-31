@@ -122,17 +122,17 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
       !status.hasAttributeDefs);
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 font-ui-sans">
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 backdrop-blur-[2px] flex items-center justify-center p-4 font-ui-sans">
+      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-[#E6EAF0] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white border-b border-[#E6EAF0] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300">
-              <Database className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center shrink-0">
+              <Database className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Бэкап и миграция базы → Schema v2</h2>
-              <p className="text-xs text-slate-300">
+              <h2 className="text-[15px] font-bold text-[#111827]">Бэкап и миграция базы → Schema v2</h2>
+              <p className="text-[12px] text-slate-500">
                 Подготовка Firestore для совместной работы с Word-надстройкой ClauseBuddy
               </p>
             </div>
@@ -141,9 +141,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={migrating}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#111827] hover:bg-[#F7F9FC] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
@@ -157,9 +157,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
           )}
 
           {/* Step 1: Backup */}
-          <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200 space-y-3">
+          <div className="p-4 rounded-xl bg-[#EEF4FF]/70 border border-[#BFDBFE] space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-slate-900 text-sm">
+              <h3 className="font-extrabold text-[#111827] text-sm">
                 Шаг 1. Резервная копия (обязательно перед миграцией)
               </h3>
               {backupDone && (
@@ -179,7 +179,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                 type="button"
                 onClick={handleDownloadJsonBackup}
                 disabled={backingUp || migrating}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {backingUp ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -193,7 +193,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                   type="button"
                   onClick={onExportXml}
                   disabled={migrating}
-                  className="px-4 py-2 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 bg-white hover:bg-[#F7F9FC] text-slate-800 border border-[#E6EAF0] rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileCode2 className="w-4 h-4 text-emerald-600" />
                   <span>Скачать clauses.xml</span>
@@ -203,16 +203,16 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
           </div>
 
           {/* Step 2: Live Status */}
-          <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="p-4 rounded-xl bg-[#F7F9FC] border border-[#E6EAF0] space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-slate-900 text-sm">
+              <h3 className="font-extrabold text-[#111827] text-sm">
                 Шаг 2. Состояние текущей базы Firestore
               </h3>
               <button
                 type="button"
                 onClick={loadStatus}
                 disabled={loadingStatus || migrating}
-                className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1 cursor-pointer"
+                className="text-[#2563EB] hover:text-blue-800 font-bold flex items-center gap-1 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? 'animate-spin' : ''}`} />
                 <span>Обновить</span>
@@ -226,9 +226,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
               </div>
             ) : status ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <div className="p-3 bg-white rounded-xl border border-[#E6EAF0]">
                   <div className="text-[11px] text-slate-500 font-semibold">Папки (folders)</div>
-                  <div className="text-lg font-black text-slate-900 mt-0.5">{status.totalFolders}</div>
+                  <div className="text-lg font-black text-[#111827] mt-0.5">{status.totalFolders}</div>
                   <div
                     className={`text-[10px] font-bold mt-0.5 ${
                       status.legacyFolders > 0 ? 'text-amber-600' : 'text-emerald-600'
@@ -240,9 +240,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <div className="p-3 bg-white rounded-xl border border-[#E6EAF0]">
                   <div className="text-[11px] text-slate-500 font-semibold">Клаузы (clauses)</div>
-                  <div className="text-lg font-black text-slate-900 mt-0.5">{status.totalClauses}</div>
+                  <div className="text-lg font-black text-[#111827] mt-0.5">{status.totalClauses}</div>
                   <div
                     className={`text-[10px] font-bold mt-0.5 ${
                       status.legacyClauses > 0 ? 'text-amber-600' : 'text-emerald-600'
@@ -254,9 +254,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <div className="p-3 bg-white rounded-xl border border-[#E6EAF0]">
                   <div className="text-[11px] text-slate-500 font-semibold">meta/schema</div>
-                  <div className="text-lg font-black text-slate-900 mt-0.5">
+                  <div className="text-lg font-black text-[#111827] mt-0.5">
                     {status.hasMetaSchema ? `v${status.schemaVersion}` : 'Нет'}
                   </div>
                   <div
@@ -268,9 +268,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                   </div>
                 </div>
 
-                <div className="p-3 bg-white rounded-xl border border-slate-200">
+                <div className="p-3 bg-white rounded-xl border border-[#E6EAF0]">
                   <div className="text-[11px] text-slate-500 font-semibold">meta/attributeDefs</div>
-                  <div className="text-lg font-black text-slate-900 mt-0.5">
+                  <div className="text-lg font-black text-[#111827] mt-0.5">
                     {status.hasAttributeDefs ? 'Есть' : 'Нет'}
                   </div>
                   <div
@@ -287,7 +287,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
 
           {/* Step 3: Run Migration */}
           <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
-            <h3 className="font-extrabold text-slate-900 text-sm">
+            <h3 className="font-extrabold text-[#111827] text-sm">
               Шаг 3. Выполнить миграцию документов на Schema v2
             </h3>
             <ul className="list-disc list-inside space-y-1 text-slate-700">
@@ -413,7 +413,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end shrink-0">
+        <div className="px-6 py-3.5 bg-[#F7F9FC] border-t border-[#E6EAF0] flex items-center justify-end shrink-0">
           <button
             type="button"
             onClick={onClose}

@@ -75,7 +75,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
 
   if (isEditing) {
     return (
-      <span className="inline-flex items-center gap-1 bg-amber-100/90 p-0.5 rounded border border-amber-400 shadow-sm my-0.5 align-middle whitespace-nowrap">
+      <span className="inline-flex items-center gap-1 bg-[#EEF4FF] p-0.5 rounded-md border border-[#93C5FD] shadow-sm my-0.5 align-middle whitespace-nowrap">
         <input
           ref={inputRef}
           type="text"
@@ -83,7 +83,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
           onChange={(e) => setTempValue(e.target.value)}
           onKeyDown={handleKeyDown}
           onClick={(e) => e.stopPropagation()}
-          className="bg-white text-slate-900 text-xs px-2 py-0.5 rounded border border-amber-300 font-bold focus:outline-none focus:ring-2 focus:ring-amber-500 min-w-[100px] max-w-[280px]"
+          className="bg-white text-[#111827] text-xs px-2 py-0.5 rounded border border-[#93C5FD] font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 min-w-[100px] max-w-[280px]"
           placeholder={`Значение [${varKey}]...`}
         />
         <button
@@ -91,7 +91,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
             e.stopPropagation();
             handleSave();
           }}
-          className="bg-amber-600 hover:bg-amber-700 text-white font-bold p-1 rounded transition-colors cursor-pointer"
+          className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold p-1 rounded transition-colors cursor-pointer"
           title="Сохранить (Enter)"
         >
           <Check className="w-3 h-3" />
@@ -130,8 +130,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
         <span
           onMouseEnter={() => triggerHover(true)}
           onMouseLeave={() => triggerHover(false)}
-          className={`var-highlight transition-all rounded px-0.5 ${className} ${
-            isHoveredExternally ? 'ring-4 ring-amber-400 bg-amber-200/95 scale-105 shadow-md' : ''
+          className={`var-highlight transition-all rounded px-1 ${className} ${
+            isHoveredExternally ? 'ring-2 ring-[#2563EB] bg-[#DBEAFE]' : ''
           }`}
         >
           {value}
@@ -158,7 +158,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
         onMouseEnter={() => triggerHover(true)}
         onMouseLeave={() => triggerHover(false)}
         className={`cb-field-empty transition-all ${className} ${
-          isHoveredExternally ? 'ring-4 ring-amber-400' : ''
+          isHoveredExternally ? 'ring-2 ring-[#2563EB]' : ''
         }`}
         title={title || "Поле не заполнено"}
       >
@@ -197,8 +197,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
           setIsEditing(true);
         }}
         title={title || `Кликните, чтобы изменить значение переменной [${varKey}]`}
-        className={`var-highlight cursor-pointer hover:ring-2 hover:ring-amber-400 hover:bg-amber-200/90 transition-all px-1 py-0.5 rounded whitespace-nowrap ${className} ${
-          isHoveredExternally ? 'ring-4 ring-amber-400 bg-amber-200/95 scale-105 shadow-md' : ''
+        className={`var-highlight cursor-pointer hover:ring-2 hover:ring-[#2563EB]/40 hover:bg-[#DBEAFE] transition-all px-1.5 py-0.5 rounded whitespace-nowrap ${className} ${
+          isHoveredExternally ? 'ring-2 ring-[#2563EB] bg-[#DBEAFE]' : ''
         }`}
       >
         {value}
@@ -216,8 +216,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
         setIsEditing(true);
       }}
       title={title || `Нажмите, чтобы заполнить переменную [${varKey}]`}
-      className={`cb-field-empty cursor-pointer hover:ring-2 hover:ring-amber-400 transition-all whitespace-nowrap ${className} ${
-        isHoveredExternally ? 'ring-4 ring-amber-400' : ''
+      className={`cb-field-empty cursor-pointer hover:ring-2 hover:ring-[#2563EB]/40 transition-all whitespace-nowrap ${className} ${
+        isHoveredExternally ? 'ring-2 ring-[#2563EB]' : ''
       }`}
     >
       {(rawPart || varKey).replace(/^\[|\]$/g, '')}

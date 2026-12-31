@@ -63,12 +63,12 @@ export const AdminsPanel: React.FC = () => {
   };
 
   const input =
-    'w-full px-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400';
+    'w-full px-3 py-2 text-xs border border-[#E6EAF0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB]';
 
   return (
     <div className="space-y-5">
-      <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 space-y-1">
-        <p className="font-bold text-slate-900">Как добавить администратора</p>
+      <div className="p-4 rounded-xl bg-[#EEF4FF]/70 border border-[#BFDBFE]/80 text-xs text-slate-700 space-y-1">
+        <p className="font-bold text-[#111827]">Как добавить администратора</p>
         <p>
           Попросите человека войти в приложение через Google. Если у него нет доступа, на экране входа
           будет показан его UID — пусть пришлёт его вам. Администраторы управляют доступом ботов,
@@ -98,7 +98,7 @@ export const AdminsPanel: React.FC = () => {
         <button
           type="submit"
           disabled={submitting || !newUid.trim()}
-          className="px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+          className="px-3 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
           Добавить
@@ -114,19 +114,19 @@ export const AdminsPanel: React.FC = () => {
             <Loader2 className="w-5 h-5 animate-spin" />
           </div>
         ) : admins.length === 0 ? (
-          <div className="p-5 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+          <div className="p-5 text-center text-xs text-slate-500 bg-[#F7F9FC] rounded-xl border border-dashed border-[#E6EAF0]">
             Список пуст.
           </div>
         ) : (
           admins.map((a) => {
             const isMe = a.uid === user?.uid;
             return (
-              <div key={a.uid} className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-slate-200 bg-white">
+              <div key={a.uid} className="flex items-center justify-between gap-3 p-2.5 rounded-xl border border-[#E6EAF0] bg-white">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    <span className="text-xs font-bold text-slate-900 truncate">{a.label}</span>
-                    {isMe && <span className="text-[9px] font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">это вы</span>}
+                    <span className="text-xs font-bold text-[#111827] truncate">{a.label}</span>
+                    {isMe && <span className="text-[9px] font-bold text-[#1D4ED8] bg-blue-100 px-1.5 py-0.5 rounded">это вы</span>}
                   </div>
                   <p className="text-[10px] text-slate-500 truncate font-mono">
                     {a.uid}{a.email ? ` · ${a.email}` : ''}

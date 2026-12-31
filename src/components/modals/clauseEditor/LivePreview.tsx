@@ -21,8 +21,8 @@ function renderPreviewLineContent(lineText: string) {
         <span
           key={`var-${index}`}
           style={{
-            background: isRef ? '#e0f2fe' : '#fef08a',
-            color: isRef ? '#0369a1' : '#854d0e',
+            background: isRef ? '#eef4ff' : '#fef08a',
+            color: isRef ? '#1d4ed8' : '#854d0e',
             fontWeight: 'inherit',
             fontFamily: 'inherit',
             fontSize: 'inherit',

@@ -1,49 +1,27 @@
-import React, { useRef, useState } from 'react';
+import React from 'react';
 import { HelpCircle } from 'lucide-react';
-import { useClickOutside } from '../../../hooks/ui/useClickOutside';
 
-/** The "•••" menu next to a section label; its only item opens the questionnaire editor. */
-export const QuestionsMenu: React.FC<{ questionsCount: number; onOpenQuestions: () => void }> = ({
+interface QuestionsMenuProps {
+  questionsCount: number;
+  onOpenQuestions: () => void;
+}
+
+/** Компактна кнопка відкриття редактора питань анкети для цього пункту. */
+export const QuestionsMenu: React.FC<QuestionsMenuProps> = ({
   questionsCount,
   onOpenQuestions,
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useClickOutside(menuRef, () => setIsOpen(false), isOpen);
-
-  return (
-    <div className="relative" ref={menuRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen(!isOpen)}
-        className="font-normal text-[11px] text-slate-500 hover:text-slate-900 cursor-pointer transition-colors"
-      >
-        •••
-      </button>
-
-      {isOpen && (
-        <div className="absolute left-0 top-5 w-48 bg-white rounded-lg shadow-xl border border-slate-200 py-1 z-30 font-sans">
-          <button
-            type="button"
-            onClick={() => {
-              onOpenQuestions();
-              setIsOpen(false);
-            }}
-            className="w-full text-left px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 flex items-center justify-between"
-          >
-            <span className="flex items-center space-x-1.5">
-              <HelpCircle className="w-3.5 h-3.5 text-blue-600" />
-              <span>Вопросы анкеты</span>
-            </span>
-            {questionsCount > 0 && (
-              <span className="bg-blue-100 text-blue-700 text-[10px] font-bold px-1.5 py-0.2 rounded-full">
-                {questionsCount}
-              </span>
-            )}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-};
+}) => (
+  <button
+    type="button"
+    onClick={onOpenQuestions}
+    className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg border border-[#E6EAF0] bg-white hover:bg-[#EEF4FF] hover:border-[#BFDBFE] text-[12px] font-medium text-slate-600 hover:text-[#1D4ED8] transition-colors cursor-pointer whitespace-nowrap"
+  >
+    <HelpCircle className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+    <span>Питання анкети</span>
+    {questionsCount > 0 && (
+      <span className="bg-[#EEF4FF] text-[#1D4ED8] text-[10.5px] font-semibold px-1.5 rounded-md tabular-nums">
+        {questionsCount}
+      </span>
+    )}
+  </button>
+);

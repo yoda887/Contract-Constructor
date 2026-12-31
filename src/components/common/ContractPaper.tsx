@@ -25,6 +25,7 @@ interface ContractPaperProps {
   onAddClauseBelow?: (clauseId: string) => void;
   onOpenLibraryForClause?: (clauseId: string, position: 'above' | 'below') => void;
   onConvertClauseToAdHoc?: (clauseId: string) => void;
+  variant?: 'editor' | 'formal';
 }
 
 /** Clause heading "3. TITLE" (empty when there is no title). */
@@ -76,7 +77,8 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
   onAddClauseAbove,
   onAddClauseBelow,
   onOpenLibraryForClause,
-  onConvertClauseToAdHoc
+  onConvertClauseToAdHoc,
+  variant = 'editor'
 }) => {
   const [draggedIdx, setDraggedIdx] = useState<number | null>(null);
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
@@ -125,15 +127,15 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-xl border border-slate-200/90 p-8 sm:p-12 min-h-[900px] contract-paper font-contract-serif text-slate-900 text-[14px] leading-[1.5] space-y-6 transition-all duration-200">
-      
+    <div className={`bg-white rounded-xl shadow-[0_6px_28px_rgba(15,23,42,0.06)] border border-[#E6EAF0] px-8 py-10 sm:px-12 sm:py-12 min-h-[860px] contract-paper ${variant === 'formal' ? 'paper-formal' : 'paper-editor'} font-contract-serif text-[#111827] text-[14.5px] leading-[1.65] space-y-6 transition-all duration-200`}>
+
       {/* HEADER */}
       {document.printTitle !== false && (
-        <div className="text-center space-y-2 border-b border-slate-200/80 pb-6 font-contract-serif">
-          <h2 className="text-[14px] font-extrabold tracking-tight text-slate-900 uppercase">
+        <div className="text-center space-y-2.5 pb-4 font-contract-serif">
+          <h2 className={`font-bold tracking-tight text-[#111827] text-balance leading-tight ${variant === 'formal' ? 'text-[20px] sm:text-[22px] uppercase' : 'text-[20px] sm:text-[22px]'}`}>
             {document.title}
           </h2>
-          <div className="flex justify-between items-center text-[14px] text-slate-700 font-semibold pt-2 font-contract-serif">
+          <div className="flex justify-between items-center text-[13.5px] text-slate-600 font-medium pt-3 border-b border-[#EEF2F6] pb-4 font-contract-serif">
             <span>
               <EditableVariableSpan
                 varKey="Город"
@@ -213,21 +215,22 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
 
                 return (
                   <motion.div
+                    id={`doc-clause-${clause.id}`}
                     key={`${clause.id}-inst-${item.instanceIndex}`}
                     layout={!isDragging ? 'position' : false}
-                    initial={{ opacity: 0, height: 0, y: -6, backgroundColor: '#dbeafe' }}
-                    animate={{ 
-                      opacity: 1, 
-                      height: 'auto', 
-                      y: 0, 
-                      backgroundColor: isSelected ? 'rgba(239, 246, 255, 0.9)' : 'rgba(255, 255, 255, 0)' 
+                    initial={{ opacity: 0, height: 0, y: -6, backgroundColor: '#eef4ff' }}
+                    animate={{
+                      opacity: 1,
+                      height: 'auto',
+                      y: 0,
+                      backgroundColor: isSelected ? 'rgba(238, 244, 255, 0.7)' : 'rgba(255, 255, 255, 0)'
                     }}
                     exit={{ opacity: 0, height: 0, scale: 0.97, overflow: 'hidden' }}
                     transition={{
                       opacity: { duration: 0.2 },
                       height: { duration: 0.28, ease: [0.16, 1, 0.3, 1] },
                       y: { duration: 0.25, ease: [0.16, 1, 0.3, 1] },
-                      backgroundColor: { duration: 0.8, ease: 'easeOut' },
+                      backgroundColor: { duration: 0.35, ease: 'easeOut' },
                       layout: { type: 'spring', stiffness: 500, damping: 42 }
                     }}
                     draggable={!readOnly}
@@ -241,12 +244,12 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                         onSelectClause(isSelected ? null : clause.id);
                       }
                     }}
-                    className={`group relative py-3.5 px-3 -mx-3 rounded-lg transition-colors ${
+                    className={`group relative py-3 px-3 -mx-3 rounded-lg transition-colors ${
                       !readOnly ? 'cursor-pointer' : ''
                     } ${
                       isSelected
-                        ? 'border-l-2 border-l-blue-600 shadow-2xs'
-                        : !readOnly ? 'hover:bg-slate-50/70' : ''
+                        ? 'ring-1 ring-[#93C5FD]'
+                        : !readOnly ? 'hover:bg-[#F8FAFF]' : ''
                     } ${isDragging ? 'opacity-25 bg-slate-100 border border-dashed border-slate-300' : ''}`}
                   >
                     {/* DROP LINE INDICATOR ABOVE */}
@@ -269,49 +272,50 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                         </div>
                       )}
 
-                      {/* Origin, condition and repeats visual metadata tag indicators */}
+                      {/* Quiet unboxed origin/condition metadata */}
                       {!readOnly && (
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] select-none pb-1 font-ui-sans">
+                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-500 select-none pb-1 font-ui-sans">
                           {!item.isConditionMet && (
-                            <span 
-                              className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold border border-amber-300 shadow-2xs"
+                            <span
+                              className="inline-flex items-center gap-1 text-amber-700 font-semibold"
                               title={`Условие: "${clause.conditionRule || clause.enabledCondition || 'Зависит от мастер-пункта'}" — пункт временно не активен при текущих ответах Q&A`}
                             >
-                              <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
+                              <AlertCircle className="w-3 h-3 shrink-0" />
                               <span>Условие не выполнено ({clause.conditionRule || clause.enabledCondition || 'зависимость'})</span>
                             </span>
                           )}
                           {Boolean(clause.isAdHoc || clause.id?.startsWith('adhoc-') || clause.isLinkedToLibrary === false) ? (
-                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 font-semibold border border-amber-200/80 shadow-2xs" title="Автономный пункт (Ad-hoc) — редактируется свободно прямо в шаблоне">
-                              <Edit3 className="w-3 h-3 text-amber-600 shrink-0" />
+                            <span className="inline-flex items-center gap-1 text-slate-500" title="Автономный пункт (Ad-hoc) — редактируется свободно прямо в шаблоне">
+                              <Edit3 className="w-3 h-3 shrink-0" />
                               <span>Ad-hoc</span>
                             </span>
                           ) : (
-                            <span
-                              className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-semibold border border-blue-200/80 hover:bg-blue-100 hover:text-blue-900 shadow-2xs cursor-pointer transition-colors"
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1 text-[#1D4ED8] hover:underline font-medium cursor-pointer"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 onConvertClauseToAdHoc && onConvertClauseToAdHoc(clause.id);
                               }}
-                              title="Связана с библиотекой (автообновление). Прямое редактирование в шаблоне заблокировано. Нажмите, чтобы отвязать и сделать Ad-hoc."
+                              title="Связана с библиотекой. Нажмите, чтобы отвязать и сделать Ad-hoc."
                             >
-                              <Link2 className="w-3 h-3 text-blue-600 shrink-0" />
-                              <span>Связана с библиотекой</span>
-                            </span>
+                              <Link2 className="w-3 h-3 shrink-0" />
+                              <span>Из библиотеки</span>
+                            </button>
                           )}
                           {item.totalInstances > 1 && (
-                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-purple-50 text-purple-800 font-semibold border border-purple-200/80 shadow-2xs">
-                              <span>🔄 Повтор ({item.instanceIndex + 1}/{item.totalInstances})</span>
+                            <span className="text-slate-500">
+                              · Повтор {item.instanceIndex + 1}/{item.totalInstances}
                             </span>
                           )}
                           {clause.formatAsTitle && (
-                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 font-semibold border border-indigo-200/80 shadow-2xs animate-pulse">
-                              <span>👑 Заголовок документа</span>
+                            <span className="text-[#1D4ED8] font-medium">
+                              · Заголовок документа
                             </span>
                           )}
                           {clause.hideNumber && (
-                            <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold border border-slate-200 shadow-2xs">
-                              <span>¶ Без номера</span>
+                            <span className="text-slate-500">
+                              · Без номера
                             </span>
                           )}
                         </div>

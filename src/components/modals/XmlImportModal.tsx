@@ -118,17 +118,17 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs font-ui-sans animate-fade-in">
-      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/35 backdrop-blur-[2px] font-ui-sans animate-fade-in">
+      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-[#E6EAF0] overflow-hidden flex flex-col max-h-[90vh]">
         
         {/* MODAL HEADER */}
-        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-[#F7F9FC] border-b border-[#E6EAF0] flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-blue-100 text-[#1D4ED8] flex items-center justify-center shadow-xs">
               <FileCode2 className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-black text-slate-900 leading-tight">
+              <h2 className="text-base font-black text-[#111827] leading-tight">
                 Импорт клауз и папок из XML
               </h2>
               <p className="text-xs text-slate-500 font-medium">
@@ -164,8 +164,8 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
               onClick={() => fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center space-y-3 ${
                 isDragging
-                  ? 'border-blue-500 bg-blue-50/60 scale-[0.99]'
-                  : 'border-slate-300 hover:border-blue-400 hover:bg-slate-50/80 bg-slate-50/40'
+                  ? 'border-blue-500 bg-[#EEF4FF]/60 scale-[0.99]'
+                  : 'border-[#E6EAF0] hover:border-[#2563EB] hover:bg-[#F7F9FC]/80 bg-[#F7F9FC]/40'
               }`}
             >
               <input
@@ -178,12 +178,12 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
 
               {isLoading ? (
                 <div className="flex flex-col items-center space-y-2 py-4">
-                  <Loader2 className="w-9 h-9 text-blue-600 animate-spin" />
+                  <Loader2 className="w-9 h-9 text-[#2563EB] animate-spin" />
                   <span className="text-xs font-bold text-slate-700">Обработка и разбор XML...</span>
                 </div>
               ) : (
                 <>
-                  <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <div className="w-14 h-14 rounded-2xl bg-[#EEF4FF] text-[#2563EB] flex items-center justify-center border border-blue-100 shadow-2xs">
                     <UploadCloud className="w-7 h-7" />
                   </div>
                   <div>
@@ -231,32 +231,32 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
 
               {/* Stats Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-                  <div className="flex items-center space-x-1.5 text-blue-600 mb-1">
+                <div className="p-3 bg-[#F7F9FC] rounded-xl border border-[#E6EAF0]">
+                  <div className="flex items-center space-x-1.5 text-[#2563EB] mb-1">
                     <BookOpen className="w-4 h-4" />
                     <span className="text-xs font-bold text-slate-600">Клауз</span>
                   </div>
-                  <span className="text-xl font-extrabold text-slate-900">{parseResult.stats.totalClauses}</span>
+                  <span className="text-xl font-extrabold text-[#111827]">{parseResult.stats.totalClauses}</span>
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
+                <div className="p-3 bg-[#F7F9FC] rounded-xl border border-[#E6EAF0]">
                   <div className="flex items-center space-x-1.5 text-amber-600 mb-1">
                     <FolderTree className="w-4 h-4" />
                     <span className="text-xs font-bold text-slate-600">Папок</span>
                   </div>
-                  <span className="text-xl font-extrabold text-slate-900">{parseResult.stats.totalFolders}</span>
+                  <span className="text-xl font-extrabold text-[#111827]">{parseResult.stats.totalFolders}</span>
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
+                <div className="p-3 bg-[#F7F9FC] rounded-xl border border-[#E6EAF0]">
                   <div className="flex items-center space-x-1.5 text-amber-500 mb-1">
                     <Tag className="w-4 h-4" />
                     <span className="text-xs font-bold text-slate-600">Избранных</span>
                   </div>
-                  <span className="text-xl font-extrabold text-slate-900">{parseResult.stats.favoritesCount}</span>
+                  <span className="text-xl font-extrabold text-[#111827]">{parseResult.stats.favoritesCount}</span>
                 </div>
 
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/80">
-                  <div className="flex items-center space-x-1.5 text-purple-600 mb-1">
+                <div className="p-3 bg-[#F7F9FC] rounded-xl border border-[#E6EAF0]">
+                  <div className="flex items-center space-x-1.5 text-[#2563EB] mb-1">
                     <Globe2 className="w-4 h-4" />
                     <span className="text-xs font-bold text-slate-600">Языки</span>
                   </div>
@@ -272,7 +272,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
                 <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider block">
                   Предпросмотр структуры ({parseResult.clauses.length} клауз):
                 </span>
-                <div className="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 bg-slate-50/50">
+                <div className="max-h-48 overflow-y-auto border border-[#E6EAF0] rounded-xl divide-y divide-[#E6EAF0] bg-[#F7F9FC]">
                   {parseResult.clauses.slice(0, 10).map((c, idx) => (
                     <div key={c.id || idx} className="p-2.5 text-xs hover:bg-white transition-colors">
                       <div className="flex items-center justify-between gap-2 font-bold text-slate-800">
@@ -305,14 +305,14 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
 
               {/* Progress Bar during Import */}
               {isImporting && (
-                <div className="space-y-1.5 p-3.5 bg-blue-50 border border-blue-200 rounded-xl">
+                <div className="space-y-1.5 p-3.5 bg-[#EEF4FF] border border-[#BFDBFE] rounded-xl">
                   <div className="flex justify-between text-xs font-bold text-blue-900">
                     <span>Сохранение в базу данных Firestore...</span>
                     <span>{importProgress.current} / {importProgress.total}</span>
                   </div>
                   <div className="w-full bg-blue-200 rounded-full h-2 overflow-hidden">
                     <div 
-                      className="bg-blue-600 h-2 rounded-full transition-all duration-200"
+                      className="bg-[#2563EB] h-2 rounded-full transition-all duration-200"
                       style={{ 
                         width: `${importProgress.total > 0 ? (importProgress.current / importProgress.total) * 100 : 0}%` 
                       }}
@@ -327,7 +327,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
         </div>
 
         {/* MODAL FOOTER */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-[#F7F9FC] border-t border-[#E6EAF0] flex items-center justify-between shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -342,7 +342,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
               type="button"
               onClick={handleExecuteImport}
               disabled={isImporting}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition-all flex items-center space-x-2 cursor-pointer disabled:opacity-50"
+              className="px-5 py-2.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition-all flex items-center space-x-2 cursor-pointer disabled:opacity-50"
             >
               {isImporting ? (
                 <>

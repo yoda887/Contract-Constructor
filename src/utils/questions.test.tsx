@@ -44,11 +44,11 @@ describe('ClauseQuestionsModal', () => {
   it('creates questions the same way as the template editor', () => {
     const onSave = vi.fn();
     render(<ClauseQuestionsModal isOpen onClose={() => {}} questions={[]} availableVariables={['Аванс']} onSave={onSave} />);
-    fireEvent.change(screen.getByPlaceholderText(/размер неустойки/), { target: { value: 'Есть аванс?' } });
-    fireEvent.change(screen.getByPlaceholderText('например: 0,5'), { target: { value: '[Аванс]' } });
+    fireEvent.change(screen.getByPlaceholderText(/розмір неустойки/), { target: { value: 'Есть аванс?' } });
+    fireEvent.change(screen.getByPlaceholderText('наприклад: 0,5'), { target: { value: '[Аванс]' } });
     fireEvent.change(document.querySelector('select')!, { target: { value: 'boolean' } });
-    fireEvent.click(screen.getByText('Добавить вопрос в список'));
-    fireEvent.click(screen.getByText(/Сохранить|Применить/));
+    fireEvent.click(screen.getByText('Додати питання до списку'));
+    fireEvent.click(screen.getByText(/Зберегти|Застосувати/));
     const [saved] = onSave.mock.calls[0][0];
     expect(saved).toMatchObject({ label: 'Есть аванс?', type: 'boolean', affectsVariable: 'Аванс' });
     expect(saved.value).toBeUndefined();
@@ -70,7 +70,7 @@ describe('TemplateClauseEditor', () => {
 
   it('adds a question with the variable as typed and no preset answer', () => {
     const onUpdate = renderEditor(makeDoc());
-    fireEvent.click(screen.getByText('2. Вопросы'));
+    fireEvent.click(screen.getByText('Вопросы'));
     fireEvent.change(screen.getByPlaceholderText(/предварительной оплаты/), { target: { value: 'Сумма аванса?' } });
     fireEvent.change(screen.getByPlaceholderText('АВАНС_СУММА'), { target: { value: 'Сумма аванса' } });
     fireEvent.click(screen.getByText('Добавить вопрос в шаблон'));
@@ -80,7 +80,7 @@ describe('TemplateClauseEditor', () => {
 
   it('keeps the answer when a question is edited', () => {
     const onUpdate = renderEditor(makeDoc());
-    fireEvent.click(screen.getByText('2. Вопросы'));
+    fireEvent.click(screen.getByText('Вопросы'));
     const editButtons = Array.from(document.querySelectorAll('button')).filter((b) => b.title === 'Редактировать вопрос' || b.title === 'Редактировать');
     fireEvent.click(editButtons.at(-1)!);
     fireEvent.click(screen.getByText('Сохранить'));
@@ -90,7 +90,7 @@ describe('TemplateClauseEditor', () => {
 
   it('renames a variable everywhere regardless of case', () => {
     const onUpdate = renderEditor(makeDoc());
-    fireEvent.click(screen.getByText('3. Переменные'));
+    fireEvent.click(screen.getByText('Поля'));
     fireEvent.click(screen.getAllByText('Унифицировать / Изменить')[0]);
     fireEvent.change(screen.getByPlaceholderText('ПРЕДОПЛАТА_СУММА'), { target: { value: 'Предоплата' } });
     fireEvent.click(screen.getByText('Применить ко всему шаблону'));

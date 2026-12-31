@@ -41,8 +41,8 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 font-ui-sans">
-      <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] shadow-2xl border border-amber-300 flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-[60] bg-[#0F172A]/35 backdrop-blur-[2px] font-ui-sans flex items-center justify-center p-4 font-ui-sans">
+      <div className="bg-white rounded-2xl max-w-5xl w-full max-h-[92vh] shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-amber-300 flex flex-col overflow-hidden">
         {/* Header */}
         <div className="px-6 py-4 bg-amber-50 border-b border-amber-200 flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-start gap-3">
@@ -50,7 +50,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
               <AlertTriangle className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-slate-900">
+              <h2 className="text-base font-extrabold text-[#111827]">
                 Конфликт версий при сохранении пункта
               </h2>
               <p className="text-xs text-amber-950 mt-0.5 leading-relaxed">
@@ -74,7 +74,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
         </div>
 
         {/* Body: Side-by-side diff */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-slate-50/50">
+        <div className="flex-1 overflow-y-auto p-6 space-y-4 bg-[#F7F9FC]">
           {errorMsg && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
               {errorMsg}
@@ -83,13 +83,13 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Remote version */}
-            <div className="bg-white rounded-xl border border-blue-200 overflow-hidden flex flex-col">
-              <div className="px-4 py-2.5 bg-blue-50 border-b border-blue-200 flex items-center justify-between">
+            <div className="bg-white rounded-xl border border-[#BFDBFE] overflow-hidden flex flex-col">
+              <div className="px-4 py-2.5 bg-[#EEF4FF] border-b border-[#BFDBFE] flex items-center justify-between">
                 <div className="text-xs font-extrabold text-blue-900 flex items-center gap-1.5">
-                  <Download className="w-3.5 h-3.5 text-blue-600" />
+                  <Download className="w-3.5 h-3.5 text-[#2563EB]" />
                   <span>Версия в базе (rev {remoteRev})</span>
                 </div>
-                <span className="text-[11px] font-mono text-blue-700 truncate max-w-[200px]">
+                <span className="text-[11px] font-mono text-[#1D4ED8] truncate max-w-[200px]">
                   {remoteUpdatedBy}
                 </span>
               </div>
@@ -98,7 +98,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                   <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
                     Название (name)
                   </span>
-                  <div className="p-2 rounded bg-slate-50 border border-slate-200 font-semibold text-slate-800">
+                  <div className="p-2 rounded bg-[#F7F9FC] border border-[#E6EAF0] font-semibold text-slate-800">
                     {remoteClause.name || '—'}
                   </div>
                 </div>
@@ -106,7 +106,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                   <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
                     Заголовок (titleRu)
                   </span>
-                  <div className="p-2 rounded bg-slate-50 border border-slate-200 text-slate-800 whitespace-pre-wrap font-mono text-[11px]">
+                  <div className="p-2 rounded bg-[#F7F9FC] border border-[#E6EAF0] text-slate-800 whitespace-pre-wrap font-mono text-[11px]">
                     {remoteClause.titleRu || '(пусто)'}
                   </div>
                 </div>
@@ -114,7 +114,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                   <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
                     Текст (contentRu)
                   </span>
-                  <pre className="p-2.5 rounded bg-slate-50 border border-slate-200 text-slate-800 whitespace-pre-wrap break-words font-mono text-[11px] max-h-64 overflow-y-auto leading-relaxed">
+                  <pre className="p-2.5 rounded bg-[#F7F9FC] border border-[#E6EAF0] text-slate-800 whitespace-pre-wrap break-words font-mono text-[11px] max-h-64 overflow-y-auto leading-relaxed">
                     {remoteClause.contentRu || '(пусто)'}
                   </pre>
                 </div>
@@ -124,7 +124,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                       <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
                         Заголовок EN (titleEn)
                       </span>
-                      <div className="p-2 rounded bg-slate-50 border border-slate-200 text-slate-800 whitespace-pre-wrap font-mono text-[11px]">
+                      <div className="p-2 rounded bg-[#F7F9FC] border border-[#E6EAF0] text-slate-800 whitespace-pre-wrap font-mono text-[11px]">
                         {remoteClause.titleEn || '(пусто)'}
                       </div>
                     </div>
@@ -132,7 +132,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                       <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
                         Текст EN (contentEn)
                       </span>
-                      <pre className="p-2.5 rounded bg-slate-50 border border-slate-200 text-slate-800 whitespace-pre-wrap break-words font-mono text-[11px] max-h-48 overflow-y-auto leading-relaxed">
+                      <pre className="p-2.5 rounded bg-[#F7F9FC] border border-[#E6EAF0] text-slate-800 whitespace-pre-wrap break-words font-mono text-[11px] max-h-48 overflow-y-auto leading-relaxed">
                         {remoteClause.contentEn || '(пусто)'}
                       </pre>
                     </div>
@@ -164,7 +164,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                     className={`p-2 rounded border font-semibold text-slate-800 ${
                       localClause.name !== remoteClause.name
                         ? 'bg-amber-50/70 border-amber-300'
-                        : 'bg-slate-50 border-slate-200'
+                        : 'bg-[#F7F9FC] border-[#E6EAF0]'
                     }`}
                   >
                     {localClause.name || '—'}
@@ -178,7 +178,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                     className={`p-2 rounded border text-slate-800 whitespace-pre-wrap font-mono text-[11px] ${
                       (localClause.titleRu || '') !== (remoteClause.titleRu || '')
                         ? 'bg-amber-50/70 border-amber-300'
-                        : 'bg-slate-50 border-slate-200'
+                        : 'bg-[#F7F9FC] border-[#E6EAF0]'
                     }`}
                   >
                     {localClause.titleRu || '(пусто)'}
@@ -192,7 +192,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                     className={`p-2.5 rounded border text-slate-800 whitespace-pre-wrap break-words font-mono text-[11px] max-h-64 overflow-y-auto leading-relaxed ${
                       (localClause.contentRu || '') !== (remoteClause.contentRu || '')
                         ? 'bg-amber-50/70 border-amber-300'
-                        : 'bg-slate-50 border-slate-200'
+                        : 'bg-[#F7F9FC] border-[#E6EAF0]'
                     }`}
                   >
                     {localClause.contentRu || '(пусто)'}
@@ -208,7 +208,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                         className={`p-2 rounded border text-slate-800 whitespace-pre-wrap font-mono text-[11px] ${
                           (localClause.titleEn || '') !== (remoteClause.titleEn || '')
                             ? 'bg-amber-50/70 border-amber-300'
-                            : 'bg-slate-50 border-slate-200'
+                            : 'bg-[#F7F9FC] border-[#E6EAF0]'
                         }`}
                       >
                         {localClause.titleEn || '(пусто)'}
@@ -222,7 +222,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                         className={`p-2.5 rounded border text-slate-800 whitespace-pre-wrap break-words font-mono text-[11px] max-h-48 overflow-y-auto leading-relaxed ${
                           (localClause.contentEn || '') !== (remoteClause.contentEn || '')
                             ? 'bg-amber-50/70 border-amber-300'
-                            : 'bg-slate-50 border-slate-200'
+                            : 'bg-[#F7F9FC] border-[#E6EAF0]'
                         }`}
                       >
                         {localClause.contentEn || '(пусто)'}
@@ -236,12 +236,12 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
         </div>
 
         {/* Footer actions */}
-        <div className="px-6 py-4 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div className="px-6 py-4 bg-white border-t border-[#E6EAF0] flex flex-wrap items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             onClick={onTakeRemote}
             disabled={busyAction !== null}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Взять его версию</span>

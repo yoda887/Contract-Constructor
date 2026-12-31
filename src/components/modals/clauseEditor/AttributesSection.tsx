@@ -7,19 +7,19 @@ interface AttributesSectionProps {
   questionsCount: number;
   orphanedCount: number;
   onOpenQuestions: () => void;
-  /** "Also save to the library" checkbox (document mode only). */
+  /** Чекбокс «Зберегти також до загальної бібліотеки» (лише в режимі договору). */
   showSaveAlsoToLibrary: boolean;
   saveAlsoToLibrary: boolean;
   onSaveAlsoToLibraryChange: (value: boolean) => void;
-  /** [fields] found in the clause text. */
+  /** [поля], знайдені в тексті пункту. */
   extractedVariables: string[];
-  /** Custom XML attributes (<attributes><attr name value/></attributes>). */
+  /** Користувацькі XML-атрибути (<attributes><attr name value/></attributes>). */
   attributes: Record<string, string>;
   onAddAttribute: (name: string, value: string) => void;
   onRemoveAttribute: (name: string) => void;
 }
 
-/** "Attributes" section: favorite, questionnaire badge, [fields] from the text, custom attributes. */
+/** Секція атрибутів пункту: вибране, питання анкети, знайдені [поля] та власні атрибути. */
 export const AttributesSection: React.FC<AttributesSectionProps> = ({
   isFavorite,
   onToggleFavorite,
@@ -46,72 +46,72 @@ export const AttributesSection: React.FC<AttributesSectionProps> = ({
   };
 
   return (
-    <div className="flex-1 bg-[#f5f8fc] p-3 px-4 rounded-r-lg min-w-0 space-y-2.5">
-      <div className="flex items-center flex-wrap gap-2.5">
+    <div className="space-y-3 min-w-0">
+      <div className="flex items-center flex-wrap gap-2">
         <button
           type="button"
           onClick={onToggleFavorite}
-          className={`px-3 py-1.5 rounded text-xs font-bold transition-all flex items-center space-x-1.5 border cursor-pointer ${
+          className={`h-8 px-3 rounded-lg text-[12.5px] font-medium transition-colors flex items-center gap-1.5 border cursor-pointer ${
             isFavorite
-              ? 'bg-[#fff3cd] border-[#f5a623] text-[#856404]'
-              : 'bg-[#fafafa] border-slate-300 text-slate-700 hover:bg-slate-100'
+              ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+              : 'bg-white border-[#E6EAF0] text-slate-700 hover:bg-[#F7F9FC]'
           }`}
         >
-          <Star className={`w-4 h-4 ${isFavorite ? 'fill-[#f5a623] text-[#f5a623]' : 'text-slate-400'}`} />
-          <span>Избранное</span>
+          <Star className={`w-3.5 h-3.5 ${isFavorite ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-slate-400'}`} />
+          <span>Вибране</span>
         </button>
 
         {questionsCount > 0 && (
           <button
             type="button"
             onClick={onOpenQuestions}
-            className={`text-xs px-2.5 py-1 rounded-full font-bold flex items-center space-x-1 border cursor-pointer transition-colors ${
+            className={`h-8 px-3 rounded-lg text-[12.5px] font-medium flex items-center gap-1.5 border cursor-pointer transition-colors ${
               orphanedCount > 0
-                ? 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100'
-                : 'bg-blue-50 border-blue-200 text-blue-700 hover:bg-blue-100'
+                ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E] hover:bg-[#FEF3C7]'
+                : 'bg-[#EEF4FF] border-[#BFDBFE] text-[#1D4ED8] hover:bg-[#DBEAFE]'
             }`}
             title={
               orphanedCount > 0
-                ? 'Некоторые вопросы ссылаются на поля, отсутствующие в тексте пункта'
-                : 'Открыть список вопросов анкеты'
+                ? 'Деякі питання посилаються на поля, яких немає в тексті пункту'
+                : 'Відкрити список питань анкети'
             }
           >
             {orphanedCount > 0 ? (
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
             ) : (
-              <HelpCircle className="w-3.5 h-3.5" />
+              <HelpCircle className="w-3.5 h-3.5 shrink-0" />
             )}
             <span>
-              Вопросов Q&A: {questionsCount}
-              {orphanedCount > 0 ? ` (устаревших: ${orphanedCount})` : ''}
+              Питань в анкеті: {questionsCount}
+              {orphanedCount > 0 ? ` (застарілих: ${orphanedCount})` : ''}
             </span>
           </button>
         )}
 
         {showSaveAlsoToLibrary && (
-          <label className="flex items-center space-x-2 text-xs font-semibold text-slate-700 cursor-pointer bg-slate-50 border border-slate-300 px-3 py-1.5 rounded-lg hover:bg-slate-100 transition-colors ml-auto">
+          <label className="flex items-center gap-2 text-[12.5px] font-medium text-slate-700 cursor-pointer bg-[#F7F9FC] border border-[#E6EAF0] px-3 h-8 rounded-lg hover:bg-[#EEF4FF] hover:border-[#BFDBFE] transition-colors sm:ml-auto select-none">
             <input
               type="checkbox"
               checked={saveAlsoToLibrary}
               onChange={(e) => onSaveAlsoToLibraryChange(e.target.checked)}
-              className="rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+              className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 accent-[#2563EB] cursor-pointer"
             />
-            <span>Сохранить также в общую библиотеку</span>
+            <span>Зберегти також до загальної бібліотеки</span>
           </label>
         )}
       </div>
 
-      {/* Dynamically computed [fields] from clause text */}
+      {/* Знайдені [поля] у тексті пункту */}
       {extractedVariables.length > 0 && (
-        <div className="flex items-center flex-wrap gap-1.5 pt-0.5">
-          <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mr-0.5">
-            <Variable className="w-3.5 h-3.5 text-amber-600" />
-            <span>Поля из текста ({extractedVariables.length}):</span>
+        <div className="flex items-center flex-wrap gap-1.5">
+          <span className="text-[12px] font-medium text-slate-500 flex items-center gap-1 mr-1">
+            <Variable className="w-3.5 h-3.5 text-[#2563EB]" />
+            <span>Поля з тексту ({extractedVariables.length}):</span>
           </span>
           {extractedVariables.map((fieldName) => (
             <span
               key={fieldName}
-              className="px-2 py-0.5 bg-amber-50 border border-amber-200 rounded text-[11px] font-mono text-amber-900"
+              className="px-2 py-0.5 bg-[#EEF4FF] border border-[#BFDBFE] rounded-md text-[11.5px] font-mono text-[#1D4ED8]"
             >
               [{fieldName}]
             </span>
@@ -119,21 +119,21 @@ export const AttributesSection: React.FC<AttributesSectionProps> = ({
         </div>
       )}
 
-      {/* Custom XML <attributes><attr name="..." value="..."/></attributes> */}
+      {/* Користувацькі атрибути */}
       {Object.keys(attributes).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {Object.entries(attributes).map(([attrKey, attrVal]) => (
             <div
               key={attrKey}
-              className="inline-flex items-center space-x-1.5 px-2.5 py-1 bg-slate-100 border border-slate-200 rounded-md text-xs text-slate-700"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg text-[12px] text-slate-700"
             >
-              <span className="font-bold text-slate-800">{attrKey}:</span>
+              <span className="font-semibold text-[#111827]">{attrKey}:</span>
               <span>{attrVal}</span>
               <button
                 type="button"
                 onClick={() => onRemoveAttribute(attrKey)}
-                className="text-slate-400 hover:text-rose-600 cursor-pointer"
-                title="Удалить атрибут"
+                className="text-slate-400 hover:text-rose-600 cursor-pointer transition-colors"
+                title="Видалити атрибут"
               >
                 <Trash2 className="w-3 h-3" />
               </button>
@@ -142,13 +142,13 @@ export const AttributesSection: React.FC<AttributesSectionProps> = ({
         </div>
       )}
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
         <input
           type="text"
           value={newAttrName}
           onChange={(e) => setNewAttrName(e.target.value)}
-          placeholder="Имя атрибута"
-          className="flex-1 bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500"
+          placeholder="Назва атрибута"
+          className="flex-1 h-9 bg-white border border-[#E6EAF0] rounded-lg px-3 text-[12.5px] text-[#111827] placeholder:text-slate-400 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition-colors"
         />
         <input
           type="text"
@@ -160,14 +160,14 @@ export const AttributesSection: React.FC<AttributesSectionProps> = ({
               handleAddCustomAttribute();
             }
           }}
-          placeholder="Значение (напр. 5)"
-          className="flex-1 bg-[#fafafa] border border-slate-300 rounded px-2.5 py-1 text-xs text-slate-800 placeholder-slate-400 focus:bg-white focus:outline-none focus:border-blue-500"
+          placeholder="Значення (напр. 5)"
+          className="flex-1 h-9 bg-white border border-[#E6EAF0] rounded-lg px-3 text-[12.5px] text-[#111827] placeholder:text-slate-400 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition-colors"
         />
         <button
           type="button"
           onClick={handleAddCustomAttribute}
           disabled={!newAttrName.trim()}
-          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 border border-slate-300 rounded text-xs font-bold flex items-center space-x-1 cursor-pointer transition-colors"
+          className="h-9 px-3 bg-white hover:bg-[#EEF4FF] disabled:opacity-40 text-[#1D4ED8] border border-[#BFDBFE] rounded-lg text-[12.5px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Атрибут</span>

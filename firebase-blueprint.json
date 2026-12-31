@@ -118,7 +118,13 @@
         "clauses": { "type": "array", "description": "Up to 500 embedded clauses" },
         "questionnaire": { "type": "array", "description": "Up to 200 questionnaire items" },
         "defaultAnswers": { "type": "object" },
-        "customVariables": { "type": "object" }
+        "customVariables": { "type": "object" },
+        "rev": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Firestore server Timestamp" },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "deleted": { "type": "boolean" },
+        "deletedAt": { "type": "string", "format": "date-time", "description": "Firestore Timestamp or null" },
+        "deletedBy": { "type": "string", "maxLength": 200 }
       },
       "required": ["id", "name", "category"]
     },
@@ -143,7 +149,15 @@
         "questionnaire": { "type": "array", "description": "Up to 200 questionnaire items" },
         "printTitle": { "type": "boolean" },
         "showSystemPreamble": { "type": "boolean" },
-        "repeatingLists": { "type": "object" }
+        "repeatingLists": { "type": "object" },
+        "templateId": { "type": "string", "maxLength": 128 },
+        "qaAnswers": { "type": "object" },
+        "rev": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Firestore server Timestamp" },
+        "updatedBy": { "type": "string", "maxLength": 200 },
+        "deleted": { "type": "boolean" },
+        "deletedAt": { "type": "string", "format": "date-time", "description": "Firestore Timestamp or null" },
+        "deletedBy": { "type": "string", "maxLength": 200 }
       },
       "required": ["id", "title"]
     },
@@ -162,6 +176,19 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "label", "role", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "WorkspaceAdmin": {
+      "title": "WorkspaceAdmin",
+      "description": "Workspace administrator authorized to manage /api_access, /admins, and migrations",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 254 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "label", "createdBy", "createdAt"]
     }
   },
   "firestore": {
@@ -192,6 +219,10 @@
     "/api_access/{clientUid}": {
       "schema": { "$ref": "#/entities/ApiAccess" },
       "description": "Owner-managed allowlist of external bot/service Firebase Auth UIDs"
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/WorkspaceAdmin" },
+      "description": "Workspace administrators"
     }
   }
 }

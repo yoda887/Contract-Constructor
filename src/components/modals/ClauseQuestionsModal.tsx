@@ -68,22 +68,21 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-5 max-h-[85vh] overflow-y-auto">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center space-x-2">
-            <div className="p-2 bg-blue-50 text-blue-600 rounded-xl">
-              <HelpCircle className="w-5 h-5" />
+    <div className="fixed inset-0 z-[60] bg-[#0F172A]/35 backdrop-blur-[2px] font-ui-sans flex items-center justify-center p-4">
+      <div className="bg-[#F7F9FC] rounded-2xl max-w-xl w-full shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-[#E6EAF0] overflow-hidden flex flex-col max-h-[88vh]">
+        {/* Шапка */}
+        <div className="bg-white border-b border-[#E6EAF0] px-6 py-4 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 bg-[#EEF4FF] text-[#2563EB] rounded-xl border border-[#BFDBFE] flex items-center justify-center shrink-0">
+              <HelpCircle className="w-4 h-4" />
             </div>
-            <div>
-              <h3 className="font-extrabold text-base text-slate-900">
-                Вопросы анкеты Q&A
+            <div className="min-w-0">
+              <h3 className="font-bold text-[15px] text-[#111827]">
+                Питання анкети Q&amp;A
               </h3>
               {clauseName && (
-                <p className="text-xs text-slate-500 truncate max-w-xs font-medium">
-                  Клауза: {clauseName}
+                <p className="text-[12px] text-slate-500 truncate mt-0.5">
+                  Пункт: {clauseName}
                 </p>
               )}
             </div>
@@ -91,217 +90,224 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-1 hover:bg-slate-100 rounded-lg text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+            aria-label="Закрити"
+            className="p-1.5 hover:bg-[#F7F9FC] rounded-lg text-slate-400 hover:text-[#111827] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Warning if questions reference fields removed from clause text */}
-        {orphanedList.length > 0 && (
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1">
-              <p className="font-bold">
-                Обнаружены вопросы с отсутствующими полями ({orphanedList.length})
-              </p>
-              <p className="text-[11px] text-amber-900 leading-relaxed">
-                Эти поля больше не встречаются в тексте пункта (например, были переименованы или удалены в ClauseBuddy). Вы можете перепривязать вопрос к актуальному полю или удалить его.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {/* Existing Questions List */}
-        <div className="space-y-3">
-          <label className="block text-xs font-bold text-slate-700">
-            Список вопросов ({items.length})
-          </label>
-
-          {items.length === 0 ? (
-            <div className="text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-              <HelpCircle className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-              <p className="text-xs font-medium text-slate-500">
-                Для этой клаузы еще нет связанных вопросов.
-              </p>
-              <p className="text-[11px] text-slate-400 mt-0.5">
-                Добавьте вопросы ниже, чтобы запрашивать данные у пользователя в анкете.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-              {items.map((q, idx) => {
-                const isMissing = isQuestionFieldMissing(q, availableVariables);
-                return (
-                  <div
-                    key={q.id || idx}
-                    className={`flex items-start justify-between p-3 rounded-xl border text-xs space-x-2 ${
-                      isMissing
-                        ? 'bg-amber-50/70 border-amber-300'
-                        : 'bg-slate-50 border-slate-200'
-                    }`}
-                  >
-                    <div className="space-y-1.5 min-w-0 flex-1">
-                      <p className="font-bold text-slate-800">{q.label}</p>
-                      <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-slate-500 font-mono">
-                        <span className="bg-slate-200/70 text-slate-700 px-1.5 py-0.5 rounded font-semibold text-[10px]">
-                          {q.type}
-                        </span>
-                        {q.affectsVariable && (
-                          <span>
-                            → Поле:{' '}
-                            <strong className={isMissing ? 'text-amber-800 font-bold line-through' : 'text-blue-600 font-bold'}>
-                              [{normalizeVariableRef(q.affectsVariable)}]
-                            </strong>
-                          </span>
-                        )}
-                      </div>
-                      {isMissing && (
-                        <div className="space-y-1.5 pt-0.5">
-                          <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md">
-                            <AlertTriangle className="w-3 h-3 shrink-0" />
-                            <span>Поля [{normalizeVariableRef(q.affectsVariable)}] нет в тексте пункта</span>
-                          </div>
-                          {availableVariables.length > 0 && (
-                            <div className="flex items-center flex-wrap gap-1">
-                              <span className="text-[10px] text-slate-500">Заменить на:</span>
-                              {availableVariables.slice(0, 6).map((v) => (
-                                <button
-                                  key={v}
-                                  type="button"
-                                  onClick={() => handleRemapQuestionVariable(q.id, v)}
-                                  className="px-1.5 py-0.5 text-[10px] font-mono bg-white hover:bg-blue-50 text-blue-700 border border-blue-200 rounded cursor-pointer transition-colors"
-                                >
-                                  [{v}]
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteQuestion(q.id)}
-                      className="p-1 text-slate-400 hover:text-rose-600 transition-colors rounded-md hover:bg-white cursor-pointer shrink-0"
-                      title="Удалить вопрос"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                );
-              })}
+        {/* Вміст */}
+        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {/* Попередження про відсутні поля */}
+          {orphanedList.length > 0 && (
+            <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold">
+                  Виявлено питання з відсутніми полями ({orphanedList.length})
+                </p>
+                <p className="text-[11.5px] text-amber-900 leading-relaxed">
+                  Ці поля більше не зустрічаються в тексті пункту. Переприв'яжіть питання до актуального поля або видаліть його.
+                </p>
+              </div>
             </div>
           )}
-        </div>
 
-        {/* Add New Question Section */}
-        <div className="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-3">
-          <span className="font-extrabold text-xs text-slate-800 block">
-            Добавить новый вопрос
-          </span>
-
-          <div className="space-y-2.5">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Текст вопроса в анкете
+          {/* Картка списку питань */}
+          <div className="bg-white rounded-xl border border-[#E6EAF0] p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-[12.5px] font-semibold text-[#111827]">
+                Список питань
               </label>
-              <input
-                type="text"
-                value={newQuestionForm.label || ''}
-                onChange={(e) => setNewQuestionForm(prev => ({ ...prev, label: e.target.value }))}
-                className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                placeholder="Например: Укажите размер неустойки (%)"
-              />
+              <span className="text-[11.5px] font-medium text-slate-500 tabular-nums">
+                {items.length}
+              </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            {items.length === 0 ? (
+              <div className="text-center py-7 bg-[#F7F9FC] rounded-xl border border-dashed border-[#E6EAF0]">
+                <HelpCircle className="w-7 h-7 text-slate-300 mx-auto mb-2" />
+                <p className="text-[12.5px] font-medium text-slate-500">
+                  Для цього пункту ще немає пов'язаних питань.
+                </p>
+                <p className="text-[11.5px] text-slate-400 mt-0.5">
+                  Додайте питання нижче, щоб запитувати дані у користувача під час анкетування.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                {items.map((q, idx) => {
+                  const isMissing = isQuestionFieldMissing(q, availableVariables);
+                  return (
+                    <div
+                      key={q.id || idx}
+                      className={`flex items-start justify-between gap-2 p-3 rounded-xl border text-xs ${
+                        isMissing
+                          ? 'bg-amber-50/70 border-amber-300'
+                          : 'bg-[#F7F9FC] border-[#E6EAF0]'
+                      }`}
+                    >
+                      <div className="space-y-1.5 min-w-0 flex-1">
+                        <p className="font-semibold text-[#111827] text-[13px]">{q.label}</p>
+                        <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-slate-500 font-mono">
+                          <span className="bg-white border border-[#E6EAF0] text-slate-600 px-1.5 py-0.5 rounded font-medium text-[10.5px]">
+                            {q.type}
+                          </span>
+                          {q.affectsVariable && (
+                            <span>
+                              → Поле:{' '}
+                              <strong className={isMissing ? 'text-amber-800 font-semibold line-through' : 'text-[#2563EB] font-semibold'}>
+                                [{normalizeVariableRef(q.affectsVariable)}]
+                              </strong>
+                            </span>
+                          )}
+                        </div>
+                        {isMissing && (
+                          <div className="space-y-1.5 pt-0.5">
+                            <div className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md">
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                              <span>Поля [{normalizeVariableRef(q.affectsVariable)}] немає в тексті пункту</span>
+                            </div>
+                            {availableVariables.length > 0 && (
+                              <div className="flex items-center flex-wrap gap-1">
+                                <span className="text-[10.5px] text-slate-500">Замінити на:</span>
+                                {availableVariables.slice(0, 6).map((v) => (
+                                  <button
+                                    key={v}
+                                    type="button"
+                                    onClick={() => handleRemapQuestionVariable(q.id, v)}
+                                    className="px-1.5 py-0.5 text-[10.5px] font-mono bg-white hover:bg-[#EEF4FF] text-[#1D4ED8] border border-[#BFDBFE] rounded cursor-pointer transition-colors"
+                                  >
+                                    [{v}]
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteQuestion(q.id)}
+                        className="p-1.5 text-slate-400 hover:text-rose-600 transition-colors rounded-lg hover:bg-white cursor-pointer shrink-0"
+                        title="Видалити питання"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Картка додавання нового питання */}
+          <div className="bg-white rounded-xl p-4 border border-[#E6EAF0] space-y-3">
+            <span className="font-semibold text-[12.5px] text-[#111827] block">
+              Додати нове питання
+            </span>
+
+            <div className="space-y-3">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Переменная в тексте
+                <label className="block text-[11.5px] font-medium text-slate-600 mb-1">
+                  Текст питання в анкеті
                 </label>
                 <input
                   type="text"
-                  value={newQuestionForm.affectsVariable || ''}
-                  onChange={(e) => setNewQuestionForm(prev => ({ ...prev, affectsVariable: e.target.value }))}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs text-slate-900 font-mono focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  placeholder="например: 0,5"
+                  value={newQuestionForm.label || ''}
+                  onChange={(e) => setNewQuestionForm(prev => ({ ...prev, label: e.target.value }))}
+                  className="w-full bg-white border border-[#E6EAF0] rounded-lg px-3 py-2 text-[13px] text-[#111827] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
+                  placeholder="Наприклад: Вкажіть розмір неустойки (%)"
                 />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Тип ответа
-                </label>
-                <select
-                  value={newQuestionForm.type || 'text'}
-                  onChange={(e) => setNewQuestionForm(prev => ({ ...prev, type: e.target.value as any }))}
-                  className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                >
-                  <option value="text">Текст (text)</option>
-                  <option value="number">Число (number)</option>
-                  <option value="boolean">Да / Нет (boolean)</option>
-                  <option value="select">Выбор из списка</option>
-                </select>
-              </div>
-            </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11.5px] font-medium text-slate-600 mb-1">
+                    Змінна в тексті
+                  </label>
+                  <input
+                    type="text"
+                    value={newQuestionForm.affectsVariable || ''}
+                    onChange={(e) => setNewQuestionForm(prev => ({ ...prev, affectsVariable: e.target.value }))}
+                    className="w-full bg-white border border-[#E6EAF0] rounded-lg px-3 py-2 text-[13px] text-[#111827] font-mono placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15"
+                    placeholder="наприклад: 0,5"
+                  />
+                </div>
 
-            {availableVariables.length > 0 && (
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold text-slate-500 block">
-                  Найденные поля в тексте пункта (нажмите, чтобы подставить):
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  {availableVariables.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => setNewQuestionForm(prev => ({ ...prev, affectsVariable: v }))}
-                      className={`px-1.5 py-0.5 text-[10px] font-mono rounded border cursor-pointer transition-colors ${
-                        normalizeVariableRef(newQuestionForm.affectsVariable) === v
-                          ? 'bg-blue-600 text-white border-blue-700 font-bold'
-                          : 'bg-white text-slate-700 border-slate-300 hover:bg-blue-50 hover:border-blue-300'
-                      }`}
-                    >
-                      [{v}]
-                    </button>
-                  ))}
+                <div>
+                  <label className="block text-[11.5px] font-medium text-slate-600 mb-1">
+                    Тип відповіді
+                  </label>
+                  <select
+                    value={newQuestionForm.type || 'text'}
+                    onChange={(e) => setNewQuestionForm(prev => ({ ...prev, type: e.target.value as any }))}
+                    className="w-full bg-white border border-[#E6EAF0] rounded-lg px-3 py-2 text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 cursor-pointer"
+                  >
+                    <option value="text">Текст (text)</option>
+                    <option value="number">Число (number)</option>
+                    <option value="boolean">Так / Ні (boolean)</option>
+                    <option value="select">Вибір зі списку</option>
+                  </select>
                 </div>
               </div>
-            )}
 
-            <button
-              type="button"
-              onClick={handleAddQuestion}
-              className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs py-2 px-3 rounded-lg flex items-center justify-center space-x-1.5 transition-colors shadow-xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Добавить вопрос в список</span>
-            </button>
+              {availableVariables.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[11px] font-medium text-slate-500 block">
+                    Знайдені поля в тексті пункту (натисніть, щоб підставити):
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableVariables.map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setNewQuestionForm(prev => ({ ...prev, affectsVariable: v }))}
+                        className={`px-2 py-0.5 text-[11px] font-mono rounded-md border cursor-pointer transition-colors ${
+                          normalizeVariableRef(newQuestionForm.affectsVariable) === v
+                            ? 'bg-[#2563EB] text-white border-[#2563EB] font-semibold'
+                            : 'bg-[#F7F9FC] text-slate-700 border-[#E6EAF0] hover:bg-[#EEF4FF] hover:text-[#1D4ED8] hover:border-[#BFDBFE]'
+                        }`}
+                      >
+                        [{v}]
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleAddQuestion}
+                className="w-full h-9 bg-[#EEF4FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] font-semibold text-[13px] rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Додати питання до списку</span>
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Modal Actions */}
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-end space-x-2">
+        {/* Підвал */}
+        <div className="px-6 py-3.5 bg-white border-t border-[#E6EAF0] flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold px-4 py-2 rounded-xl text-xs transition-colors cursor-pointer"
+            className="h-9 px-4 bg-white hover:bg-[#F7F9FC] text-slate-700 border border-[#E6EAF0] font-medium rounded-lg text-[13px] transition-colors cursor-pointer"
           >
-            Отмена
+            Скасувати
           </button>
           <button
             type="button"
             onClick={handleApply}
-            className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-4 py-2 rounded-xl text-xs transition-colors shadow-xs flex items-center space-x-1.5 cursor-pointer"
+            className="h-9 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold rounded-lg text-[13px] transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            <span>Сохранить вопросы</span>
+            <span>Зберегти питання</span>
           </button>
         </div>
-
       </div>
     </div>
   );
 };
-

@@ -72,13 +72,13 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 backdrop-blur-[2px] font-ui-sans flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-[#E6EAF0] space-y-5">
         
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="flex items-center justify-between border-b border-[#E6EAF0] pb-3">
           <div className="flex items-center space-x-2">
             <FileText className="w-5 h-5 text-amber-500" />
-            <h2 className="font-black text-base text-slate-900">
+            <h2 className="font-black text-base text-[#111827]">
               {mode === 'create' ? 'Создание нового шаблона' : 'Выбор шаблона договора'}
             </h2>
           </div>
@@ -98,7 +98,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
             </span>
 
             {templates.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              <div className="p-6 text-center text-xs text-slate-500 bg-[#F7F9FC] rounded-xl border border-dashed border-[#E6EAF0]">
                 Нет сохраненных шаблонов.
               </div>
             ) : (
@@ -106,10 +106,10 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
                 {templates.map(tpl => (
                   <div
                     key={tpl.id}
-                    className="flex items-center justify-between bg-slate-50 border border-slate-200 p-2.5 rounded-xl hover:border-amber-300 transition-colors"
+                    className="flex items-center justify-between bg-[#F7F9FC] border border-[#E6EAF0] p-2.5 rounded-xl hover:border-amber-300 transition-colors"
                   >
                     <div>
-                      <h4 className="text-xs font-bold text-slate-900">{tpl.name}</h4>
+                      <h4 className="text-xs font-bold text-[#111827]">{tpl.name}</h4>
                       <p className="text-[10px] text-slate-500">{tpl.description}</p>
                     </div>
 
@@ -144,7 +144,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
               </div>
             )}
 
-            <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+            <div className="pt-3 border-t border-[#E6EAF0] flex items-center justify-between">
               {onOpenDocxImport ? (
                 <button
                   type="button"
@@ -152,9 +152,9 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
                     onClose();
                     onOpenDocxImport();
                   }}
-                  className="bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold px-3 py-1.5 rounded-xl text-xs transition-colors flex items-center space-x-1.5 border border-blue-200 cursor-pointer"
+                  className="bg-[#EEF4FF] hover:bg-blue-100 text-[#1D4ED8] font-bold px-3 py-1.5 rounded-xl text-xs transition-colors flex items-center space-x-1.5 border border-[#BFDBFE] cursor-pointer"
                 >
-                  <FileUp className="w-4 h-4 text-blue-600" />
+                  <FileUp className="w-4 h-4 text-[#2563EB]" />
                   <span>Импорт из Word (.docx)</span>
                 </button>
               ) : <span />}
@@ -180,7 +180,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
                 required
                 value={newTemplate.name || ''}
                 onChange={(e) => setNewTemplate(prev => ({ ...prev, name: e.target.value }))}
-                className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
+                className="w-full bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg px-3 py-1.5 font-bold text-[#111827] focus:outline-none focus:ring-2 focus:ring-amber-500/20"
                 placeholder="например: Договор оказания юридических услуг"
               />
             </div>
@@ -192,7 +192,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
                   type="text"
                   value={newTemplate.partyARole || 'Поставщик'}
                   onChange={(e) => setNewTemplate(prev => ({ ...prev, partyARole: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-medium text-slate-900"
+                  className="w-full bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg px-3 py-1.5 font-medium text-[#111827]"
                 />
               </div>
               <div>
@@ -201,7 +201,7 @@ export const TemplateManagerModal: React.FC<TemplateManagerModalProps> = ({
                   type="text"
                   value={newTemplate.partyBRole || 'Покупатель'}
                   onChange={(e) => setNewTemplate(prev => ({ ...prev, partyBRole: e.target.value }))}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 font-medium text-slate-900"
+                  className="w-full bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg px-3 py-1.5 font-medium text-[#111827]"
                 />
               </div>
             </div>

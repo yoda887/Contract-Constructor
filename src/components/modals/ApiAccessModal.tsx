@@ -226,17 +226,17 @@ await runTransaction(db, async (tx) => {
 });`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 font-ui-sans">
-      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 backdrop-blur-[2px] flex items-center justify-center p-4 font-ui-sans">
+      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-[#E6EAF0] flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div className="px-6 py-4 bg-white border-b border-[#E6EAF0] flex items-center justify-between shrink-0">
           <div className="flex items-center space-x-3">
-            <div className="p-2 rounded-xl bg-blue-500/20 border border-blue-400/30 text-blue-300">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#EEF4FF] border border-[#BFDBFE] text-[#2563EB] flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Доступ: боты и администраторы</h2>
-              <p className="text-xs text-slate-300">
+              <h2 className="text-[15px] font-bold text-[#111827]">Доступ: боты и администраторы</h2>
+              <p className="text-[12px] text-slate-500">
                 Доступ ботов по Firebase UID, администраторы рабочего пространства и документация API
               </p>
             </div>
@@ -244,20 +244,20 @@ await runTransaction(db, async (tx) => {
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#111827] hover:bg-[#F7F9FC] transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Sub-tabs */}
-        <div className="px-6 pt-3 pb-0 border-b border-slate-200 bg-slate-50 flex items-center space-x-2 shrink-0">
+        <div className="px-6 pt-2 pb-0 border-b border-[#E6EAF0] bg-[#F7F9FC] flex items-center space-x-2 shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('clients')}
-            className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors flex items-center space-x-1.5 cursor-pointer ${
+            className={`px-3.5 py-2 text-[12.5px] font-semibold border-b-2 transition-colors flex items-center space-x-1.5 cursor-pointer ${
               activeTab === 'clients'
-                ? 'border-blue-600 text-blue-700 bg-white rounded-t-lg'
+                ? 'border-[#2563EB] text-[#2563EB] bg-white rounded-t-lg'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -269,7 +269,7 @@ await runTransaction(db, async (tx) => {
             onClick={() => setActiveTab('admins')}
             className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors flex items-center space-x-1.5 cursor-pointer ${
               activeTab === 'admins'
-                ? 'border-blue-600 text-blue-700 bg-white rounded-t-lg'
+                ? 'border-blue-600 text-[#1D4ED8] bg-white rounded-t-lg'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -281,7 +281,7 @@ await runTransaction(db, async (tx) => {
             onClick={() => setActiveTab('docs')}
             className={`px-3.5 py-2 text-xs font-bold border-b-2 transition-colors flex items-center space-x-1.5 cursor-pointer ${
               activeTab === 'docs'
-                ? 'border-blue-600 text-blue-700 bg-white rounded-t-lg'
+                ? 'border-blue-600 text-[#1D4ED8] bg-white rounded-t-lg'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -303,8 +303,8 @@ await runTransaction(db, async (tx) => {
           ) : activeTab === 'clients' ? (
             <>
               {/* Instructions callout */}
-              <div className="p-4 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-slate-700 space-y-1.5">
-                <p className="font-bold text-slate-900">Как подключить внешнего бота или сервис:</p>
+              <div className="p-4 rounded-xl bg-[#EEF4FF]/70 border border-[#BFDBFE]/80 text-xs text-slate-700 space-y-1.5">
+                <p className="font-bold text-[#111827]">Как подключить внешнего бота или сервис:</p>
                 <ol className="list-decimal list-inside space-y-1 text-slate-700">
                   <li>
                     Откройте{' '}
@@ -312,7 +312,7 @@ await runTransaction(db, async (tx) => {
                       href={`https://console.firebase.google.com/project/${projectId}/authentication/providers`}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-blue-700 font-semibold hover:underline inline-flex items-center gap-0.5"
+                      className="text-[#1D4ED8] font-semibold hover:underline inline-flex items-center gap-0.5"
                     >
                       Firebase Console → Authentication
                       <ExternalLink className="w-3 h-3" />
@@ -323,7 +323,7 @@ await runTransaction(db, async (tx) => {
                     Во вкладке <strong>Users</strong> нажмите <strong>Add user</strong>, создайте аккаунт для бота ClauseBuddy (пароль ≥ 16 случайных символов) и скопируйте его <strong>User UID</strong>.
                   </li>
                   <li>
-                    Добавьте этот <strong>UID</strong> в форму ниже — правила <code className="font-mono bg-white px-1 rounded border border-blue-200">firestore.rules</code> мгновенно откроют ему доступ.
+                    Добавьте этот <strong>UID</strong> в форму ниже — правила <code className="font-mono bg-white px-1 rounded border border-[#BFDBFE]">firestore.rules</code> мгновенно откроют ему доступ.
                   </li>
                   <li>
                     <strong>Отдельный API-ключ для ClauseBuddy:</strong> откройте{' '}
@@ -331,7 +331,7 @@ await runTransaction(db, async (tx) => {
                       href={`https://console.cloud.google.com/apis/credentials?project=${projectId}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-blue-700 font-semibold hover:underline inline-flex items-center gap-0.5"
+                      className="text-[#1D4ED8] font-semibold hover:underline inline-flex items-center gap-0.5"
                     >
                       Google Cloud Console → Credentials
                       <ExternalLink className="w-3 h-3" />
@@ -345,10 +345,10 @@ await runTransaction(db, async (tx) => {
               {/* Add new client form */}
               <form
                 onSubmit={handleAddClient}
-                className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3"
+                className="p-4 rounded-xl bg-[#F7F9FC] border border-[#E6EAF0] space-y-3"
               >
                 <div className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                  <Plus className="w-4 h-4 text-blue-600" />
+                  <Plus className="w-4 h-4 text-[#2563EB]" />
                   <span>Добавить разрешённый UID (бот / сервис / пользователь)</span>
                 </div>
 
@@ -363,7 +363,7 @@ await runTransaction(db, async (tx) => {
                       value={newUid}
                       onChange={(e) => setNewUid(e.target.value)}
                       placeholder="Например: xY9k2LmN4pQrStUvWxYz123456"
-                      className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-xs font-mono bg-white border border-[#E6EAF0] rounded-lg focus:outline-none focus:border-blue-500"
                     />
                   </div>
                   <div>
@@ -376,7 +376,7 @@ await runTransaction(db, async (tx) => {
                       value={newLabel}
                       onChange={(e) => setNewLabel(e.target.value)}
                       placeholder="Например: Telegram-бот договоров"
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#E6EAF0] rounded-lg focus:outline-none focus:border-blue-500"
                     />
                   </div>
                   <div>
@@ -388,7 +388,7 @@ await runTransaction(db, async (tx) => {
                       value={newEmail}
                       onChange={(e) => setNewEmail(e.target.value)}
                       placeholder="bot@example.com"
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#E6EAF0] rounded-lg focus:outline-none focus:border-blue-500"
                     />
                   </div>
                   <div>
@@ -398,7 +398,7 @@ await runTransaction(db, async (tx) => {
                     <select
                       value={newRole}
                       onChange={(e) => setNewRole(e.target.value as 'read_write' | 'read_only')}
-                      className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-blue-500"
+                      className="w-full px-3 py-2 text-xs bg-white border border-[#E6EAF0] rounded-lg focus:outline-none focus:border-blue-500"
                     >
                       <option value="read_write">Полный доступ (чтение + запись + удаление)</option>
                       <option value="read_only">Только чтение</option>
@@ -410,7 +410,7 @@ await runTransaction(db, async (tx) => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white rounded-lg text-xs font-bold flex items-center space-x-1.5 transition-colors cursor-pointer"
+                    className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white rounded-lg text-xs font-bold flex items-center space-x-1.5 transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>{submitting ? 'Сохранение...' : 'Разрешить доступ'}</span>
@@ -427,7 +427,7 @@ await runTransaction(db, async (tx) => {
                 {loading ? (
                   <p className="text-xs text-slate-500 py-4 text-center">Загрузка списка...</p>
                 ) : clients.length === 0 ? (
-                  <div className="p-6 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                  <div className="p-6 rounded-xl border border-dashed border-[#E6EAF0] text-center text-xs text-slate-500">
                     Пока не добавлено ни одного бота или внешнего клиента. Доступ есть только у вашего аккаунта владельца.
                   </div>
                 ) : (
@@ -437,13 +437,13 @@ await runTransaction(db, async (tx) => {
                         key={c.uid}
                         className={`p-3.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
                           c.active
-                            ? 'bg-white border-slate-200'
-                            : 'bg-slate-50 border-slate-200/70 opacity-70'
+                            ? 'bg-white border-[#E6EAF0]'
+                            : 'bg-[#F7F9FC] border-[#E6EAF0] opacity-70'
                         }`}
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-bold text-slate-900">{c.label}</span>
+                            <span className="text-xs font-bold text-[#111827]">{c.label}</span>
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded ${
                                 c.active
@@ -458,7 +458,7 @@ await runTransaction(db, async (tx) => {
                               onClick={() => handleToggleRole(c)}
                               className={`text-[10px] font-bold px-2 py-0.5 rounded border cursor-pointer transition-colors ${
                                 c.role === 'read_write'
-                                  ? 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100'
+                                  ? 'bg-[#EEF4FF] text-[#1D4ED8] border-[#BFDBFE] hover:bg-blue-100'
                                   : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
                               }`}
                               title="Нажмите, чтобы переключить права"
@@ -507,20 +507,20 @@ await runTransaction(db, async (tx) => {
               {/* Endpoints */}
               <div className="space-y-2">
                 <h3 className="font-bold text-slate-800">Базовые эндпоинты Firestore REST API</h3>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div className="p-3 rounded-xl bg-[#F7F9FC] border border-[#E6EAF0] space-y-2">
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <span className="font-semibold text-slate-600">Коллекция клауз (clauses):</span>
                       <button
                         type="button"
                         onClick={() => copyText('clausesUrl', clausesEndpoint)}
-                        className="text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
+                        className="text-[#2563EB] hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
                       >
                         {copiedKey === 'clausesUrl' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                         <span>Копировать</span>
                       </button>
                     </div>
-                    <code className="block font-mono text-[11px] bg-white p-2 rounded border border-slate-200 break-all text-slate-800">
+                    <code className="block font-mono text-[11px] bg-white p-2 rounded border border-[#E6EAF0] break-all text-slate-800">
                       {clausesEndpoint}
                     </code>
                   </div>
@@ -531,13 +531,13 @@ await runTransaction(db, async (tx) => {
                       <button
                         type="button"
                         onClick={() => copyText('foldersUrl', foldersEndpoint)}
-                        className="text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
+                        className="text-[#2563EB] hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
                       >
                         {copiedKey === 'foldersUrl' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                         <span>Копировать</span>
                       </button>
                     </div>
-                    <code className="block font-mono text-[11px] bg-white p-2 rounded border border-slate-200 break-all text-slate-800">
+                    <code className="block font-mono text-[11px] bg-white p-2 rounded border border-[#E6EAF0] break-all text-slate-800">
                       {foldersEndpoint}
                     </code>
                   </div>
@@ -551,7 +551,7 @@ await runTransaction(db, async (tx) => {
                   <button
                     type="button"
                     onClick={() => copyText('authCurl', authCurlExample)}
-                    className="text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
+                    className="text-[#2563EB] hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     {copiedKey === 'authCurl' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>Копировать</span>
@@ -569,7 +569,7 @@ await runTransaction(db, async (tx) => {
                   <button
                     type="button"
                     onClick={() => copyText('crudCurl', restCrudExample)}
-                    className="text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
+                    className="text-[#2563EB] hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     {copiedKey === 'crudCurl' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>Копировать</span>
@@ -587,7 +587,7 @@ await runTransaction(db, async (tx) => {
                   <button
                     type="button"
                     onClick={() => copyText('nodeSdk', nodeSdkExample)}
-                    className="text-blue-600 hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
+                    className="text-[#2563EB] hover:text-blue-800 font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     {copiedKey === 'nodeSdk' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>Копировать</span>

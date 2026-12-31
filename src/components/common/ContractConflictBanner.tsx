@@ -28,15 +28,15 @@ export const ContractConflictBanner: React.FC<ContractConflictBannerProps> = ({
     : 'Этот договор удалил другой пользователь (он в корзине). Ваши последние правки не сохранены.';
 
   const btn =
-    'px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors';
+    'px-3 py-1.5 rounded-lg text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap';
 
   return (
     <div
       role="alert"
-      className="bg-orange-50 border-b border-orange-300 text-orange-950 px-4 py-2 text-xs flex items-center justify-center gap-3 flex-wrap shrink-0"
+      className="bg-[#FFF7ED] border-b border-[#FED7AA] text-[#9A3412] px-4 py-2.5 text-[12.5px] flex items-center justify-center gap-3 flex-wrap shrink-0 font-ui-sans"
     >
-      <span className="flex items-center gap-2 font-semibold">
-        <AlertTriangle className="w-4 h-4 text-orange-600 shrink-0" />
+      <span className="flex items-center gap-2 font-medium">
+        <AlertTriangle className="w-4 h-4 text-[#EA580C] shrink-0" />
         {message}
       </span>
       <div className="flex items-center gap-1.5 flex-wrap">

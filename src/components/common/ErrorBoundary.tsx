@@ -45,24 +45,24 @@ export class ErrorBoundary extends React.Component<
       }
 
       return (
-        <div className="min-h-screen bg-slate-100 flex items-center justify-center p-6 font-ui-sans">
-          <div className="max-w-md w-full bg-white rounded-2xl shadow-lg border border-slate-200 p-6 space-y-4">
-            <div className="flex items-center space-x-3 text-rose-600">
+        <div className="min-h-screen bg-[#F7F9FC] flex items-center justify-center p-6 font-ui-sans">
+          <div className="max-w-md w-full bg-white rounded-2xl shadow-[0_16px_48px_rgba(15,23,42,0.1)] border border-[#E6EAF0] p-6 space-y-4">
+            <div className="flex items-center gap-3 text-rose-600">
               <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
-                <AlertTriangle className="w-6 h-6" />
+                <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-slate-900">Ошибка работы с данными</h2>
-                <p className="text-xs text-slate-500">Проверьте права доступа или подключение к сети</p>
+                <h2 className="text-[15px] font-bold text-[#111827]">Ошибка работы с данными</h2>
+                <p className="text-[12.5px] text-slate-500">Проверьте права доступа или подключение к сети</p>
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 font-mono break-words">
+            <div className="p-3 rounded-lg bg-[#F7F9FC] border border-[#E6EAF0] text-xs text-slate-700 font-mono break-words">
               {friendlyMessage}
             </div>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold flex items-center justify-center space-x-2 transition-colors cursor-pointer"
+              className="w-full h-10 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               <span>Перезагрузить приложение</span>

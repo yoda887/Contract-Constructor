@@ -1,14 +1,17 @@
-import React, { useState, useRef, useEffect, lazy, Suspense } from 'react';
-import { AlertTriangle, BookOpen, GitFork, Minimize2 } from 'lucide-react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import { useContractManager } from './hooks/useContractManager';
-import { Header } from './components/common/Header';
+import { Header, WorkspaceTab } from './components/common/Header';
 import { ToastContainer } from './components/common/ToastContainer';
 import { AuditModal } from './components/common/AuditModal';
 import { ClauseLibrary } from './components/clause/ClauseLibrary';
 import { TemplateClauseEditor } from './components/constructor/TemplateClauseEditor';
-import { PreviewToolbar } from './components/constructor/PreviewToolbar';
 import { ContractPaper } from './components/common/ContractPaper';
-import { QASurveyWizard } from './components/qa/QASurveyWizard';
+import { DashboardView } from './components/workspace/DashboardView';
+import { DocumentOutlineSidebar } from './components/workspace/DocumentOutlineSidebar';
+import { QuestionnaireStepperView } from './components/workspace/QuestionnaireStepperView';
+import { DocumentPreviewView } from './components/workspace/DocumentPreviewView';
+import { SuccessView } from './components/workspace/SuccessView';
 import { TemplateManagerModal } from './components/modals/TemplateManagerModal';
 import { InsertClauseModal, InsertClauseSettings } from './components/modals/InsertClauseModal';
 import { ConflictModal } from './components/modals/ConflictModal';
@@ -19,6 +22,9 @@ import { useAuth } from './contexts/AuthContext';
 import { Clause, SampleTemplate } from './types';
 import { ModalLoading } from './components/common/ModalLoading';
 import { downloadBlob } from './utils/download';
+import { copyDocumentToClipboard, printDocument } from './services/documentTextService';
+
+const loadDocxExport = () => import('./services/exportService');
 
 // Modals that are opened rarely (or pull heavy libraries such as mammoth for DOCX import)
 // are loaded on first open instead of being part of the main bundle.
@@ -30,16 +36,15 @@ const ApiAccessModal = lazy(() => import('./components/modals/ApiAccessModal').t
 const MigrationModal = lazy(() => import('./components/modals/MigrationModal').then((m) => ({ default: m.MigrationModal })));
 const TrashModal = lazy(() => import('./components/modals/TrashModal').then((m) => ({ default: m.TrashModal })));
 
+type AppScreen = 'dashboard' | 'workspace' | 'success';
+
 export default function App() {
   const { user, isAuthReady, isOwnerAdmin, isAuthorized, accessRole, logout } = useAuth();
   const canWrite = accessRole === 'owner' || accessRole === 'read_write';
 
   const {
-    mainMode,
     setActiveMainMode,
     templates,
-    selectedTemplateId,
-    activeTemplate,
     selectedClauseId,
     setSelectedClauseId,
     document,
@@ -67,8 +72,6 @@ export default function App() {
     draftingTab,
     setDraftingTab,
     qaAnswers,
-    qaStepIndex,
-    setQaStepIndex,
     toastMessage,
     showToast,
     showEditModal,
@@ -97,7 +100,6 @@ export default function App() {
     handleRestoreTrashGroup,
     handlePurgeTrashItem,
     handlePurgeAllExpired,
-    handleRunAudit,
     handleSaveTemplate,
     handleDeleteTemplate,
     handleSaveCurrentDocToActiveTemplate,
@@ -119,6 +121,10 @@ export default function App() {
     handleRestoreTrashDocument
   } = useContractManager(isAuthReady && isAuthorized, canWrite);
 
+  // 5-screen navigation state
+  const [appScreen, setAppScreen] = useState<AppScreen>('dashboard');
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>('constructor');
+
   // Modals visibility state
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [templateModalMode, setTemplateModalMode] = useState<'select' | 'create'>('select');
@@ -132,11 +138,44 @@ export default function App() {
   const [clauseToInsert, setClauseToInsert] = useState<Clause | null>(null);
   const [editModalTarget, setEditModalTarget] = useState<'library' | 'document'>('document');
 
-  // Resizable Splitter & Zen Mode state
-  const [isZenMode, setIsZenMode] = useState(false);
-  const [splitRatio, setSplitRatio] = useState<number>(58); // Percentage width for contract paper preview
-  const [isDraggingSplitter, setIsDraggingSplitter] = useState(false);
-  const workspaceRef = useRef<HTMLDivElement>(null);
+  const handleTabChange = (tab: WorkspaceTab) => {
+    setWorkspaceTab(tab);
+    setActiveMainMode(tab === 'qa' ? 'qa' : 'drafting');
+  };
+
+  const handleDownloadDocx = async (opts?: {
+    exportAsContentControls?: boolean;
+    includeQuestionnairePage?: boolean;
+    includeDisabled?: boolean;
+  }) => {
+    try {
+      const { exportDocumentToDocx } = await loadDocxExport();
+      await exportDocumentToDocx(document, {
+        exportAsContentControls: opts?.exportAsContentControls ?? false,
+        includeQuestionnairePage: opts?.includeQuestionnairePage ?? false,
+        includeDisabled: opts?.includeDisabled ?? (workspaceTab === 'constructor'),
+      });
+      showToast('Файл DOCX успешно сформирован и скачан');
+    } catch (err) {
+      console.error('DOCX Export Error:', err);
+      showToast('Не удалось сформировать DOCX');
+    }
+  };
+
+  const handleCopyText = async () => {
+    try {
+      await copyDocumentToClipboard(document);
+      showToast('Полный текст договора скопирован в буфер обмена');
+    } catch {
+      showToast('Не удалось скопировать текст');
+    }
+  };
+
+  const trashCount =
+    deletedFolders.length +
+    deletedClauses.length +
+    deletedTemplates.length +
+    deletedContracts.length;
 
   // The clause editor is opened often: fetch its chunk in the background once the app is idle,
   // so the first "edit" click does not wait for the network.
@@ -148,41 +187,6 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [isAuthorized]);
 
-  // Keyboard shortcut listener (Escape to exit Zen Mode)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isZenMode) {
-        setIsZenMode(false);
-        showToast('Вышли из режима фокуса (Zen Mode)');
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isZenMode, showToast]);
-
-  // Mouse drag event handlers for resizable splitter
-  useEffect(() => {
-    if (!isDraggingSplitter) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!workspaceRef.current) return;
-      const rect = workspaceRef.current.getBoundingClientRect();
-      const offsetX = e.clientX - rect.left;
-      const newPercent = Math.min(Math.max((offsetX / rect.width) * 100, 32), 75);
-      setSplitRatio(newPercent);
-    };
-
-    const handleMouseUp = () => {
-      setIsDraggingSplitter(false);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isDraggingSplitter]);
 
   const [targetPositionSettings, setTargetPositionSettings] = useState<{
     relativeToClauseId?: string;
@@ -357,205 +361,246 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-slate-100 flex flex-col font-ui-sans text-slate-900 antialiased selection:bg-blue-500 selection:text-white">
-      
-      {/* HEADER */}
-      <Header
-        mainMode={mainMode}
-        onModeChange={setActiveMainMode}
-        document={document}
-        onRunAudit={handleRunAudit}
-        onOpenNewClauseModal={handleStartCreateClause}
-        onOpenTemplateModal={() => {
-          setTemplateModalMode('select');
-          setShowTemplateModal(true);
-        }}
-        showToast={showToast}
-        isZenMode={isZenMode}
-        onToggleZenMode={() => setIsZenMode(!isZenMode)}
-        userEmail={user.email}
-        isOwnerAdmin={isOwnerAdmin}
-        onOpenApiAccessModal={() => setShowApiAccessModal(true)}
-        onOpenMigrationModal={() => setShowMigrationModal(true)}
-        onLogout={logout}
-        saveStatus={saveStatus}
-        saveError={saveError}
-        lastSavedAt={lastSavedAt}
-        onRetrySave={handleRetrySave}
-        onOpenContractsModal={() => setShowContractsModal(true)}
-      />
-
-      {contractConflict && (
-        <ContractConflictBanner
-          conflict={contractConflict}
-          onTakeRemote={handleContractConflictTakeRemote}
-          onOverwrite={handleContractConflictOverwrite}
-          onSaveCopy={handleContractConflictSaveCopy}
+    <div className="h-screen overflow-hidden bg-[#F7F9FC] flex flex-col font-ui-sans text-[#111827] antialiased selection:bg-[#2563EB]/15 selection:text-[#111827]">
+      {appScreen === 'dashboard' ? (
+        <DashboardView
+          contracts={contracts}
+          templates={templates}
+          currentContractId={document.id}
+          userEmail={user.email}
+          isOwnerAdmin={isOwnerAdmin}
+          canWrite={canWrite}
+          trashCount={trashCount}
+          onOpenContract={(contract) => {
+            handleOpenContract(contract);
+            setWorkspaceTab('constructor');
+            setActiveMainMode('drafting');
+            setAppScreen('workspace');
+          }}
+          onNewContract={() => {
+            handleNewContract();
+            setWorkspaceTab('constructor');
+            setActiveMainMode('drafting');
+            setAppScreen('workspace');
+          }}
+          onDeleteContract={handleDeleteContract}
+          onApplyTemplate={(tpl) => {
+            handleApplyTemplate(tpl);
+            setWorkspaceTab('constructor');
+            setActiveMainMode('drafting');
+            setAppScreen('workspace');
+          }}
+          onOpenTemplatesModal={() => {
+            setTemplateModalMode('select');
+            setShowTemplateModal(true);
+          }}
+          onOpenTrashModal={() => setShowTrashModal(true)}
+          onOpenApiAccessModal={() => setShowApiAccessModal(true)}
+          onOpenMigrationModal={() => setShowMigrationModal(true)}
+          onGoToConstructor={() => {
+            handleTabChange('constructor');
+            setAppScreen('workspace');
+          }}
+          onGoToQA={() => {
+            handleTabChange('qa');
+            setAppScreen('workspace');
+          }}
+          onLogout={logout}
         />
-      )}
-
-      {schemaWarning && (
-        <div className="bg-amber-500 text-white px-4 py-2 text-xs font-bold flex items-center justify-center gap-2 shrink-0">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{schemaWarning}</span>
-        </div>
-      )}
-
-      {/* MAIN FLEX WORKSPACE WITH RESIZABLE SPLITTER */}
-      <main
-        ref={workspaceRef}
-        className="flex-1 min-h-0 max-w-[1700px] w-full mx-auto p-3 sm:p-4 md:p-6 flex flex-col lg:flex-row gap-2 lg:gap-0 overflow-hidden relative"
-      >
-        
-        {/* LEFT PAPER PREVIEW - INDEPENDENT SCROLL */}
-        <div
-          style={{ width: isZenMode ? '100%' : undefined }}
-          className={`flex flex-col h-full min-h-0 overflow-hidden space-y-3 transition-all duration-200 ${
-            isZenMode ? 'max-w-4xl mx-auto w-full' : 'lg:flex-1'
-          }`}
-          {...(!isZenMode ? { style: { width: `${splitRatio}%` } } : {})}
-        >
-          <PreviewToolbar
+      ) : appScreen === 'success' ? (
+        <SuccessView
+          document={document}
+          onDownloadDocx={() => {
+            void handleDownloadDocx({ includeDisabled: false });
+          }}
+          onCreateAnother={() => {
+            handleNewContract();
+            handleTabChange('constructor');
+            setAppScreen('workspace');
+          }}
+          onBackToDashboard={() => setAppScreen('dashboard')}
+        />
+      ) : (
+        <>
+          <Header
+            workspaceTab={workspaceTab}
+            onTabChange={handleTabChange}
+            onBackToDashboard={() => setAppScreen('dashboard')}
             document={document}
-            onUpdateDocumentSettings={setDocument}
-            templates={templates}
-            selectedTemplateId={selectedTemplateId}
-            onSelectTemplate={(tplId) => {
-              const tpl = templates.find(t => t.id === tplId);
-              if (tpl) handleApplyTemplate(tpl);
-            }}
             onSaveTemplate={handleSaveCurrentDocToActiveTemplate}
-            onDeleteTemplate={handleDeleteTemplate}
-            onOpenTemplateModal={(mode = 'select') => {
-              setTemplateModalMode(mode);
+            onOpenTemplateModal={() => {
+              setTemplateModalMode('select');
               setShowTemplateModal(true);
             }}
             onOpenDocxImportModal={() => setShowDocxImportModal(true)}
-            onAddClause={handleStartCreateClause}
-            selectedClause={selectedClauseInDoc}
-            selectedClauseNumber={selectedClauseNumber}
-            includeDisabledClauses={mainMode === 'drafting'}
-            showToast={showToast}
-          />
-          <div className="flex-1 overflow-y-auto pr-1">
-            {mainMode === 'drafting' ? (
-              <ContractPaper
-                document={document}
-                selectedClauseId={selectedClauseId}
-                onSelectClause={setSelectedClauseId}
-                onReorder={handleReorderClause}
-                onMoveClause={handleMoveClause}
-                onChangeLevel={handleChangeClauseLevel}
-                onToggleTitle={handleToggleClauseTitle}
-                onRemove={handleRemoveClauseFromDocument}
-                onEditClause={(clause) => {
-                  setClauseToEdit(clause);
-                  setEditModalTarget('document');
-                  setShowEditModal(true);
-                }}
-                onVariableChange={handleVariableChange}
-                onAddClauseAbove={(clauseId) => {
-                  setSelectedClauseId(clauseId);
-                  setClauseToEdit(null);
-                  setEditModalTarget('document');
-                  setShowEditModal(true);
-                }}
-                onAddClauseBelow={(clauseId) => {
-                  setSelectedClauseId(clauseId);
-                  setClauseToEdit(null);
-                  setEditModalTarget('document');
-                  setShowEditModal(true);
-                }}
-                onOpenLibraryForClause={(clauseId) => {
-                  setSelectedClauseId(clauseId);
-                  setDraftingTab('library');
-                  showToast('Выберите клаузу из библиотеки справа для вставки');
-                }}
-                onConvertClauseToAdHoc={handleConvertClauseToAdHoc}
-              />
-            ) : (
-              <ContractPaper
-                document={document}
-                readOnly={true}
-                onVariableChange={handleVariableChange}
-              />
-            )}
-          </div>
-        </div>
-
-        {/* INTERACTIVE SPLITTER HANDLE */}
-        {!isZenMode && (
-          <div
-            onMouseDown={(e) => {
-              e.preventDefault();
-              setIsDraggingSplitter(true);
+            onDownloadDocx={() => {
+              void handleDownloadDocx();
             }}
-            onDoubleClick={() => setSplitRatio(58)}
-            title="Перетащите для изменения ширины панелей. Двойной клик — сброс"
-            className={`hidden lg:flex flex-col items-center justify-center w-3 cursor-col-resize z-30 group select-none transition-colors ${
-              isDraggingSplitter ? 'bg-blue-600/20' : 'hover:bg-blue-500/10'
-            }`}
-          >
-            <div className={`w-1 h-16 rounded-full transition-all ${
-              isDraggingSplitter ? 'bg-blue-600 shadow-md' : 'bg-slate-300 group-hover:bg-blue-500'
-            }`} />
-          </div>
-        )}
+            onCopyText={() => {
+              void handleCopyText();
+            }}
+            onPrint={printDocument}
+            onOpenSettings={() => {
+              setDraftingTab('structure');
+              handleTabChange('constructor');
+            }}
+            onOpenVariables={() => {
+              setDraftingTab('structure');
+              handleTabChange('constructor');
+            }}
+            userEmail={user.email}
+            isOwnerAdmin={isOwnerAdmin}
+            canWrite={canWrite}
+            onOpenApiAccessModal={() => setShowApiAccessModal(true)}
+            onOpenMigrationModal={() => setShowMigrationModal(true)}
+            onLogout={logout}
+            saveStatus={saveStatus}
+            saveError={saveError}
+            lastSavedAt={lastSavedAt}
+            onRetrySave={handleRetrySave}
+          />
 
-        {/* RIGHT CONTROL PANEL - INDEPENDENT SCROLL */}
-        {!isZenMode && (
-          <div
-            style={{ width: `${100 - splitRatio}%` }}
-            className="hidden lg:block h-full min-h-0 overflow-y-auto pl-2 pr-1 transition-all duration-200"
-          >
-            {mainMode === 'drafting' ? (
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col h-full">
-                {/* TAB SWITCHER HEADER */}
-                <div className="p-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center space-x-2 shrink-0 font-ui-sans">
-                  <button
-                    type="button"
-                    onClick={() => setDraftingTab('library')}
-                    className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center space-x-2 transition-all cursor-pointer ${
-                      draftingTab === 'library'
-                        ? 'bg-white text-blue-700 shadow-xs border border-slate-200/80'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                    }`}
-                  >
-                    <BookOpen className="w-4 h-4 text-blue-600" />
-                    <span>Библиотека клауз</span>
-                    <span className={`px-1.5 py-0.2 text-[10px] rounded-full font-mono ${
-                      draftingTab === 'library' ? 'bg-blue-100 text-blue-800' : 'bg-slate-200 text-slate-700'
-                    }`}>
-                      {clauses.length}
-                    </span>
-                  </button>
+          {contractConflict && (
+            <ContractConflictBanner
+              conflict={contractConflict}
+              onTakeRemote={handleContractConflictTakeRemote}
+              onOverwrite={handleContractConflictOverwrite}
+              onSaveCopy={handleContractConflictSaveCopy}
+            />
+          )}
 
-                  <button
-                    type="button"
-                    onClick={() => setDraftingTab('structure')}
-                    className={`flex-1 py-2 px-3 rounded-xl font-bold text-xs flex items-center justify-center space-x-2 transition-all cursor-pointer ${
-                      draftingTab === 'structure'
-                        ? 'bg-white text-purple-700 shadow-xs border border-slate-200/80'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                    }`}
-                  >
-                    <GitFork className="w-4 h-4 text-purple-600" />
-                    <span>Редактор шаблона</span>
-                    <span className={`px-1.5 py-0.2 text-[10px] rounded-full font-mono ${
-                      draftingTab === 'structure' ? 'bg-purple-100 text-purple-800' : 'bg-slate-200 text-slate-700'
-                    }`}>
-                      {document.clauses.length}
-                    </span>
-                  </button>
+          {schemaWarning && (
+            <div className="bg-amber-500 text-white px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2 shrink-0">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{schemaWarning}</span>
+            </div>
+          )}
+
+          {workspaceTab === 'constructor' ? (
+            <main className="flex-1 min-h-0 flex overflow-hidden bg-[#F7F9FC]">
+              {/* Left Outline Sidebar (Screen 2) */}
+              <aside className="hidden xl:flex w-[248px] shrink-0 border-r border-[#E6EAF0] bg-white overflow-hidden">
+                <DocumentOutlineSidebar
+                  document={document}
+                  selectedClauseId={selectedClauseId}
+                  onSelectClause={setSelectedClauseId}
+                  onRemoveClause={handleRemoveClauseFromDocument}
+                  onAddClause={() => handleStartCreateClause('end')}
+                />
+              </aside>
+
+              {/* Center Editable Document Canvas */}
+              <section className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#F7F9FC]">
+                <div className="px-4 sm:px-8 pt-4 pb-2 flex items-center justify-between gap-4 shrink-0 max-w-[884px] w-full mx-auto">
+                  <div className="text-[12.5px] text-slate-500 truncate">
+                    <span className="font-medium text-[#111827]">{document.title || 'Новый договор'}</span>
+                    {selectedClauseInDoc && selectedClauseNumber !== null && (
+                      <span> · п. {selectedClauseNumber}</span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0 text-[12px] text-slate-600">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={document.includeTitleInClause !== false}
+                        onChange={(e) =>
+                          setDocument((prev) => ({ ...prev, includeTitleInClause: e.target.checked }))
+                        }
+                        className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/30"
+                      />
+                      <span>Заголовки</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer select-none whitespace-nowrap">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(document.isBilingual)}
+                        onChange={(e) =>
+                          setDocument((prev) => ({ ...prev, isBilingual: e.target.checked }))
+                        }
+                        className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/30"
+                      />
+                      <span>RU/EN</span>
+                    </label>
+                  </div>
                 </div>
 
-                {/* TAB CONTENT PANEL */}
-                <div className={`flex-1 min-h-0 ${draftingTab === 'library' ? 'p-3 sm:p-4 pb-2 flex flex-col overflow-hidden' : 'p-3 sm:p-4 overflow-y-auto'}`}>
+                <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 pb-8 pt-1">
+                  <div className="max-w-[820px] mx-auto w-full">
+                    <ContractPaper
+                      variant="editor"
+                      document={document}
+                      selectedClauseId={selectedClauseId}
+                      onSelectClause={setSelectedClauseId}
+                      onReorder={handleReorderClause}
+                      onMoveClause={handleMoveClause}
+                      onChangeLevel={handleChangeClauseLevel}
+                      onToggleTitle={handleToggleClauseTitle}
+                      onRemove={handleRemoveClauseFromDocument}
+                      onEditClause={(clause) => {
+                        setClauseToEdit(clause);
+                        setEditModalTarget('document');
+                        setShowEditModal(true);
+                      }}
+                      onVariableChange={handleVariableChange}
+                      onAddClauseAbove={(clauseId) => {
+                        setSelectedClauseId(clauseId);
+                        setClauseToEdit(null);
+                        setEditModalTarget('document');
+                        setShowEditModal(true);
+                      }}
+                      onAddClauseBelow={(clauseId) => {
+                        setSelectedClauseId(clauseId);
+                        setClauseToEdit(null);
+                        setEditModalTarget('document');
+                        setShowEditModal(true);
+                      }}
+                      onOpenLibraryForClause={(clauseId) => {
+                        setSelectedClauseId(clauseId);
+                        setDraftingTab('library');
+                        showToast('Выберите клаузу из библиотеки справа для вставки');
+                      }}
+                      onConvertClauseToAdHoc={handleConvertClauseToAdHoc}
+                    />
+                  </div>
+                </div>
+              </section>
+
+              {/* Right Elements Panel (Screen 2) */}
+              <aside className="hidden lg:flex flex-col w-[360px] xl:w-[400px] shrink-0 border-l border-[#E6EAF0] bg-white overflow-hidden">
+                <div className="px-4 pt-3.5 shrink-0 border-b border-[#E6EAF0]">
+                  <h2 className="text-[14px] font-bold text-[#111827] mb-2">Элементы</h2>
+                  <div className="flex items-center gap-5">
+                    <button
+                      type="button"
+                      onClick={() => setDraftingTab('library')}
+                      className={`pb-2.5 text-[13px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                        draftingTab === 'library'
+                          ? 'border-[#2563EB] text-[#2563EB]'
+                          : 'border-transparent text-slate-500 hover:text-[#111827]'
+                      }`}
+                    >
+                      Блоки <span className="text-[11px] font-mono tabular-nums ml-1 opacity-75">{clauses.length}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDraftingTab('structure')}
+                      className={`pb-2.5 text-[13px] font-semibold border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                        draftingTab === 'structure'
+                          ? 'border-[#2563EB] text-[#2563EB]'
+                          : 'border-transparent text-slate-500 hover:text-[#111827]'
+                      }`}
+                    >
+                      Правила <span className="text-[11px] font-mono tabular-nums ml-1 opacity-75">{document.clauses.length}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className={`flex-1 min-h-0 ${draftingTab === 'library' ? 'p-3.5 pb-2 flex flex-col overflow-hidden' : 'p-4 overflow-y-auto'}`}>
                   {draftingTab === 'library' ? (
                     <ClauseLibrary
                       clauses={clauses}
                       folders={folders}
-                      trashCount={deletedFolders.length + deletedClauses.length + deletedTemplates.length + deletedContracts.length}
+                      trashCount={trashCount}
                       documentClauseIds={documentClauseIds}
                       selectedCategory={selectedCategory}
                       onSelectCategory={setSelectedCategory}
@@ -617,36 +662,50 @@ export default function App() {
                     />
                   )}
                 </div>
-              </div>
-            ) : (
-              /* Q&A SURVEY WIZARD PANEL */
-              <QASurveyWizard
-                questionnaire={document.questionnaire}
-                qaAnswers={qaAnswers}
-                stepIndex={qaStepIndex}
-                onStepIndexChange={setQaStepIndex}
-                onAnswerChange={handleQaAnswerChange}
-                onAutoFillAI={handleAutoFillAI}
-                document={document}
-                onUpdateDocument={setDocument}
-                showToast={showToast}
-              />
-            )}
-          </div>
-        )}
 
-      </main>
-
-      {/* FLOATING ZEN MODE EXIT BUTTON */}
-      {isZenMode && (
-        <button
-          type="button"
-          onClick={() => setIsZenMode(false)}
-          className="fixed bottom-6 right-6 z-50 px-4 py-2.5 bg-slate-900/90 hover:bg-slate-900 text-white rounded-full shadow-2xl border border-slate-700/80 font-bold text-xs flex items-center space-x-2 backdrop-blur-md transition-all cursor-pointer animate-fade-in"
-        >
-          <Minimize2 className="w-4 h-4 text-amber-400" />
-          <span>Выйти из Zen Mode (Esc)</span>
-        </button>
+                <div className="p-3 border-t border-[#E6EAF0] bg-white shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleStartCreateClause('end')}
+                    className="w-full h-9 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus className="w-4 h-4 shrink-0" />
+                    <span>Создать пункт</span>
+                  </button>
+                </div>
+              </aside>
+            </main>
+          ) : workspaceTab === 'qa' ? (
+            <QuestionnaireStepperView
+              document={document}
+              questionnaire={document.questionnaire}
+              qaAnswers={qaAnswers}
+              onAnswerChange={handleQaAnswerChange}
+              onUpdateDocument={setDocument}
+              onAutoFillAI={handleAutoFillAI}
+              onSwitchToConstructor={() => handleTabChange('constructor')}
+              onGoToPreview={() => handleTabChange('preview')}
+              showToast={showToast}
+            />
+          ) : (
+            <DocumentPreviewView
+              document={document}
+              onVariableChange={handleVariableChange}
+              onDownloadDocx={(opts) => {
+                void handleDownloadDocx({
+                  exportAsContentControls: opts?.exportAsContentControls,
+                  includeQuestionnairePage: opts?.includeQuestionnairePage,
+                  includeDisabled: false,
+                });
+              }}
+              onCreateContract={() => {
+                handleSaveCurrentDocToActiveTemplate();
+                setAppScreen('success');
+              }}
+              onGoToStep={() => handleTabChange('qa')}
+            />
+          )}
+        </>
       )}
 
       {/* MODALS & TOAST */}

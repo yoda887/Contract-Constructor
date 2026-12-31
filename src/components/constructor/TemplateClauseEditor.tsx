@@ -607,60 +607,60 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
   return (
     <div className="space-y-3">
       {/* FOUR SUB-TABS SELECTOR */}
-      <div className="grid grid-cols-4 gap-0.5 bg-slate-100 p-1 rounded-xl text-[11px] font-bold border border-slate-200">
+      <div className="grid grid-cols-4 gap-1 bg-[#F1F5F9] p-1 rounded-lg text-[11.5px] font-semibold">
         <button
           type="button"
           onClick={() => setActiveSubTab('rules')}
-          className={`py-1.5 px-1 rounded-lg transition-all flex flex-col sm:flex-row items-center justify-center sm:space-x-1 cursor-pointer text-center ${
-            activeSubTab === 'rules' 
-              ? 'bg-white text-purple-700 shadow-2xs font-extrabold' 
-              : 'text-slate-600 hover:text-slate-900'
+          className={`py-1.5 px-1.5 rounded-md transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+            activeSubTab === 'rules'
+              ? 'bg-white text-[#1D4ED8] shadow-2xs'
+              : 'text-slate-600 hover:text-[#111827]'
           }`}
         >
-          <GitFork className="w-3 h-3 text-purple-600 shrink-0" />
-          <span className="truncate">1. Связи</span>
+          <GitFork className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Связи</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSubTab('questions')}
-          className={`py-1.5 px-1 rounded-lg transition-all flex flex-col sm:flex-row items-center justify-center sm:space-x-1 cursor-pointer text-center ${
-            activeSubTab === 'questions' 
-              ? 'bg-white text-emerald-700 shadow-2xs font-extrabold' 
-              : 'text-slate-600 hover:text-slate-900'
+          className={`py-1.5 px-1.5 rounded-md transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+            activeSubTab === 'questions'
+              ? 'bg-white text-[#1D4ED8] shadow-2xs'
+              : 'text-slate-600 hover:text-[#111827]'
           }`}
         >
-          <HelpCircle className="w-3 h-3 text-emerald-600 shrink-0" />
-          <span className="truncate">2. Вопросы</span>
+          <HelpCircle className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Вопросы</span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSubTab('variables')}
-          className={`py-1.5 px-1 rounded-lg transition-all flex flex-col sm:flex-row items-center justify-center sm:space-x-1 cursor-pointer relative text-center ${
-            activeSubTab === 'variables' 
-              ? 'bg-white text-amber-700 shadow-2xs font-extrabold' 
-              : 'text-slate-600 hover:text-slate-900'
+          className={`py-1.5 px-1.5 rounded-md transition-colors flex items-center justify-center gap-1 cursor-pointer relative whitespace-nowrap ${
+            activeSubTab === 'variables'
+              ? 'bg-white text-[#1D4ED8] shadow-2xs'
+              : 'text-slate-600 hover:text-[#111827]'
           }`}
         >
-          <Variable className="w-3 h-3 text-amber-600 shrink-0" />
-          <span className="truncate">3. Переменные</span>
+          <Variable className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Поля</span>
           {potentialDuplicateGroups.length > 0 && (
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 absolute top-1 right-1 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 absolute top-1 right-1" />
           )}
         </button>
 
         <button
           type="button"
           onClick={() => setActiveSubTab('document')}
-          className={`py-1.5 px-1 rounded-lg transition-all flex flex-col sm:flex-row items-center justify-center sm:space-x-1 cursor-pointer text-center ${
-            activeSubTab === 'document' 
-              ? 'bg-white text-indigo-700 shadow-2xs font-extrabold' 
-              : 'text-slate-600 hover:text-slate-900'
+          className={`py-1.5 px-1.5 rounded-md transition-colors flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap ${
+            activeSubTab === 'document'
+              ? 'bg-white text-[#1D4ED8] shadow-2xs'
+              : 'text-slate-600 hover:text-[#111827]'
           }`}
         >
-          <FileText className="w-3 h-3 text-indigo-600 shrink-0" />
-          <span className="truncate">4. Документ</span>
+          <FileText className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Документ</span>
         </button>
       </div>
 
@@ -671,11 +671,11 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       {/* ========================================================================= */}
       {activeSubTab === 'rules' && (
         <div className="space-y-4">
-          <div className="p-3 bg-purple-50/70 border border-purple-200/60 rounded-xl text-xs text-purple-900 flex items-start space-x-2.5">
-            <GitFork className="w-4 h-4 text-purple-600 shrink-0 mt-0.5" />
+          <div className="p-3 bg-[#EEF4FF]/70 border border-[#BFDBFE]/80 rounded-xl text-xs text-[#1E3A8A] flex items-start space-x-2.5">
+            <GitFork className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
             <div>
               <span className="font-bold">Матрица связей и условий (Сценарии)</span>
-              <p className="text-[11px] text-purple-700/80 mt-0.5">
+              <p className="text-[11px] text-[#1D4ED8]/80 mt-0.5">
                 Задайте логику: «ЕСЛИ [Клауза A включена / Переменная X = Значение] ➔ ВКЛЮЧИТЬ КЛАУЗУ Б».
               </p>
             </div>
@@ -683,18 +683,18 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
           {/* ADD / EDIT SCENARIO RULE FORM */}
           <form onSubmit={handleAddRule} className={`p-3.5 bg-white border rounded-xl space-y-3 shadow-2xs transition-all ${
-            editingRuleInfo ? 'border-purple-400 ring-2 ring-purple-500/20' : 'border-purple-200'
+            editingRuleInfo ? 'border-[#60A5FA] ring-2 ring-[#2563EB]/20' : 'border-[#BFDBFE]'
           }`}>
             <div className="flex items-center justify-between">
-              <h4 className="font-bold text-xs text-purple-950 flex items-center space-x-1.5">
+              <h4 className="font-bold text-xs text-[#1E3A8A] flex items-center space-x-1.5">
                 {editingRuleInfo ? (
                   <>
-                    <Edit3 className="w-3.5 h-3.5 text-purple-600" />
+                    <Edit3 className="w-3.5 h-3.5 text-[#2563EB]" />
                     <span>Редактировать правило сценария</span>
                   </>
                 ) : (
                   <>
-                    <Plus className="w-3.5 h-3.5 text-purple-600" />
+                    <Plus className="w-3.5 h-3.5 text-[#2563EB]" />
                     <span>Создать правило сценария</span>
                   </>
                 )}
@@ -717,7 +717,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                 onClick={() => setRuleSourceType('clause')}
                 className={`p-2 rounded-lg border font-semibold text-left transition-all cursor-pointer ${
                   ruleSourceType === 'clause'
-                    ? 'bg-purple-50 border-purple-300 text-purple-900 ring-2 ring-purple-500/10'
+                    ? 'bg-[#EEF4FF] border-[#93C5FD] text-[#1E3A8A] ring-2 ring-[#2563EB]/10'
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                 }`}
               >
@@ -728,7 +728,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                 onClick={() => setRuleSourceType('variable')}
                 className={`p-2 rounded-lg border font-semibold text-left transition-all cursor-pointer ${
                   ruleSourceType === 'variable'
-                    ? 'bg-purple-50 border-purple-300 text-purple-900 ring-2 ring-purple-500/10'
+                    ? 'bg-[#EEF4FF] border-[#93C5FD] text-[#1E3A8A] ring-2 ring-[#2563EB]/10'
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                 }`}
               >
@@ -781,7 +781,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                               key={v.name}
                               type="button"
                               onClick={() => setRuleVarName(v.name)}
-                              className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 hover:bg-purple-100 text-slate-700 hover:text-purple-800 font-mono transition-colors border border-slate-200"
+                              className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 hover:bg-[#DBEAFE] text-slate-700 hover:text-[#1D4ED8] font-mono transition-colors border border-slate-200"
                             >
                               [{v.name}]
                             </button>
@@ -823,14 +823,14 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             )}
 
             {/* TARGET CLAUSE */}
-            <div className="text-xs pt-1 border-t border-purple-100">
-              <label className="block text-[11px] font-bold text-purple-900 mb-1">
+            <div className="text-xs pt-1 border-t border-[#DBEAFE]">
+              <label className="block text-[11px] font-bold text-[#1E3A8A] mb-1">
                 ➔ ТОГДА ВКЛЮЧИТЬ КЛАУЗУ:
               </label>
               <select
                 value={ruleTargetClauseId}
                 onChange={(e) => setRuleTargetClauseId(e.target.value)}
-                className="w-full p-2 bg-purple-50/50 border border-purple-200 rounded-lg font-bold text-purple-950"
+                className="w-full p-2 bg-[#EEF4FF]/60 border border-[#BFDBFE] rounded-lg font-bold text-[#1E3A8A]"
               >
                 <option value="">-- Выберите подчиненную клаузу --</option>
                 {document.clauses
@@ -846,7 +846,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
             <button
               type="submit"
-              className="w-full py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs rounded-lg transition-colors shadow-xs cursor-pointer flex items-center justify-center space-x-1.5"
+              className="w-full py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs rounded-lg transition-colors shadow-xs cursor-pointer flex items-center justify-center space-x-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>{editingRuleInfo ? 'Сохранить изменения в правиле' : 'Сохранить правило сценария'}</span>
@@ -856,7 +856,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           {/* LIST OF CURRENT ACTIVE RULES */}
           <div className="space-y-2">
             <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center space-x-1.5">
-              <Layers className="w-3.5 h-3.5 text-purple-600" />
+              <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>Действующие правила шаблона ({document.clauses.filter(c => c.dependsOnClauseId || c.conditionRule).length})</span>
             </h4>
 
@@ -886,7 +886,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => handleStartEditRule(clause, 'clause')}
-                              className="text-slate-400 hover:text-purple-600 p-1 cursor-pointer"
+                              className="text-slate-400 hover:text-[#2563EB] p-1 cursor-pointer"
                               title="Редактировать зависимость"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
@@ -918,7 +918,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                             <button
                               type="button"
                               onClick={() => handleStartEditRule(clause, 'variable')}
-                              className="text-slate-400 hover:text-purple-600 p-1 cursor-pointer"
+                              className="text-slate-400 hover:text-[#2563EB] p-1 cursor-pointer"
                               title="Редактировать правило"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
@@ -1213,7 +1213,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                           </span>
                         )}
                         {clauseTitle && (
-                          <span className="px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                          <span className="px-1.5 py-0.2 rounded bg-[#EEF4FF] text-[#1D4ED8] border border-[#BFDBFE]">
                             {clauseTitle}
                           </span>
                         )}
@@ -1424,7 +1424,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
                       {vItem.conditionUsages.length > 0 && (
                         <div className="flex items-center space-x-1 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                          <GitFork className="w-3 h-3 text-purple-500" />
+                          <GitFork className="w-3 h-3 text-[#2563EB]" />
                           <span>Условия ({vItem.conditionUsages.length}):</span>
                           <span className="font-bold text-slate-800 truncate max-w-[150px]">
                             {vItem.conditionUsages.map(c => c.title).join(', ')}
@@ -1455,11 +1455,11 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       {/* ========================================================================= */}
       {activeSubTab === 'document' && (
         <div className="space-y-4">
-          <div className="p-3 bg-indigo-50 border border-indigo-200/60 rounded-xl text-xs text-indigo-900 flex items-start space-x-2.5">
-            <Sliders className="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" />
+          <div className="p-3 bg-[#EEF4FF] border border-[#BFDBFE]/80 rounded-xl text-xs text-[#1E3A8A] flex items-start space-x-2.5">
+            <Sliders className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
             <div>
               <span className="font-bold">Панель управления документом (Document pane)</span>
-              <p className="text-[11px] text-indigo-700/80 mt-0.5">
+              <p className="text-[11px] text-[#1D4ED8]/80 mt-0.5">
                 Настройте реквизиты, видимость заголовка и соберите повторяющиеся списки для автоматического размножения разделов сторон.
               </p>
             </div>
@@ -1468,7 +1468,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           {/* BLOCK 1: BASE METADATA */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3.5 shadow-2xs">
             <h4 className="font-bold text-slate-900 text-xs flex items-center space-x-1.5 pb-2 border-b border-slate-100">
-              <FileText className="w-3.5 h-3.5 text-indigo-500" />
+              <FileText className="w-3.5 h-3.5 text-[#2563EB]" />
               <span>Основные реквизиты</span>
             </h4>
 
@@ -1482,7 +1482,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                   value={document.title || ''}
                   onChange={(e) => onUpdateDocument({ ...document, title: e.target.value })}
                   placeholder="Например, Договор поставки товаров"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-sans"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                 />
               </div>
 
@@ -1510,7 +1510,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                       onUpdateDocument({ ...document, number: newNumber, title: newTitle });
                     }}
                     placeholder="123"
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-sans"
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                   />
                 </div>
                 <div>
@@ -1522,7 +1522,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     value={document.city || ''}
                     onChange={(e) => onUpdateDocument({ ...document, city: e.target.value })}
                     placeholder="Москва"
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-sans"
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                   />
                 </div>
                 <div>
@@ -1534,7 +1534,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     value={document.date || ''}
                     onChange={(e) => onUpdateDocument({ ...document, date: e.target.value })}
                     placeholder="«___» _________ 2026 г."
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-sans"
+                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                   />
                 </div>
               </div>
@@ -1546,7 +1546,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     type="checkbox"
                     checked={document.printTitle !== false}
                     onChange={(e) => onUpdateDocument({ ...document, printTitle: e.target.checked })}
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                    className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 h-3.5 w-3.5"
                   />
                   <div>
                     <span className="font-bold text-slate-800">Выводить заголовок (Print title)</span>
@@ -1559,7 +1559,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     type="checkbox"
                     checked={document.showSystemPreamble === true}
                     onChange={(e) => onUpdateDocument({ ...document, showSystemPreamble: e.target.checked })}
-                    className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 h-3.5 w-3.5"
+                    className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 h-3.5 w-3.5"
                   />
                   <div>
                     <span className="font-bold text-slate-800">Выводить стандартную преамбулу</span>
@@ -1574,16 +1574,16 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3.5 shadow-2xs">
             <h4 className="font-bold text-slate-900 text-xs flex items-center space-x-1.5 pb-2 border-b border-slate-100 justify-between">
               <span className="flex items-center space-x-1.5">
-                <Users className="w-3.5 h-3.5 text-indigo-500" />
+                <Users className="w-3.5 h-3.5 text-[#2563EB]" />
                 <span>Стороны договора</span>
               </span>
               <button
                 type="button"
                 onClick={handleSyncWithPreamble}
-                className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 hover:text-indigo-800 font-extrabold text-[10px] rounded-lg border border-indigo-200 transition-colors cursor-pointer flex items-center space-x-1 shrink-0"
+                className="px-2 py-1 bg-[#EEF4FF] hover:bg-[#DBEAFE] text-[#1D4ED8] hover:text-[#1D4ED8] font-extrabold text-[10px] rounded-lg border border-[#BFDBFE] transition-colors cursor-pointer flex items-center space-x-1 shrink-0"
                 title="Синхронизировать переменные во всех пунктах с реквизитами из преамбулы"
               >
-                <Sparkles className="w-3 h-3 text-indigo-600 shrink-0" />
+                <Sparkles className="w-3 h-3 text-[#2563EB] shrink-0" />
                 <span>Авто-приведение</span>
               </button>
             </h4>

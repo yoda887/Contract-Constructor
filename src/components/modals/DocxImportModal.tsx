@@ -147,13 +147,13 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 backdrop-blur-[2px] font-ui-sans flex items-center justify-center p-3 sm:p-5">
+      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-[#E6EAF0] overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         {/* HEADER */}
         <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/30 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-[#2563EB]/20 border border-blue-500/30 flex items-center justify-center">
               <FileUp className="w-4 h-4 text-blue-400" />
             </div>
             <div>
@@ -177,7 +177,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
         </div>
 
         {/* CONTENT */}
-        <div className="flex-1 overflow-y-auto min-h-0 p-5 bg-slate-50">
+        <div className="flex-1 overflow-y-auto min-h-0 p-5 bg-[#F7F9FC]">
           
           {/* STEP 1: UPLOAD ZONE (WHEN NO RESULT YET) */}
           {!importResult && (
@@ -189,8 +189,8 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all flex flex-col items-center justify-center space-y-3 ${
                   isDragging
-                    ? 'border-blue-500 bg-blue-50/80 shadow-md scale-[1.01]'
-                    : 'border-slate-300 bg-white hover:border-blue-400 hover:bg-slate-50/80 shadow-2xs'
+                    ? 'border-blue-500 bg-[#EEF4FF]/80 shadow-md scale-[1.01]'
+                    : 'border-[#E6EAF0] bg-white hover:border-[#2563EB] hover:bg-[#F7F9FC]/80 shadow-2xs'
                 }`}
               >
                 <input
@@ -203,7 +203,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
                 {isLoading ? (
                   <div className="flex flex-col items-center space-y-3 py-6">
-                    <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+                    <Loader2 className="w-10 h-10 text-[#2563EB] animate-spin" />
                     <span className="text-xs font-bold text-slate-700">
                       Анализ структуры документа Word...
                     </span>
@@ -213,12 +213,12 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                   </div>
                 ) : (
                   <>
-                    <div className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shadow-2xs">
+                    <div className="w-14 h-14 rounded-2xl bg-[#EEF4FF] border border-blue-100 flex items-center justify-center text-[#2563EB] shadow-2xs">
                       <UploadCloud className="w-7 h-7" />
                     </div>
 
                     <div className="space-y-1">
-                      <h4 className="text-sm font-extrabold text-slate-900">
+                      <h4 className="text-sm font-extrabold text-[#111827]">
                         Перетащите сюда файл .docx или нажмите для выбора
                       </h4>
                       <p className="text-xs text-slate-500 max-w-sm">
@@ -228,7 +228,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
                     <button
                       type="button"
-                      className="mt-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-extrabold shadow-2xs transition-colors pointer-events-none"
+                      className="mt-2 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-extrabold shadow-2xs transition-colors pointer-events-none"
                     >
                       Выбрать файл на компьютере
                     </button>
@@ -243,7 +243,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                 </div>
               )}
 
-              <div className="bg-white p-4 rounded-xl border border-slate-200 text-xs space-y-2 text-slate-600 shadow-2xs">
+              <div className="bg-white p-4 rounded-xl border border-[#E6EAF0] text-xs space-y-2 text-slate-600 shadow-2xs">
                 <div className="font-extrabold text-slate-800 flex items-center space-x-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
                   <span>Что делает конвертер:</span>
@@ -263,7 +263,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
             <div className="space-y-4">
               
               {/* TOP SUMMARY & CONTROLS */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="bg-white p-4 rounded-xl border border-[#E6EAF0] shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-2 space-y-1">
                   <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
                     Название шаблона / документа
@@ -272,7 +272,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                     type="text"
                     value={templateName}
                     onChange={(e) => setTemplateName(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg px-3 py-1.5 text-xs font-bold text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   />
                 </div>
 
@@ -284,7 +284,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                     type="text"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    className="w-full bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg px-3 py-1.5 text-xs font-bold text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15"
                   />
                 </div>
 
@@ -296,7 +296,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                     type="text"
                     value={partyARole}
                     onChange={(e) => setPartyARole(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-900"
+                    className="w-full bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg px-3 py-1.5 text-xs font-medium text-[#111827]"
                   />
                 </div>
 
@@ -308,7 +308,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                     type="text"
                     value={partyBRole}
                     onChange={(e) => setPartyBRole(e.target.value)}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-medium text-slate-900"
+                    className="w-full bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg px-3 py-1.5 text-xs font-medium text-[#111827]"
                   />
                 </div>
 
@@ -316,7 +316,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
+                    className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:text-[#111827] hover:bg-slate-100 rounded-lg transition-colors"
                   >
                     Загрузить другой файл
                   </button>
@@ -347,7 +347,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs font-extrabold text-slate-700 px-1">
                   <div className="flex items-center space-x-1.5">
-                    <ListChecks className="w-4 h-4 text-blue-600" />
+                    <ListChecks className="w-4 h-4 text-[#2563EB]" />
                     <span>Распознанные разделы и клаузы ({selectedClauses.length}):</span>
                   </div>
                   <span className="text-[11px] font-normal text-slate-500">
@@ -362,7 +362,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                       <div
                         key={clause.id}
                         className={`bg-white border rounded-xl p-3.5 space-y-2 shadow-2xs transition-colors ${
-                          clause.hideNumber ? 'border-amber-200 bg-amber-50/20' : 'border-slate-200 hover:border-blue-200'
+                          clause.hideNumber ? 'border-amber-200 bg-amber-50/20' : 'border-[#E6EAF0] hover:border-[#BFDBFE]'
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -376,7 +376,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                                 № {numberedIdx}
                               </span>
                             )}
-                            <h5 className="text-xs font-bold text-slate-900">
+                            <h5 className="text-xs font-bold text-[#111827]">
                               {clause.title || clause.name}
                             </h5>
                           </div>
@@ -398,7 +398,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                                   setEditingClauseId(clause.id);
                                   setEditClauseContent(clause.content);
                                 }}
-                                className="p-1 text-slate-400 hover:text-blue-600 rounded hover:bg-slate-100 transition-colors cursor-pointer"
+                                className="p-1 text-slate-400 hover:text-[#2563EB] rounded hover:bg-slate-100 transition-colors cursor-pointer"
                                 title="Редактировать текст пункта"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
@@ -421,7 +421,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                             value={editClauseContent}
                             onChange={(e) => setEditClauseContent(e.target.value)}
                             rows={4}
-                            className="w-full bg-slate-50 border border-blue-300 rounded-lg p-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 leading-relaxed font-sans"
+                            className="w-full bg-[#F7F9FC] border border-blue-300 rounded-lg p-2 text-xs text-[#111827] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 leading-relaxed font-ui-sans"
                           />
                         ) : (
                           <p className="text-xs text-slate-600 line-clamp-3 whitespace-pre-line leading-relaxed">
@@ -440,14 +440,14 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
         </div>
 
         {/* FOOTER ACTIONS */}
-        <div className="px-6 py-3.5 bg-slate-100 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-6 py-3.5 bg-slate-100 border-t border-[#E6EAF0] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
               handleReset();
               onClose();
             }}
-            className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+            className="px-4 py-2 bg-white border border-[#E6EAF0] hover:bg-[#F7F9FC] text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
           >
             Отмена
           </button>
@@ -466,7 +466,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
               <button
                 type="button"
                 onClick={handleApplyToDocumentAction}
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-extrabold rounded-xl text-xs shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer"
+                className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-blue-800 text-white font-extrabold rounded-xl text-xs shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer"
               >
                 <ArrowRight className="w-4 h-4" />
                 <span>Открыть в редакторе</span>

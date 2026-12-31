@@ -42,12 +42,12 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 backdrop-blur-[2px] font-ui-sans flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-[#E6EAF0] space-y-4">
+        <div className="flex items-center justify-between border-b border-[#E6EAF0] pb-3">
           <div className="flex items-center space-x-2">
-            <FolderOpen className="w-5 h-5 text-blue-600" />
-            <h2 className="font-black text-base text-slate-900">Мои договоры</h2>
+            <FolderOpen className="w-5 h-5 text-[#2563EB]" />
+            <h2 className="font-black text-base text-[#111827]">Мои договоры</h2>
             <span className="text-[10px] font-bold text-slate-400">({contracts.length})</span>
           </div>
           <button
@@ -68,7 +68,7 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Поиск по названию, номеру или стороне"
-              className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-400"
+              className="w-full pl-8 pr-3 py-2 text-xs border border-[#E6EAF0] rounded-xl focus:outline-none focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB]"
             />
           </div>
           {canWrite && (
@@ -78,7 +78,7 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
                 await onNewContract();
                 onClose();
               }}
-              className="px-3 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               Новый договор
@@ -87,7 +87,7 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
         </div>
 
         {filtered.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+          <div className="p-8 text-center text-xs text-slate-500 bg-[#F7F9FC] rounded-xl border border-dashed border-[#E6EAF0]">
             {contracts.length === 0
               ? 'Сохранённых договоров пока нет. Договор сохраняется автоматически после первой правки.'
               : 'Ничего не найдено.'}
@@ -101,7 +101,7 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
                 <div
                   key={c.id}
                   className={`flex items-center justify-between gap-3 p-2.5 rounded-xl border transition-colors ${
-                    isCurrent ? 'bg-blue-50 border-blue-300' : 'bg-slate-50 border-slate-200 hover:border-blue-300'
+                    isCurrent ? 'bg-[#EEF4FF] border-blue-300' : 'bg-[#F7F9FC] border-[#E6EAF0] hover:border-blue-300'
                   }`}
                 >
                   <button
@@ -114,9 +114,9 @@ export const ContractsModal: React.FC<ContractsModalProps> = ({
                   >
                     <div className="flex items-center gap-1.5">
                       <FileText className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <h4 className="text-xs font-bold text-slate-900 truncate">{c.title}</h4>
+                      <h4 className="text-xs font-bold text-[#111827] truncate">{c.title}</h4>
                       {isCurrent && (
-                        <span className="shrink-0 inline-flex items-center gap-1 text-[9px] font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">
+                        <span className="shrink-0 inline-flex items-center gap-1 text-[9px] font-bold text-[#1D4ED8] bg-blue-100 px-1.5 py-0.5 rounded">
                           <CheckCircle2 className="w-3 h-3" /> открыт
                         </span>
                       )}

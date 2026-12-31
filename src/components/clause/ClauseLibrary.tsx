@@ -196,8 +196,8 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
     return (
       <div key={node.id} className="text-xs">
         <div
-          className={`group flex items-center justify-between gap-1 py-1 px-1.5 rounded-lg cursor-pointer transition-colors ${
-            isSelected ? 'bg-blue-100/80 text-blue-900 font-bold' : 'hover:bg-slate-100 text-slate-700'
+          className={`group flex items-center justify-between gap-1 py-1.5 px-2 rounded-lg cursor-pointer transition-colors ${
+            isSelected ? 'bg-[#EEF4FF] text-[#1D4ED8] font-semibold' : 'hover:bg-[#F5F7FA] text-slate-700'
           }`}
           onClick={() => {
             if (!isRenaming) onSelectFolder(node.id);
@@ -451,7 +451,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
             <button
               type="button"
               onClick={onOpenNewClauseModal}
-              className="p-1.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-lg transition-all shadow-2xs hover:shadow-xs flex items-center justify-center cursor-pointer"
+              className="p-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white rounded-lg transition-colors shadow-2xs flex items-center justify-center cursor-pointer"
               title="Создать новую клаузу в библиотеке"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -460,7 +460,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
         </div>
 
         {/* Folder Tree Filter (Collapsible Header) */}
-        <div className="bg-slate-50/90 rounded-xl p-2.5 border border-slate-200/80 space-y-1">
+        <div className="bg-[#F8FAFC] rounded-xl p-2.5 border border-[#E5E9F0] space-y-1">
           <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-500 uppercase tracking-wider px-1">
             <button
               type="button"
