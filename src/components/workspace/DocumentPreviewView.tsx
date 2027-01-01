@@ -35,10 +35,10 @@ export const DocumentPreviewView: React.FC<DocumentPreviewViewProps> = ({
               type="button"
               onClick={onCreateContract}
               disabled={!canWrite}
-              title={canWrite ? 'Сохранить договор' : 'Недостаточно прав для сохранения договора'}
+              title={canWrite ? 'Зберегти договір' : 'Недостатньо прав для збереження договору'}
               className="h-9 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-[13px] font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              Создать договор
+              Створити договір
             </button>
           </div>
         </div>
@@ -71,7 +71,7 @@ export const DocumentPreviewView: React.FC<DocumentPreviewViewProps> = ({
               type="button"
               onClick={() => setZoom((z) => Math.max(70, z - 10))}
               className="w-7 h-7 flex items-center justify-center rounded text-slate-600 hover:bg-[#F1F5F9] cursor-pointer"
-              title="Уменьшить масштаб"
+              title="Зменшити масштаб"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
@@ -82,7 +82,7 @@ export const DocumentPreviewView: React.FC<DocumentPreviewViewProps> = ({
               type="button"
               onClick={() => setZoom((z) => Math.min(130, z + 10))}
               className="w-7 h-7 flex items-center justify-center rounded text-slate-600 hover:bg-[#F1F5F9] cursor-pointer"
-              title="Увеличить масштаб"
+              title="Збільшити масштаб"
             >
               <Plus className="w-3.5 h-3.5" />
             </button>

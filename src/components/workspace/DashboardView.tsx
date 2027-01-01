@@ -41,9 +41,9 @@ interface DashboardViewProps {
 }
 
 const SECTIONS = [
-  { id: 'contracts', label: 'Мои договоры', hint: 'Нажмите на договор, чтобы открыть его', icon: FileText },
-  { id: 'templates', label: 'Шаблоны', hint: 'Нажмите на шаблон, чтобы создать по нему договор', icon: Layers },
-  { id: 'library', label: 'Библиотека пунктов', hint: 'Готовые пункты для всех договоров и шаблонов', icon: FolderOpen },
+  { id: 'contracts', label: 'Мої договори', hint: 'Натисніть на договір, щоб відкрити його', icon: FileText },
+  { id: 'templates', label: 'Шаблони', hint: 'Натисніть на шаблон, щоб створити за ним договір', icon: Layers },
+  { id: 'library', label: 'Бібліотека пунктів', hint: 'Готові пункти для всіх договорів і шаблонів', icon: FolderOpen },
 ] as const;
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -75,7 +75,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       section === 'templates'
         ? templates.map((t) => ({
             id: t.id,
-            title: t.name || 'Без названия',
+            title: t.name || 'Без назви',
             details: t.category || '',
             updatedAt: toMillis(t.updatedAt) ?? 0,
             clauseCount: t.clauses?.length || t.clauseIds?.length || 0,
@@ -84,7 +84,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           }))
         : contracts.map((c) => ({
             id: c.id,
-            title: c.title || 'Без названия',
+            title: c.title || 'Без назви',
             details: [c.partyAName, c.partyBName].filter(Boolean).join(' — '),
             updatedAt: c.updatedAtMs ?? 0,
             clauseCount: c.clauseCount,
@@ -95,12 +95,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const q = search.trim().toLowerCase();
     return all
       .filter((r) => !q || r.title.toLowerCase().includes(q) || r.details.toLowerCase().includes(q))
-      .sort((a, b) => (sortAsc ? a.title.localeCompare(b.title, 'ru') : b.updatedAt - a.updatedAt));
+      .sort((a, b) => (sortAsc ? a.title.localeCompare(b.title, 'uk') : b.updatedAt - a.updatedAt));
   }, [contracts, templates, section, search, sortAsc, onApplyTemplate, onDeleteTemplate, onOpenContract, onDeleteContract]);
 
   /** Sections and the trash: a column on a desktop, a scrolling row on a phone. */
   const navigation = (
-    <nav aria-label="Разделы" className="flex md:flex-col gap-1 px-3 py-2 md:py-1 overflow-x-auto shrink-0">
+    <nav aria-label="Розділи" className="flex md:flex-col gap-1 px-3 py-2 md:py-1 overflow-x-auto shrink-0">
       {SECTIONS.map(({ id, label, icon: Icon }) => (
         <button
           key={id}
@@ -124,7 +124,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         className="h-10 px-3 rounded-lg flex items-center gap-2.5 text-[13.5px] font-semibold text-slate-600 hover:bg-[#F8FAFC] hover:text-[#111827] transition-colors cursor-pointer whitespace-nowrap shrink-0"
       >
         <Trash2 className="w-4 h-4 shrink-0" />
-        <span>Корзина</span>
+        <span>Кошик</span>
         {trashCount > 0 && <span className="md:ml-auto text-[11px] tabular-nums text-slate-500">{trashCount}</span>}
       </button>
     </nav>
@@ -135,7 +135,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <header className="h-16 bg-white border-b border-[#E6EAF0] px-4 sm:px-6 flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2.5">
           <BrandLogoMark className="w-8 h-8 shrink-0" />
-          <span className="font-bold text-[14px]">Конструктор договоров</span>
+          <span className="font-bold text-[14px]">Конструктор договорів</span>
         </div>
         <UserMenu {...userMenu} />
       </header>
@@ -153,7 +153,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={onReturnToContract}
                 className="self-start max-w-full inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#EEF4FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-[13px] font-semibold cursor-pointer"
               >
-                <span className="truncate">Вернуться к договору «{openContractTitle}»</span>
+                <span className="truncate">Повернутися до договору «{openContractTitle}»</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             )}
@@ -176,7 +176,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       type="text"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
-                      placeholder={section === 'templates' ? 'Поиск шаблонов...' : 'Поиск по названию или стороне...'}
+                      placeholder={section === 'templates' ? 'Пошук шаблонів...' : 'Пошук за назвою або стороною...'}
                       className="w-full h-10 pl-9 pr-3 bg-white border border-[#E2E8F0] rounded-lg text-[13.5px] placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12 transition-colors"
                     />
                   </div>
@@ -188,7 +188,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className="h-10 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-[13.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {section === 'templates' ? <FileUp className="w-4 h-4" /> : <Plus className="w-4 h-4 stroke-[2.2]" />}
-                    <span>{section === 'templates' ? 'Импорт из Word' : 'Новый договор'}</span>
+                    <span>{section === 'templates' ? 'Імпорт із Word' : 'Новий договір'}</span>
                   </button>
                 </div>
 
@@ -200,18 +200,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setSortAsc((v) => !v)}
-                            title={sortAsc ? 'Сейчас по алфавиту' : 'Сейчас сначала новые'}
+                            title={sortAsc ? 'Зараз за абеткою' : 'Зараз спочатку нові'}
                             className="inline-flex items-center gap-1 hover:text-[#111827] cursor-pointer"
                           >
-                            <span>Название</span>
+                            <span>Назва</span>
                             <ArrowUpDown className="w-3.5 h-3.5" />
                           </button>
                         </th>
                         <th className="hidden md:table-cell py-3 px-4 w-[30%]">
-                          {section === 'templates' ? 'Категория' : 'Стороны'}
+                          {section === 'templates' ? 'Категорія' : 'Сторони'}
                         </th>
-                        <th className="hidden sm:table-cell py-3 px-4 w-20">Объём</th>
-                        <th className="py-3 px-2 sm:px-4 w-24 sm:w-32 text-right">Обновлено</th>
+                        <th className="hidden sm:table-cell py-3 px-4 w-20">Обсяг</th>
+                        <th className="py-3 px-2 sm:px-4 w-24 sm:w-32 text-right">Оновлено</th>
                         <th className="w-12" />
                       </tr>
                     </thead>
@@ -220,10 +220,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <tr>
                           <td colSpan={5} className="py-12 px-5 text-center text-slate-500">
                             {search
-                              ? 'По вашему запросу ничего не найдено.'
+                              ? 'За вашим запитом нічого не знайдено.'
                               : section === 'templates'
-                                ? 'Шаблонов пока нет. Импортируйте договор из Word, чтобы сделать из него шаблон.'
-                                : 'Договоров пока нет. Нажмите «Новый договор» или выберите шаблон.'}
+                                ? 'Шаблонів поки немає. Імпортуйте договір із Word, щоб зробити з нього шаблон.'
+                                : 'Договорів поки немає. Натисніть «Новий договір» або виберіть шаблон.'}
                           </td>
                         </tr>
                       ) : (
@@ -237,7 +237,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 <current.icon className="w-4 h-4 shrink-0" />
                                 <span className="truncate">{row.title}</span>
                                 {section === 'contracts' && row.id === currentContractId && (
-                                  <span className="text-[11.5px] text-[#059669] shrink-0">Открыт</span>
+                                  <span className="text-[11.5px] text-[#059669] shrink-0">Відкрито</span>
                                 )}
                               </button>
                             </td>
@@ -253,8 +253,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={row.remove}
-                                  aria-label={`В корзину: ${row.title}`}
-                                  title="Переместить в корзину"
+                                  aria-label={`У кошик: ${row.title}`}
+                                  title="Перемістити в кошик"
                                   className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md cursor-pointer"
                                 >
                                   <Trash2 className="w-4 h-4" />

@@ -27,7 +27,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ title, text, confi
             onClick={onCancel}
             className="h-9 px-4 border border-[#D5DCE6] hover:bg-[#F8FAFC] text-slate-700 rounded-lg text-[13px] font-semibold cursor-pointer"
           >
-            Отмена
+            Скасувати
           </button>
           <button
             type="button"

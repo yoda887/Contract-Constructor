@@ -58,7 +58,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
       ...prev,
       customVariables: nextVars,
     }));
-    showToast?.('Названия сторон приведены в соответствие с преамбулой');
+    showToast?.('Назви сторін приведено у відповідність до преамбули');
   };
 
   const handleDirectVarChange = (key: string, value: string) => {
@@ -74,13 +74,13 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
   const stepHint = (() => {
     switch (step) {
       case 0:
-        return 'Укажите название, номер, дату и место заключения договора — эти реквизиты сразу попадут в шапку документа.';
+        return 'Вкажіть назву, номер, дату та місце укладення договору — ці реквізити одразу потраплять у шапку документа.';
       case 1:
-        return 'Укажите полные реквизиты сторон. Эти данные автоматически подставятся в преамбулу и блок подписей.';
+        return 'Вкажіть повні реквізити сторін. Ці дані автоматично підставляться в преамбулу та блок підписів.';
       case 2:
-        return 'Ответы на вопросы анкеты управляют условиями включения разделов и подставляют ключевые значения в текст.';
+        return 'Відповіді на питання анкети керують умовами включення розділів і підставляють ключові значення в текст.';
       default:
-        return 'Проверьте и заполните оставшиеся поля в квадратных скобках перед формированием итогового документа.';
+        return 'Перевірте та заповніть решту полів у квадратних дужках перед формуванням підсумкового документа.';
     }
   })();
 
@@ -102,28 +102,28 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
               {step === 0 && (
                 <>
                   <div>
-                    <h2 className="text-[18px] font-bold text-[#111827]">Общая информация</h2>
-                    <p className="text-[13px] text-slate-500 mt-0.5">Основные реквизиты договора</p>
+                    <h2 className="text-[18px] font-bold text-[#111827]">Загальна інформація</h2>
+                    <p className="text-[13px] text-slate-500 mt-0.5">Основні реквізити договору</p>
                   </div>
 
                   <div className="space-y-4">
                     <div>
                       <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                        Название договора
+                        Назва договору
                       </label>
                       <input
                         type="text"
                         value={document.title || ''}
                         onChange={(e) => onUpdateDocument((prev) => ({ ...prev, title: e.target.value }))}
                         className="w-full h-10 bg-white border border-[#D5DCE6] rounded-lg px-3.5 text-[13.5px] text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12"
-                        placeholder="Например: Договор поставки"
+                        placeholder="Наприклад: Договір поставки"
                       />
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
                         <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                          Номер договора
+                          Номер договору
                         </label>
                         <input
                           type="text"
@@ -131,7 +131,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                           onChange={(e) => {
                             const newNumber = e.target.value;
                             onUpdateDocument((prev) => {
-                              let baseTitle = prev.title || 'Договор';
+                              let baseTitle = prev.title || 'Договір';
                               const idx = baseTitle.indexOf('№');
                               if (idx !== -1) baseTitle = baseTitle.substring(0, idx).trim();
                               else if (prev.number && baseTitle.includes(prev.number)) {
@@ -148,28 +148,28 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
 
                       <div>
                         <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                          Дата заключения
+                          Дата укладення
                         </label>
                         <input
                           type="text"
                           value={document.date || ''}
                           onChange={(e) => onUpdateDocument((prev) => ({ ...prev, date: e.target.value }))}
                           className="w-full h-10 bg-white border border-[#D5DCE6] rounded-lg px-3.5 text-[13.5px] text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12"
-                          placeholder="16 мая 2026 г."
+                          placeholder="16 травня 2026 р."
                         />
                       </div>
                     </div>
 
                     <div>
                       <label className="block text-[12.5px] font-semibold text-slate-700 mb-1.5">
-                        Город / место составления
+                        Місто / місце складання
                       </label>
                       <input
                         type="text"
                         value={document.city || ''}
                         onChange={(e) => onUpdateDocument((prev) => ({ ...prev, city: e.target.value }))}
                         className="w-full h-10 bg-white border border-[#D5DCE6] rounded-lg px-3.5 text-[13.5px] text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12"
-                        placeholder="г. Киев"
+                        placeholder="м. Київ"
                       />
                     </div>
                   </div>
@@ -181,8 +181,8 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                 <>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-[18px] font-bold text-[#111827]">Информация о сторонах</h2>
-                      <p className="text-[13px] text-slate-500 mt-0.5">Реквизиты для преамбулы и подписей</p>
+                      <h2 className="text-[18px] font-bold text-[#111827]">Інформація про сторони</h2>
+                      <p className="text-[13px] text-slate-500 mt-0.5">Реквізити для преамбули та підписів</p>
                     </div>
                     <button
                       type="button"
@@ -190,14 +190,14 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                       className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer shrink-0 pt-1"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Синхронизировать</span>
+                      <span>Синхронізувати</span>
                     </button>
                   </div>
 
                   <div className="space-y-6">
                     <div className="space-y-3">
                       <h3 className="text-[13.5px] font-bold text-[#111827] border-b border-[#F1F5F9] pb-1.5">
-                        Сторона А ({document.partyA.role || 'Поставщик'})
+                        Сторона А ({document.partyA.role || 'Постачальник'})
                       </h3>
                       <PartyForm
                         party={document.partyA}
@@ -208,7 +208,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
 
                     <div className="space-y-3">
                       <h3 className="text-[13.5px] font-bold text-[#111827] border-b border-[#F1F5F9] pb-1.5">
-                        Сторона Б ({document.partyB.role || 'Покупатель'})
+                        Сторона Б ({document.partyB.role || 'Покупець'})
                       </h3>
                       <PartyForm
                         party={document.partyB}
@@ -225,16 +225,16 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                 <>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-[18px] font-bold text-[#111827]">Вопросы анкеты</h2>
+                      <h2 className="text-[18px] font-bold text-[#111827]">Питання анкети</h2>
                       <p className="text-[13px] text-slate-500 mt-0.5">
-                        Настройте условия и ключевые параметры договора
+                        Налаштуйте умови та ключові параметри договору
                       </p>
                     </div>
                   </div>
 
                   {questionnaire.length === 0 ? (
                     <div className="p-8 text-center rounded-xl bg-[#F8FAFC] border border-dashed border-[#D5DCE6] text-[13px] text-slate-500">
-                      В этом шаблоне пока нет анкетных вопросов. Вы можете перейти сразу к заполнению полей договора.
+                      У цьому шаблоні ще немає питань анкети. Можна одразу перейти до заповнення полів договору.
                     </div>
                   ) : (
                     <div className="space-y-4">
@@ -257,7 +257,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                                 type="text"
                                 value={qaAnswers[q.id] ?? ''}
                                 onChange={(e) => onAnswerChange(q.id, e.target.value)}
-                                placeholder="Введите значение..."
+                                placeholder="Введіть значення..."
                                 className="w-full h-10 bg-white border border-[#D5DCE6] rounded-lg px-3.5 text-[13.5px] text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12"
                               />
                             )}
@@ -311,7 +311,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                                   />
                                 </button>
                                 <span className="text-[13px] text-slate-600 font-medium">
-                                  {qaAnswers[q.id] ? 'Да, включить пункт' : 'Нет, исключить'}
+                                  {qaAnswers[q.id] ? 'Так, включити пункт' : 'Ні, виключити'}
                                 </span>
                               </div>
                             )}
@@ -324,7 +324,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                                 {isMissing && (
                                   <span className="inline-flex items-center gap-1 text-amber-700 font-medium">
                                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                                    <span>поля нет в тексте договора</span>
+                                    <span>поля немає в тексті договору</span>
                                   </span>
                                 )}
                               </div>
@@ -341,15 +341,15 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
               {step === 3 && (
                 <>
                   <div>
-                    <h2 className="text-[18px] font-bold text-[#111827]">Поля и переменные</h2>
+                    <h2 className="text-[18px] font-bold text-[#111827]">Поля і змінні</h2>
                     <p className="text-[13px] text-slate-500 mt-0.5">
-                      Все переменные, найденные в тексте пунктов договора
+                      Усі змінні, знайдені в тексті пунктів договору
                     </p>
                   </div>
 
                   {directVariables.length === 0 ? (
                     <div className="p-8 text-center rounded-xl bg-[#F8FAFC] border border-dashed border-[#D5DCE6] text-[13px] text-slate-500">
-                      Незаполненных прямых полей в тексте пунктов не найдено.
+                      Незаповнених полів у тексті пунктів не знайдено.
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -362,7 +362,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                             type="text"
                             value={v.currentValue}
                             onChange={(e) => handleDirectVarChange(v.key, e.target.value)}
-                            placeholder="Введите значение..."
+                            placeholder="Введіть значення..."
                             className="w-full h-10 bg-white border border-[#D5DCE6] rounded-lg px-3.5 text-[13.5px] text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12"
                           />
                         </div>
@@ -389,7 +389,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                 onClick={() => onGoToStep(step + 1)}
                 className="h-10 px-7 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[13.5px] font-semibold shadow-2xs transition-colors cursor-pointer"
               >
-                {step + 1 === PREVIEW_STEP ? 'Перейти к предпросмотру' : 'Далее'}
+                {step + 1 === PREVIEW_STEP ? 'Перейти до перегляду' : 'Далі'}
               </button>
             </div>
           </div>
@@ -397,7 +397,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
           {/* Right contextual hint card */}
           <aside className="bg-white border border-[#E6EAF0] rounded-xl p-5">
             <div className="space-y-1.5">
-              <h3 className="text-[13px] font-bold text-[#111827]">Подсказка</h3>
+              <h3 className="text-[13px] font-bold text-[#111827]">Підказка</h3>
               <p className="text-[12.5px] text-slate-500 leading-relaxed">{stepHint}</p>
             </div>
           </aside>

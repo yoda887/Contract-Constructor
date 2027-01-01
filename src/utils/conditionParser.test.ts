@@ -48,6 +48,14 @@ describe('conditionParser: comparisons (behaviour kept from the old evaluator)',
     expect(ev("[Не задана] == 'нет'")).toBe(true);
   });
 
+  it('treats так/ні like да/нет, so templates written in either language keep working', () => {
+    expect(ev("[ЭДО] == 'так'")).toBe(true);
+    expect(ev("[Санкции] == 'ні'")).toBe(true);
+    expect(ev("[X] == 'да'", { X: 'Так' })).toBe(true);
+    expect(ev('[X]', { X: 'Ні' })).toBe(false);
+    expect(ev('[X]', { X: 'так' })).toBe(true);
+  });
+
   it('accepts a bare value with spaces and parentheses on the right', () => {
     expect(ev('[Юрисдикция] == Украина (Хозяйственный суд)')).toBe(true);
     expect(ev('[Юрисдикция] == Украина')).toBe(false);
@@ -111,12 +119,12 @@ describe('conditionParser: logic, parentheses and negation (new)', () => {
 
 describe('conditionParser: syntax errors', () => {
   it.each([
-    ['([ЭДО]', 'Не закрыта скобка'],
-    ['[ЭДО])', 'Лишняя закрывающая скобка'],
-    ["[ЭДО] == 'да", 'Не закрыта кавычка'],
-    ['[ЭДО == 1', 'Не закрыта квадратная скобка'],
-    ['[ЭДО] &&', 'Ожидалось условие'],
-    ['[ЭДО] ==', 'Ожидалось значение'],
+    ['([ЭДО]', 'Не закрито дужку'],
+    ['[ЭДО])', 'Зайва закривальна дужка'],
+    ["[ЭДО] == 'да", 'Не закрито лапку'],
+    ['[ЭДО == 1', 'Не закрито квадратну дужку'],
+    ['[ЭДО] &&', 'Очікувалася умова'],
+    ['[ЭДО] ==', 'Очікувалося значення'],
   ])('%s → %s', (expr, message) => {
     expect(() => parseCondition(expr)).toThrow(ConditionSyntaxError);
     expect(validateCondition(expr)).toContain(message);
@@ -134,7 +142,7 @@ describe('conditionParser: syntax errors', () => {
   });
 
   it('limits nesting depth instead of overflowing the stack', () => {
-    expect(validateCondition('('.repeat(500) + '[A]' + ')'.repeat(500))).toContain('вложенность');
+    expect(validateCondition('('.repeat(500) + '[A]' + ')'.repeat(500))).toContain('вкладеність');
   });
 });
 

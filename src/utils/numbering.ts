@@ -430,7 +430,7 @@ export function extractClauseSubItems(
           id: `${clause.id}#${anchorN}`,
           anchor: anchorN,
           number: numN,
-          previewText: (textN.length > 50 ? textN.substring(0, 48) + '...' : textN) || `Подпункт ${numN}`,
+          previewText: (textN.length > 50 ? textN.substring(0, 48) + '...' : textN) || `Підпункт ${numN}`,
           isBookmark: false,
         });
       }
@@ -482,7 +482,7 @@ export function extractClauseSubItems(
         id: `${clause.id}#${anchor}`,
         anchor: anchor,
         number: fullNum,
-        previewText: preview || `Подпункт ${fullNum}`
+        previewText: preview || `Підпункт ${fullNum}`
       });
 
       // Also register plain line counter anchor if different
@@ -491,7 +491,7 @@ export function extractClauseSubItems(
           id: `${clause.id}#${lineCounter}`,
           anchor: `${lineCounter}`,
           number: fullNum,
-          previewText: preview || `Подпункт ${fullNum}`
+          previewText: preview || `Підпункт ${fullNum}`
         });
       }
 

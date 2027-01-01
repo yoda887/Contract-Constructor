@@ -20,7 +20,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({ isOpen, onClose, result 
             <span className="w-8 h-8 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4 text-[#059669]" />
             </span>
-            <h2 className="font-bold text-[15px] text-[#111827]">Результаты юридического аудита</h2>
+            <h2 className="font-bold text-[15px] text-[#111827]">Результати юридичного аудиту</h2>
           </div>
           <button
             type="button"
@@ -40,7 +40,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({ isOpen, onClose, result 
               : 'bg-[#FFF1F2] border-[#FECDD3] text-[#9F1239]'
         }`}>
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wide block opacity-75">Оценка полноты</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wide block opacity-75">Оцінка повноти</span>
             <span className="text-2xl font-bold tabular-nums">{result.score} / 100</span>
           </div>
           <p className="text-[12.5px] font-medium max-w-xs text-right leading-snug">
@@ -51,13 +51,13 @@ export const AuditModal: React.FC<AuditModalProps> = ({ isOpen, onClose, result 
         {/* RISKS LIST */}
         <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
           <h3 className="text-[12px] font-semibold text-slate-500">
-            Замечания и риски ({result.risks.length})
+            Зауваження та ризики ({result.risks.length})
           </h3>
 
           {result.risks.length === 0 ? (
             <div className="p-4 bg-[#ECFDF5] text-[#065F46] rounded-xl border border-[#A7F3D0] text-[12.5px] font-medium flex items-center gap-2.5">
               <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
-              <span>Замечаний не обнаружено. Договор полностью укомплектован.</span>
+              <span>Зауважень не виявлено. Договір повністю укомплектовано.</span>
             </div>
           ) : (
             result.risks.map((risk, idx) => (
@@ -95,7 +95,7 @@ export const AuditModal: React.FC<AuditModalProps> = ({ isOpen, onClose, result 
             onClick={onClose}
             className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold text-[13px] px-4 py-2 rounded-lg transition-colors cursor-pointer"
           >
-            Закрыть
+            Закрити
           </button>
         </div>
 

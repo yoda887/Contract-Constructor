@@ -84,7 +84,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
           onKeyDown={handleKeyDown}
           onClick={(e) => e.stopPropagation()}
           className="bg-white text-[#111827] text-xs px-2 py-0.5 rounded border border-[#93C5FD] font-semibold focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 min-w-[100px] max-w-[280px]"
-          placeholder={`Значение [${varKey}]...`}
+          placeholder={`Значення [${varKey}]...`}
         />
         <button
           onClick={(e) => {
@@ -92,7 +92,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
             handleSave();
           }}
           className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold p-1 rounded transition-colors cursor-pointer"
-          title="Сохранить (Enter)"
+          title="Зберегти (Enter)"
         >
           <Check className="w-3 h-3" />
         </button>
@@ -102,7 +102,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
             handleCancel();
           }}
           className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold p-1 rounded transition-colors cursor-pointer"
-          title="Отмена (Esc)"
+          title="Скасувати (Esc)"
         >
           <X className="w-3 h-3" />
         </button>
@@ -160,7 +160,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
         className={`cb-field-empty transition-all ${className} ${
           isHoveredExternally ? 'ring-2 ring-[#2563EB]' : ''
         }`}
-        title={title || "Поле не заполнено"}
+        title={title || "Поле не заповнено"}
       >
         {(rawPart || varKey).replace(/^\[|\]$/g, '')}
       </span>
@@ -178,7 +178,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
             e.stopPropagation();
             setIsEditing(true);
           }}
-          title={title || `Кликните, чтобы изменить роль/переменную [${varKey}]`}
+          title={title || `Натисніть, щоб змінити роль/змінну [${varKey}]`}
           className={`font-semibold text-slate-900 cursor-pointer hover:bg-blue-100/80 hover:text-blue-900 px-1 rounded transition-all whitespace-nowrap ${className} ${
             isHoveredExternally ? 'bg-blue-200 text-blue-950 scale-105 shadow-xs ring-2 ring-blue-400' : ''
           }`}
@@ -196,7 +196,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
           e.stopPropagation();
           setIsEditing(true);
         }}
-        title={title || `Кликните, чтобы изменить значение переменной [${varKey}]`}
+        title={title || `Натисніть, щоб змінити значення змінної [${varKey}]`}
         className={`var-highlight cursor-pointer hover:ring-2 hover:ring-[#2563EB]/40 hover:bg-[#DBEAFE] transition-all px-1.5 py-0.5 rounded whitespace-nowrap ${className} ${
           isHoveredExternally ? 'ring-2 ring-[#2563EB] bg-[#DBEAFE]' : ''
         }`}
@@ -215,7 +215,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
         e.stopPropagation();
         setIsEditing(true);
       }}
-      title={title || `Нажмите, чтобы заполнить переменную [${varKey}]`}
+      title={title || `Натисніть, щоб заповнити змінну [${varKey}]`}
       className={`cb-field-empty cursor-pointer hover:ring-2 hover:ring-[#2563EB]/40 transition-all whitespace-nowrap ${className} ${
         isHoveredExternally ? 'ring-2 ring-[#2563EB]' : ''
       }`}

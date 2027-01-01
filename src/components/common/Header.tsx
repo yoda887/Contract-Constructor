@@ -38,13 +38,13 @@ interface HeaderProps extends UserMenuProps {
 }
 
 const SAVE_STATUS_VIEW: Record<ContractSaveStatus, { label: string; text: string }> = {
-  pristine: { label: 'Новый черновик', text: 'text-slate-400' },
-  dirty: { label: 'Есть изменения', text: 'text-amber-600' },
-  saving: { label: 'Сохранение…', text: 'text-[#2563EB]' },
-  saved: { label: 'Черновик сохранён', text: 'text-slate-500' },
-  error: { label: 'Ошибка сохранения', text: 'text-rose-600' },
-  conflict: { label: 'Конфликт версий', text: 'text-orange-600' },
-  readonly: { label: 'Только чтение', text: 'text-slate-400' },
+  pristine: { label: 'Нова чернетка', text: 'text-slate-400' },
+  dirty: { label: 'Є зміни', text: 'text-amber-600' },
+  saving: { label: 'Збереження…', text: 'text-[#2563EB]' },
+  saved: { label: 'Чернетку збережено', text: 'text-slate-500' },
+  error: { label: 'Помилка збереження', text: 'text-rose-600' },
+  conflict: { label: 'Конфлікт версій', text: 'text-orange-600' },
+  readonly: { label: 'Лише читання', text: 'text-slate-400' },
 };
 
 const SaveStatusIcon: React.FC<{ status: ContractSaveStatus }> = ({ status }) => {
@@ -95,20 +95,20 @@ export const Header: React.FC<HeaderProps> = ({
   useClickOutside(menuRef, () => setMenuOpen(false), menuOpen);
 
   const menuItems = [
-    { label: 'Аудит договора', icon: ShieldCheck, action: onRunAudit },
-    { label: 'Скопировать текст', icon: Copy, action: onCopyText },
-    { label: 'Печать', icon: Printer, action: onPrint },
+    { label: 'Аудит договору', icon: ShieldCheck, action: onRunAudit },
+    { label: 'Скопіювати текст', icon: Copy, action: onCopyText },
+    { label: 'Друк', icon: Printer, action: onPrint },
     ...(onSaveTemplate && userMenu.canWrite
-      ? [{ label: 'Сохранить в шаблон', icon: Layers, action: onSaveTemplate }]
+      ? [{ label: 'Зберегти в шаблон', icon: Layers, action: onSaveTemplate }]
       : []),
   ];
 
   const statusView = SAVE_STATUS_VIEW[saveStatus];
   const statusTitle =
     saveStatus === 'error' && saveError
-      ? `Ошибка: ${saveError}`
+      ? `Помилка: ${saveError}`
       : lastSavedAt
-        ? `Последнее сохранение: ${new Date(lastSavedAt).toLocaleTimeString('ru-RU')}`
+        ? `Останнє збереження: ${new Date(lastSavedAt).toLocaleTimeString('uk-UA')}`
         : statusView.label;
 
   return (
@@ -120,7 +120,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={onBackToDashboard}
             className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-500 hover:text-[#111827] transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            title="Вернуться к списку договоров"
+            title="Повернутися до списку договорів"
           >
             <ArrowLeft className="w-4 h-4" />
             <span className="hidden sm:inline">Назад</span>
@@ -128,7 +128,7 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="min-w-0 flex items-baseline gap-2.5">
             <h1 className="text-[17px] sm:text-[18px] font-bold text-[#111827] truncate tracking-tight">
-              {document.title || 'Новый договор'}
+              {document.title || 'Новий договір'}
             </h1>
             <button
               type="button"
@@ -155,7 +155,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => setMenuOpen((p) => !p)}
               className="w-9 h-9 rounded-lg border border-[#E6EAF0] bg-white hover:bg-[#F8FAFC] text-slate-600 flex items-center justify-center transition-colors cursor-pointer"
-              aria-label="Дополнительные действия"
+              aria-label="Додаткові дії"
               aria-expanded={menuOpen}
             >
               <MoreVertical className="w-4 h-4" />
@@ -184,11 +184,11 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Row 2: mode tabs */}
       <div className="px-4 sm:px-6 flex items-center justify-between gap-4 border-t border-[#F4F6F9]">
-        <nav className="flex items-center gap-6" aria-label="Режимы работы">
+        <nav className="flex items-center gap-6" aria-label="Режими роботи">
           {([
             { id: 'constructor', label: 'Конструктор' },
-            { id: 'qa', label: 'Анкетирование' },
-            { id: 'preview', label: 'Предпросмотр' },
+            { id: 'qa', label: 'Анкета' },
+            { id: 'preview', label: 'Перегляд' },
           ] as const).map((tab) => (
             <button
               key={tab.id}

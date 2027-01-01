@@ -180,19 +180,19 @@ export default function App() {
         includeDisabled: false,
         ...options,
       });
-      showToast('Файл DOCX успешно сформирован и скачан');
+      showToast('Файл DOCX сформовано й завантажено');
     } catch (err) {
       console.error('DOCX Export Error:', err);
-      showToast('Не удалось сформировать DOCX');
+      showToast('Не вдалося сформувати DOCX');
     }
   };
 
   const handleCopyText = async () => {
     try {
       await copyDocumentToClipboard(document);
-      showToast('Полный текст договора скопирован в буфер обмена');
+      showToast('Повний текст договору скопійовано в буфер обміну');
     } catch {
-      showToast('Не удалось скопировать текст');
+      showToast('Не вдалося скопіювати текст');
     }
   };
 
@@ -275,10 +275,10 @@ export default function App() {
       const { exportClausesToXml } = await import('./services/xmlImportService');
       const xml = exportClausesToXml(folders, clauses, { rootName: 'Boiler Plate' });
       downloadBlob(new Blob([xml], { type: 'application/xml;charset=utf-8' }), 'clauses.xml');
-      showToast(`Экспортировано ${clauses.length} клауз в clauses.xml`);
+      showToast(`Експортовано пунктів: ${clauses.length} (clauses.xml)`);
     } catch (err) {
       console.error('XML Export Error:', err);
-      showToast('Не удалось экспортировать XML');
+      showToast('Не вдалося експортувати XML');
     }
   };
 
@@ -386,7 +386,7 @@ export default function App() {
     <button
       type="button"
       onClick={() => setOpenPanel(null)}
-      aria-label="Закрыть панель"
+      aria-label="Закрити панель"
       className="absolute right-2 top-2 p-2 text-slate-500 hover:text-[#111827] cursor-pointer"
     >
       <X className="w-5 h-5" />
@@ -482,7 +482,7 @@ export default function App() {
             <main className="flex-1 min-h-0 flex overflow-hidden bg-[#F7F9FC]">
               {/* Left Outline Sidebar (Screen 2) */}
               <aside
-                aria-label="Структура договора"
+                aria-label="Структура договору"
                 className={`${panelClass('outline')} xl:static xl:z-auto xl:flex xl:w-[248px] xl:pt-0 shrink-0 border-r border-[#E6EAF0] bg-white xl:overflow-hidden`}
               >
                 {openPanel === 'outline' && closePanelButton}
@@ -503,7 +503,7 @@ export default function App() {
               <section className="flex-1 min-w-0 flex flex-col overflow-hidden bg-[#F7F9FC]">
                 <div className="px-4 sm:px-8 pt-4 pb-2 flex items-center justify-between gap-4 shrink-0 max-w-[884px] w-full mx-auto">
                   <div className="text-[12.5px] text-slate-500 truncate">
-                    {selectedClauseInDoc && <span>Выделен пункт № {selectedClauseNumber}</span>}
+                    {selectedClauseInDoc && <span>Виділено пункт № {selectedClauseNumber}</span>}
                   </div>
                   <div className="flex items-center gap-4 shrink-0 text-[12px] text-slate-600">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer select-none whitespace-nowrap">
@@ -526,7 +526,7 @@ export default function App() {
                         }
                         className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/30"
                       />
-                      <span>RU/EN</span>
+                      <span>UA/EN</span>
                     </label>
                   </div>
                 </div>
@@ -557,7 +557,7 @@ export default function App() {
                 <div className="xl:hidden shrink-0 bg-white border-t border-[#E6EAF0] p-2 flex gap-2">
                   {([
                     { id: 'outline', label: 'Структура', icon: ListTree, hide: '' },
-                    { id: 'elements', label: 'Библиотека', icon: LayoutGrid, hide: 'lg:hidden' },
+                    { id: 'elements', label: 'Бібліотека', icon: LayoutGrid, hide: 'lg:hidden' },
                   ] as const).map(({ id, label, icon: Icon, hide }) => (
                     <button
                       key={id}
@@ -574,7 +574,7 @@ export default function App() {
 
               {/* Right Elements Panel (Screen 2) */}
               <aside
-                aria-label="Библиотека и правила"
+                aria-label="Бібліотека і правила"
                 className={`${panelClass('elements')} lg:static lg:z-auto lg:flex lg:w-[360px] xl:w-[400px] lg:pt-0 flex-col shrink-0 border-l border-[#E6EAF0] bg-white overflow-hidden`}
               >
                 {openPanel === 'elements' && closePanelButton}
@@ -589,7 +589,7 @@ export default function App() {
                           : 'border-transparent text-slate-500 hover:text-[#111827]'
                       }`}
                     >
-                      Библиотека <span className="text-[11px] font-mono tabular-nums ml-1 opacity-75">{clauses.length}</span>
+                      Бібліотека <span className="text-[11px] font-mono tabular-nums ml-1 opacity-75">{clauses.length}</span>
                     </button>
                     <button
                       type="button"
@@ -600,7 +600,7 @@ export default function App() {
                           : 'border-transparent text-slate-500 hover:text-[#111827]'
                       }`}
                     >
-                      Правила и поля <span className="text-[11px] font-mono tabular-nums ml-1 opacity-75">{document.clauses.length}</span>
+                      Правила і поля <span className="text-[11px] font-mono tabular-nums ml-1 opacity-75">{document.clauses.length}</span>
                     </button>
                   </div>
                 </div>
@@ -676,9 +676,9 @@ export default function App() {
 
       {confirmSaveTemplate && (
         <ConfirmDialog
-          title="Сохранить в шаблон?"
-          text={`Пункты, вопросы и значения полей этого договора заменят содержимое шаблона «${templates.find((t) => t.id === selectedTemplateId)?.name ?? ''}». Новые договоры будут создаваться уже по нему.`}
-          confirmLabel="Заменить шаблон"
+          title="Зберегти в шаблон?"
+          text={`Пункти, питання та значення полів цього договору замінять вміст шаблону «${templates.find((t) => t.id === selectedTemplateId)?.name ?? ''}». Нові договори створюватимуться вже за ним.`}
+          confirmLabel="Замінити шаблон"
           onCancel={() => setConfirmSaveTemplate(false)}
           onConfirm={() => {
             setConfirmSaveTemplate(false);

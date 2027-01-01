@@ -28,7 +28,9 @@ describe('contractHelpers', () => {
   });
 
   it('titles a contract from the template with the current year', () => {
-    expect(contractTitleForTemplate(tpl(), new Date('2027-03-01'))).toBe('ДОГОВОР (ПОСТАВКА) № 2027/01');
+    expect(contractTitleForTemplate(tpl(), new Date('2027-03-01'))).toBe('ДОГОВІР (ПОСТАВКА) № 2027/01');
+    // the word is not repeated when the template name has it
+    expect(contractTitleForTemplate(tpl({ name: 'Договір поставки' }), new Date('2027-03-01'))).toBe('ДОГОВІР ПОСТАВКИ № 2027/01');
   });
 
   describe('buildTemplateDraft', () => {

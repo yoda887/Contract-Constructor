@@ -49,14 +49,14 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
 
   // Questionnaire Wizard Answers State in Q&A
   const [qaAnswers, setQaAnswers] = useState<Record<string, any>>({
-    'product_name': 'Металлопрокат марки Ст3сп',
-    'payment_type': 'Предоплата (100%)',
+    'product_name': 'Металопрокат марки Ст3сп',
+    'payment_type': 'Передоплата (100%)',
     'penalty_rate': 0.5,
     'delay_days': 5,
     'annual_interest': 18,
     'include_edo': true,
     'sanctions_check': true,
-    'jurisdiction': 'Украина (Хозяйственный суд)'
+    'jurisdiction': 'Україна (Господарський суд)'
   });
 
   // Q&A Wizard Step Index
@@ -153,7 +153,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
   const startContractFromTemplate = (tpl: SampleTemplate) => {
     fillDocumentFromTemplate(tpl, true);
     setQaStepIndex(0);
-    showToast(`Загружен шаблон "${tpl.name}" из базы данных`);
+    showToast(`Створено договір за шаблоном "${tpl.name}"`);
   };
 
   /**
@@ -210,7 +210,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
       questionnaire: document.questionnaire,
       customVariables: document.customVariables
     };
-    await templatesApi.saveTemplateVersioned(updatedTpl, `Шаблон "${activeTemplate.name}" сохранен в базе данных`);
+    await templatesApi.saveTemplateVersioned(updatedTpl, `Шаблон "${activeTemplate.name}" збережено в базі даних`);
   };
 
   // Delete template: moves it to the trash (restorable for 30 days).
@@ -250,14 +250,14 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
               ...prev,
               clauses: [...prev.clauses, clauseInLibrary]
             }));
-            showToast(`В договор автоматически добавлен пункт: ${clauseInLibrary.name}`);
+            showToast(`До договору автоматично додано пункт: ${clauseInLibrary.name}`);
           }
         } else if (val === false) {
           setDocument(prev => ({
             ...prev,
             clauses: prev.clauses.filter(c => c.id !== clauseInLibrary.id)
           }));
-          showToast(`Из договора исключен пункт: ${clauseInLibrary.name}`);
+          showToast(`З договору виключено пункт: ${clauseInLibrary.name}`);
         }
       }
     }
@@ -293,7 +293,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
             if (q.type === 'number') {
               nextAnswers[q.id] = parseFloat(newValue) || 0;
             } else if (q.type === 'boolean') {
-              nextAnswers[q.id] = newValue === 'true' || newValue === 'Да';
+              nextAnswers[q.id] = /^(true|так|да)$/i.test(newValue.trim());
             } else {
               nextAnswers[q.id] = newValue;
             }
@@ -305,7 +305,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
       return currentDoc;
     });
 
-    showToast(`Переменная [${cleanKey}] обновлена: "${newValue}"`);
+    showToast(`Змінну [${cleanKey}] оновлено: "${newValue}"`);
   };
 
   // Add Clause to Document (supports relative positioning above/below target clause, or start/end)
@@ -368,7 +368,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     });
 
     setSelectedClauseId(clauseToAdd.id);
-    showToast(`Добавлено в шаблон: ${clauseToAdd.name}`);
+    showToast(`Додано в договір: ${clauseToAdd.name}`);
   };
 
   // Remove Clause from Document (with reference dependency detection)
@@ -397,9 +397,9 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
 
     if (referencingClauses.length > 0) {
       const refNames = referencingClauses.map(c => `«${c.name || c.titleRu}»`).join(', ');
-      showToast(`Внимание: на удаленный пункт ссылаются: ${refNames}. Проверьте кросс-ссылки.`);
+      showToast(`Увага: на видалений пункт посилаються: ${refNames}. Перевірте перехресні посилання.`);
     } else {
-      showToast('Пункт удален из конструктора');
+      showToast('Пункт видалено з договору');
     }
   };
 
@@ -460,7 +460,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
   /** A library clause was saved: update linked clauses in the open contract and in templates. */
   const syncSavedClauseIntoDocumentAndTemplates = (savedClause: Clause, noChanges?: boolean) => {
     if (noChanges) {
-      showToast('Изменений нет — документ оставлен без изменений (0 байт изменено)');
+      showToast('Змін немає — документ залишено без змін');
       return;
     }
 
@@ -475,9 +475,9 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
 
     const revLabel = savedClause.rev ? ` (rev ${savedClause.rev})` : '';
     if (syncedDocLinkedCount > 0 || syncedTemplatesCount > 0) {
-      showToast(`Сохранен пункт "${savedClause.name}"${revLabel} (обновлено в ${syncedTemplatesCount} шаблон${syncedTemplatesCount === 1 ? 'е' : 'ах'}, в активном документе: ${syncedDocLinkedCount})`);
+      showToast(`Збережено пункт "${savedClause.name}"${revLabel} (оновлено в ${syncedTemplatesCount} шаблон${syncedTemplatesCount === 1 ? 'і' : 'ах'}, в активному документі: ${syncedDocLinkedCount})`);
     } else {
-      showToast(`Сохранен пункт "${savedClause.name}"${revLabel} в библиотеке`);
+      showToast(`Збережено пункт "${savedClause.name}"${revLabel} у бібліотеці`);
     }
   };
 
@@ -502,7 +502,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
         clauses: updatedClauses
       };
     });
-    showToast('Пункт отвязан от библиотеки и преобразован в свободный Ad-hoc пункт');
+    showToast('Пункт відв’язано від бібліотеки та перетворено на вільний Ad-hoc пункт');
   };
 
   const handleSaveClauseToDocument = (
@@ -546,7 +546,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     });
 
     setSelectedClauseId(savedClause.id);
-    showToast(`Пункт "${savedClause.name}" сохранен в договоре`);
+    showToast(`Пункт "${savedClause.name}" збережено в договорі`);
   };
 
   // ---- Trash (all collections) & audit --------------------------------------
@@ -554,15 +554,15 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
   const handlePurgeAllExpired = async () => {
     const res = await purgeAllExpiredTrash(allFolders, allClauses, deletedTemplates, deletedContracts);
     showToast(
-      `Очищено навсегда: папок ${res.purgedFolders}, пунктов ${res.purgedClauses}, ` +
-      `шаблонов ${res.purgedTemplates}, договоров ${res.purgedContracts}`
+      `Очищено назавжди: папок ${res.purgedFolders}, пунктів ${res.purgedClauses}, ` +
+      `шаблонів ${res.purgedTemplates}, договорів ${res.purgedContracts}`
     );
   };
 
   // Restore a template or contract from the trash
   const handleRestoreTrashDocument = async (collectionName: TrashableCollection, id: string) => {
     await restoreDocument(collectionName, id);
-    showToast(collectionName === 'templates' ? 'Шаблон восстановлен' : 'Договор восстановлен');
+    showToast(collectionName === 'templates' ? 'Шаблон відновлено' : 'Договір відновлено');
   };
 
   // Run Audit

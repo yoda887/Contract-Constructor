@@ -15,7 +15,7 @@ export const ContractStepper: React.FC<ContractStepperProps> = ({ document, qaAn
   const completed = getCompletedSteps(document, qaAnswers);
 
   return (
-    <nav aria-label="Шаги заполнения" className="flex items-center gap-2 overflow-x-auto min-w-0">
+    <nav aria-label="Кроки заповнення" className="flex items-center gap-2 overflow-x-auto min-w-0">
       {CONTRACT_STEPS.map((label, idx) => {
         const isActive = idx === activeStep;
         const isDone = completed[idx];
@@ -26,7 +26,7 @@ export const ContractStepper: React.FC<ContractStepperProps> = ({ document, qaAn
               type="button"
               onClick={() => onGoToStep(idx)}
               aria-current={isActive ? 'step' : undefined}
-              title={isDone ? 'Заполнено' : undefined}
+              title={isDone ? 'Заповнено' : undefined}
               className="flex items-center gap-1.5 shrink-0 cursor-pointer group"
             >
               <span

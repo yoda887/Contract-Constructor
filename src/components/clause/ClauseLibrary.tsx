@@ -240,7 +240,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                   type="button"
                   onClick={() => submitRenameFolder(node)}
                   className="p-0.5 text-emerald-600 hover:bg-emerald-50 rounded cursor-pointer"
-                  title="Сохранить имя"
+                  title="Зберегти назву"
                 >
                   <Check className="w-3 h-3" />
                 </button>
@@ -248,7 +248,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                   type="button"
                   onClick={() => setRenamingFolderId(null)}
                   className="p-0.5 text-slate-400 hover:bg-slate-200 rounded cursor-pointer"
-                  title="Отмена"
+                  title="Скасувати"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -265,7 +265,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
             >
               {isConfirmingDelete ? (
                 <div className="flex items-center gap-1 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
-                  <span className="text-[10px] font-bold text-rose-700">В корзину?</span>
+                  <span className="text-[10px] font-bold text-rose-700">У кошик?</span>
                   <button
                     type="button"
                     onClick={async () => {
@@ -274,14 +274,14 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                     }}
                     className="text-[10px] font-bold text-white bg-rose-600 hover:bg-rose-700 px-1 rounded cursor-pointer"
                   >
-                    Да
+                    Так
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfirmDeleteFolderId(null)}
                     className="text-[10px] font-bold text-slate-600 hover:text-slate-900 px-1 cursor-pointer"
                   >
-                    Нет
+                    Ні
                   </button>
                 </div>
               ) : (
@@ -295,7 +295,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                         if (!isExpanded) onToggleExpandFolder(node.id);
                       }}
                       className="p-0.5 text-slate-400 hover:text-blue-600 rounded cursor-pointer"
-                      title="Создать подпапку"
+                      title="Створити підпапку"
                     >
                       <FolderPlus className="w-3 h-3" />
                     </button>
@@ -308,7 +308,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                         setRenameFolderValue(node.name);
                       }}
                       className="p-0.5 text-slate-400 hover:text-slate-700 rounded cursor-pointer"
-                      title="Переименовать папку"
+                      title="Перейменувати папку"
                     >
                       <Pencil className="w-3 h-3" />
                     </button>
@@ -318,7 +318,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                       type="button"
                       onClick={() => setConfirmDeleteFolderId(node.id)}
                       className="p-0.5 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
-                      title="Переместить папку, подпапки и пункты в корзину"
+                      title="Перемістити папку, підпапки та пункти в кошик"
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -341,14 +341,14 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                 if (e.key === 'Enter') submitNewFolder();
                 if (e.key === 'Escape') setCreatingParentId(null);
               }}
-              placeholder="Имя подпапки..."
+              placeholder="Назва підпапки..."
               className="flex-1 min-w-0 px-2 py-0.5 text-xs bg-white border border-blue-400 rounded focus:outline-none"
             />
             <button
               type="button"
               onClick={submitNewFolder}
               className="p-1 bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer"
-              title="Создать"
+              title="Створити"
             >
               <Check className="w-3 h-3" />
             </button>
@@ -356,7 +356,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
               type="button"
               onClick={() => setCreatingParentId(null)}
               className="p-1 text-slate-500 hover:bg-slate-200 rounded cursor-pointer"
-              title="Отмена"
+              title="Скасувати"
             >
               <X className="w-3 h-3" />
             </button>
@@ -385,7 +385,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
             <input
               type="text"
-              placeholder='Текст для поиска  ("фраза", -исключить)'
+              placeholder='Текст для пошуку  ("фраза", -виключити)'
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               className="cb-search"
@@ -400,7 +400,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                 ? 'bg-amber-50 border-amber-300 text-amber-700 shadow-2xs'
                 : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
             }`}
-            title="Фильтр избранных клауз"
+            title="Лише вибрані пункти"
           >
             <Star className={`w-3.5 h-3.5 ${onlyFavorites ? 'fill-amber-400 text-amber-500' : ''}`} />
           </button>
@@ -410,7 +410,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
               type="button"
               onClick={onOpenXmlImportModal}
               className="p-1.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg transition-all shadow-2xs hover:shadow-xs flex items-center justify-center cursor-pointer"
-              title="Импорт клауз и папок из XML файла"
+              title="Імпорт пунктів і папок з XML-файлу"
             >
               <FileCode2 className="w-3.5 h-3.5 text-blue-600 stroke-[2.2]" />
             </button>
@@ -421,7 +421,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
               type="button"
               onClick={onExportXml}
               className="p-1.5 bg-slate-50 border border-slate-200 hover:bg-slate-100 text-slate-700 rounded-lg transition-all shadow-2xs hover:shadow-xs flex items-center justify-center cursor-pointer"
-              title="Экспорт базы клауз и папок в XML (формат clauses.xml)"
+              title="Експорт пунктів і папок у XML (формат clauses.xml)"
             >
               <Download className="w-3.5 h-3.5 text-emerald-600 stroke-[2.2]" />
             </button>
@@ -432,7 +432,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
               type="button"
               onClick={onOpenNewClauseModal}
               className="p-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-[#1E40AF] text-white rounded-lg transition-colors shadow-2xs flex items-center justify-center cursor-pointer"
-              title="Создать новую клаузу в библиотеке"
+              title="Створити новий пункт у бібліотеці"
             >
               <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
             </button>
@@ -446,7 +446,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
               type="button"
               onClick={() => setIsFolderSectionOpen(!isFolderSectionOpen)}
               className="flex items-center space-x-1.5 text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
-              title={isFolderSectionOpen ? 'Свернуть рубрикатор' : 'Развернуть рубрикатор'}
+              title={isFolderSectionOpen ? 'Згорнути рубрикатор' : 'Розгорнути рубрикатор'}
             >
               {isFolderSectionOpen ? (
                 <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
@@ -457,7 +457,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
               <span>Папки рубрикатора</span>
               {!isFolderSectionOpen && selectedFolderId && (
                 <span className="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 normal-case border border-blue-200/60">
-                  {activeFolders.find((f) => f.id === selectedFolderId)?.name || 'Выбрана папка'}
+                  {activeFolders.find((f) => f.id === selectedFolderId)?.name || 'Вибрано папку'}
                 </span>
               )}
             </button>
@@ -471,7 +471,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                     setNewFolderName('');
                   }}
                   className="text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
-                  title="Создать новую папку верхнего уровня"
+                  title="Створити нову папку верхнього рівня"
                 >
                   <FolderPlus className="w-3.5 h-3.5" />
                 </button>
@@ -482,7 +482,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                   onClick={() => onSelectFolder(null)}
                   className="text-blue-600 hover:underline capitalize text-[11px] font-semibold cursor-pointer"
                 >
-                  Сбросить
+                  Скинути
                 </button>
               )}
             </div>
@@ -501,14 +501,14 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                       if (e.key === 'Enter') submitNewFolder();
                       if (e.key === 'Escape') setCreatingParentId(null);
                     }}
-                    placeholder="Новая корневая папка..."
+                    placeholder="Нова коренева папка..."
                     className="flex-1 min-w-0 px-2 py-0.5 text-xs bg-white border border-blue-400 rounded focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={submitNewFolder}
                     className="p-1 bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer"
-                    title="Создать"
+                    title="Створити"
                   >
                     <Check className="w-3 h-3" />
                   </button>
@@ -516,7 +516,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                     type="button"
                     onClick={() => setCreatingParentId(null)}
                     className="p-1 text-slate-500 hover:bg-slate-200 rounded cursor-pointer"
-                    title="Отмена"
+                    title="Скасувати"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -529,23 +529,23 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
 
         {/* Строка под поиском — как в Word: Найдено, где искать, язык, развернуть */}
         <div className="cb-sub flex items-center gap-2 flex-wrap px-1 pt-0.5">
-          <span>Найдено: {filteredClauses.length}</span>
-          <select className="cb-select" value={scope} onChange={(e) => setScope(e.target.value as SearchScope)} title="Где искать">
-            <option value="all">везде</option>
-            <option value="name">в названиях</option>
-            <option value="text">в тексте</option>
+          <span>Знайдено: {filteredClauses.length}</span>
+          <select className="cb-select" value={scope} onChange={(e) => setScope(e.target.value as SearchScope)} title="Де шукати">
+            <option value="all">усюди</option>
+            <option value="name">у назвах</option>
+            <option value="text">у тексті</option>
           </select>
-          <select className="cb-select" value={lang} onChange={(e) => setLang(e.target.value as 'ru' | 'en')} title="Язык текста">
+          <select className="cb-select" value={lang} onChange={(e) => setLang(e.target.value as 'ru' | 'en')} title="Мова тексту">
             <option value="ru">Українська</option>
             <option value="en">English</option>
           </select>
           <label className="flex items-center gap-1 cursor-pointer ml-auto">
             <input type="checkbox" checked={expandAll} onChange={(e) => setExpandAll(e.target.checked)} />
-            Развернуть
+            Розгорнути
           </label>
           {filteredClauses.length > INITIAL_BATCH_SIZE && (
             <span className="w-full text-[11px] text-slate-400">
-              Показано {displayedClauses.length} из {filteredClauses.length}
+              Показано {displayedClauses.length} з {filteredClauses.length}
             </span>
           )}
         </div>
@@ -559,7 +559,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
               <Search className="w-5 h-5" />
             </div>
             <p className="text-xs text-slate-600 font-medium">
-              По вашему запросу ничего не найдено
+              За вашим запитом нічого не знайдено
             </p>
             {(searchQuery || selectedFolderId !== null || onlyFavorites) && (
               <button
@@ -571,7 +571,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                 }}
                 className="text-xs text-blue-600 hover:text-blue-800 font-bold underline cursor-pointer"
               >
-                Сбросить фильтры поиска
+                Скинути фільтри пошуку
               </button>
             )}
           </div>
@@ -614,7 +614,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                 className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition-all flex items-center justify-center space-x-1.5 border border-slate-200/80 cursor-pointer shadow-2xs"
               >
                 <ChevronDownCircle className="w-4 h-4 text-slate-500" />
-                <span>Показать еще ({filteredClauses.length - visibleCount} пунктов)</span>
+                <span>Показати ще ({filteredClauses.length - visibleCount} пунктів)</span>
               </button>
             )}
           </>

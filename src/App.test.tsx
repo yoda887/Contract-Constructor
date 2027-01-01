@@ -84,24 +84,24 @@ async function start() {
   await advance();
 }
 
-const section = (name: string) => click(within(screen.getByRole('navigation', { name: 'Разделы' })).getByText(name));
-const tab = (name: string) => click(within(screen.getByRole('navigation', { name: 'Режимы работы' })).getByText(name));
+const section = (name: string) => click(within(screen.getByRole('navigation', { name: 'Розділи' })).getByText(name));
+const tab = (name: string) => click(within(screen.getByRole('navigation', { name: 'Режими роботи' })).getByText(name));
 
 /** Opens a new contract made from the template. */
 async function openFromTemplate() {
-  await section('Шаблоны');
+  await section('Шаблони');
   await click(row('Поставка'));
 }
 
 async function goToPreview(price?: string) {
   await openFromTemplate();
-  await tab('Анкетирование');
+  await tab('Анкета');
   if (price) {
-    await click(screen.getByText('Поля и переменные'));
-    fireEvent.change(screen.getAllByPlaceholderText('Введите значение...')[0], { target: { value: price } });
+    await click(screen.getByText('Поля і змінні'));
+    fireEvent.change(screen.getAllByPlaceholderText('Введіть значення...')[0], { target: { value: price } });
     await advance();
   }
-  await click(screen.getByText('Проверка и создание'));
+  await click(screen.getByText('Перевірка і створення'));
 }
 
 describe('App: redesigned screens', () => {
@@ -129,7 +129,7 @@ describe('App: redesigned screens', () => {
     h.contracts = {};
     await start();
     await click(row('Договор с Ромашкой'));
-    expect(screen.getByText(/Договор не найден/)).toBeTruthy();
+    expect(screen.getByText(/Договір не знайдено/)).toBeTruthy();
     expect(row('Договор с Ромашкой')).toBeTruthy();
   });
 
@@ -137,16 +137,16 @@ describe('App: redesigned screens', () => {
     await start();
     expect(row('Договор с Ромашкой').textContent).toContain('7 п.');
     expect(row('Договор с Ромашкой').textContent).toContain('25.11.2026');
-    await section('Шаблоны');
+    await section('Шаблони');
     expect(row('Поставка').textContent).toContain('3 п.');
     expect(row('Поставка').textContent).toContain('16.05.2026');
   });
 
-  it('"Создать договор" saves the contract and never touches the template', async () => {
+  it('"Створити договір" saves the contract and never touches the template', async () => {
     await start();
     await goToPreview('100 грн');
-    await click(screen.getByText('Создать договор'));
-    expect(screen.getByText('Договор успешно создан')).toBeTruthy();
+    await click(screen.getByText('Створити договір'));
+    expect(screen.getByText('Договір успішно створено')).toBeTruthy();
     expect(h.contractSaves).toHaveLength(1);
     expect(h.contractSaves[0].customVariables['Цена']).toBe('100 грн');
     await advance(5000);
@@ -154,11 +154,11 @@ describe('App: redesigned screens', () => {
     expect(h.templateSaves).toHaveLength(0);
   });
 
-  it('"Создать договор" also saves a contract that was not edited', async () => {
+  it('"Створити договір" also saves a contract that was not edited', async () => {
     await start();
     await goToPreview();
-    await click(screen.getByText('Создать договор'));
-    expect(screen.getByText('Договор успешно создан')).toBeTruthy();
+    await click(screen.getByText('Створити договір'));
+    expect(screen.getByText('Договір успішно створено')).toBeTruthy();
     expect(h.contractSaves).toHaveLength(1);
   });
 
@@ -166,23 +166,23 @@ describe('App: redesigned screens', () => {
     h.saveContract = async () => { throw new Error('offline'); };
     await start();
     await goToPreview();
-    await click(screen.getByText('Создать договор'));
-    expect(screen.queryByText('Договор успешно создан')).toBeNull();
-    expect(screen.getByText('Не удалось сохранить договор')).toBeTruthy();
+    await click(screen.getByText('Створити договір'));
+    expect(screen.queryByText('Договір успішно створено')).toBeNull();
+    expect(screen.getByText('Не вдалося зберегти договір')).toBeTruthy();
   });
 
-  it('"Создать договор" waits for an autosave that is already running', async () => {
+  it('"Створити договір" waits for an autosave that is already running', async () => {
     let finish: (v: any) => void = () => {};
     h.saveContract = () => new Promise((resolve) => { finish = resolve; });
     await start();
     await goToPreview('100 грн');
     await advance(2000); // autosave started
     expect(h.contractSaves).toHaveLength(1);
-    await click(screen.getByText('Создать договор'));
-    expect(screen.queryByText('Договор успешно создан')).toBeNull();
+    await click(screen.getByText('Створити договір'));
+    expect(screen.queryByText('Договір успішно створено')).toBeNull();
     finish({ status: 'saved', rev: 1 });
     await advance();
-    expect(screen.getByText('Договор успешно создан')).toBeTruthy();
+    expect(screen.getByText('Договір успішно створено')).toBeTruthy();
     expect(h.contractSaves).toHaveLength(1);
   });
 
@@ -190,31 +190,31 @@ describe('App: redesigned screens', () => {
     h.role = 'read_only';
     await start();
     await goToPreview();
-    expect((screen.getByText('Создать договор') as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByText('Створити договір') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('offers "Сохранить в шаблон" only for a contract that has its template, and asks first', async () => {
-    const openMenu = () => click(screen.getByLabelText('Дополнительные действия'));
+  it('offers "Зберегти в шаблон" only for a contract that has its template, and asks first', async () => {
+    const openMenu = () => click(screen.getByLabelText('Додаткові дії'));
     await start();
     await click(row('Договор с Ромашкой')); // stored without templateId
     await openMenu();
-    expect(screen.queryByText('Сохранить в шаблон')).toBeNull();
+    expect(screen.queryByText('Зберегти в шаблон')).toBeNull();
     await click(screen.getByText('Назад', { selector: 'header span' }));
     await openFromTemplate();
     await openMenu();
-    await click(screen.getByText('Сохранить в шаблон'));
-    await click(screen.getByText('Отмена'));
+    await click(screen.getByText('Зберегти в шаблон'));
+    await click(screen.getByText('Скасувати'));
     expect(h.templateSaves).toHaveLength(0);
     await openMenu();
-    await click(screen.getByText('Сохранить в шаблон'));
-    await click(screen.getByText('Заменить шаблон'));
+    await click(screen.getByText('Зберегти в шаблон'));
+    await click(screen.getByText('Замінити шаблон'));
     expect(h.templateSaves).toHaveLength(1);
   });
 
-  it('RU/EN switches the contract to two languages', async () => {
+  it('UA/EN switches the contract to two languages', async () => {
     await start();
     await openFromTemplate();
-    await click(screen.getByLabelText('RU/EN'));
+    await click(screen.getByLabelText('UA/EN'));
     expect(screen.getAllByText(/English translation pending/).length).toBeGreaterThan(0);
     await advance(2000);
     expect(h.contractSaves[0].bilingual).toBe(true);
@@ -233,12 +233,12 @@ describe('App: redesigned screens', () => {
     const editPriceAndLeave = async () => {
       await start();
       await openFromTemplate();
-      await tab('Анкетирование');
-      await click(screen.getByText('Поля и переменные'));
-      fireEvent.change(screen.getAllByPlaceholderText('Введите значение...')[0], { target: { value: '100 грн' } });
+      await tab('Анкета');
+      await click(screen.getByText('Поля і змінні'));
+      fireEvent.change(screen.getAllByPlaceholderText('Введіть значення...')[0], { target: { value: '100 грн' } });
       await advance(200); // less than the autosave delay
       await click(screen.getByText('Назад', { selector: 'header span' }));
-      await section('Шаблоны');
+      await section('Шаблони');
     };
 
     it('saves the last edit of the open contract first', async () => {
@@ -255,7 +255,7 @@ describe('App: redesigned screens', () => {
       h.saveContract = async () => { throw new Error('offline'); };
       await editPriceAndLeave();
       await click(row('Поставка'));
-      expect(screen.getByText(/переключение отменено/)).toBeTruthy();
+      expect(screen.getByText(/перехід скасовано/)).toBeTruthy();
       expect(row('Поставка')).toBeTruthy(); // still on the dashboard
       h.saveContract = null;
       await advance(5000);
@@ -268,7 +268,7 @@ describe('App: redesigned screens', () => {
       await editPriceAndLeave();
       await advance(2000); // autosave started
       await click(row('Поставка'));
-      expect(screen.queryByText(/переключение отменено/)).toBeNull();
+      expect(screen.queryByText(/перехід скасовано/)).toBeNull();
       expect(row('Поставка')).toBeTruthy();
       finish[0]({ status: 'saved', rev: 1 });
       await advance();
@@ -281,7 +281,7 @@ describe('App: redesigned screens', () => {
       await advance();
       act(() => { h.cb.clauses([]); h.cb.folders([]); h.cb.templates([template]); h.cb.contracts([]); });
       await advance();
-      await section('Шаблоны');
+      await section('Шаблони');
       await click(row('Поставка'));
       expect(h.contractSaves).toHaveLength(0);
     });
@@ -296,7 +296,7 @@ describe('App: redesigned screens', () => {
       await start();
       await openFromTemplate();
       await click(document.getElementById('doc-clause-c2')!);
-      await click(screen.getByText('Добавить пункт'));
+      await click(screen.getByText('Додати пункт'));
       await click(screen.getByText(menuItem));
       await advance(50);
       await click(screen.getByText('Зберегти'));
@@ -305,10 +305,10 @@ describe('App: redesigned screens', () => {
     };
 
     it.each([
-      [/^Выше пункта/, ['c1', 'new', 'c2', 'c3']],
-      [/^Ниже пункта/, ['c1', 'c2', 'new', 'c3']],
-      [/^В начало/, ['new', 'c1', 'c2', 'c3']],
-      [/^В конец/, ['c1', 'c2', 'c3', 'new']],
+      [/^Вище пункту/, ['c1', 'new', 'c2', 'c3']],
+      [/^Нижче пункту/, ['c1', 'c2', 'new', 'c3']],
+      [/^На початок/, ['new', 'c1', 'c2', 'c3']],
+      [/^У кінець/, ['c1', 'c2', 'c3', 'new']],
     ])('%s', async (item, expected) => {
       expect(await createClause(item)).toEqual(expected);
     });
@@ -328,55 +328,55 @@ describe('App: redesigned screens', () => {
   it('ticks only the steps that are filled in', async () => {
     await start();
     await openFromTemplate();
-    await tab('Предпросмотр');
+    await tab('Перегляд');
     const step = (name: string) =>
-      within(screen.getByRole('navigation', { name: 'Шаги заполнения' })).getByText(name).closest('button')!;
-    expect(step('Общая информация').title).toBe('Заполнено');
-    expect(step('Стороны договора').title).toBe('');
-    expect(step('Поля и переменные').title).toBe('');
+      within(screen.getByRole('navigation', { name: 'Кроки заповнення' })).getByText(name).closest('button')!;
+    expect(step('Загальна інформація').title).toBe('Заповнено');
+    expect(step('Сторони договору').title).toBe('');
+    expect(step('Поля і змінні').title).toBe('');
     // A step opens itself, not always the same one
-    await click(step('Поля и переменные'));
-    fireEvent.change(screen.getAllByPlaceholderText('Введите значение...')[0], { target: { value: '5' } });
+    await click(step('Поля і змінні'));
+    fireEvent.change(screen.getAllByPlaceholderText('Введіть значення...')[0], { target: { value: '5' } });
     await advance();
-    expect(screen.getByRole('navigation', { name: 'Шаги заполнения' }).querySelectorAll('[title="Заполнено"]').length).toBe(3);
+    expect(screen.getByRole('navigation', { name: 'Кроки заповнення' }).querySelectorAll('[title="Заповнено"]').length).toBe(3);
   });
 
   it('returns to the open contract from the dashboard', async () => {
     await start();
-    expect(screen.queryByText(/Вернуться к договору/)).toBeNull(); // only an untouched draft so far
+    expect(screen.queryByText(/Повернутися до договору/)).toBeNull(); // only an untouched draft so far
     await click(row('Договор с Ромашкой'));
     await click(screen.getByText('Назад', { selector: 'header span' }));
-    await click(screen.getByText('Вернуться к договору «Договор с Ромашкой»'));
+    await click(screen.getByText('Повернутися до договору «Договор с Ромашкой»'));
     expect(headerTitle()).toBe('Договор с Ромашкой');
   });
 
   it('keeps library management on the dashboard and inserting in the editor', async () => {
     await start();
-    await section('Библиотека пунктов');
-    expect(screen.getByTitle(/^Импорт клауз/)).toBeTruthy();
-    expect(screen.queryByTitle('Вставить в договор')).toBeNull();
+    await section('Бібліотека пунктів');
+    expect(screen.getByTitle(/^Імпорт пунктів/)).toBeTruthy();
+    expect(screen.queryByTitle('Вставити в договір')).toBeNull();
     await openFromTemplate();
-    expect(screen.queryByTitle(/^Импорт клауз/)).toBeNull();
-    expect(screen.getAllByTitle('Вставить в договор').length).toBe(clauses.length);
+    expect(screen.queryByTitle(/^Імпорт пунктів/)).toBeNull();
+    expect(screen.getAllByTitle('Вставити в договір').length).toBe(clauses.length);
   });
 
   it('offers administration in the account menu, to administrators only', async () => {
     await start();
-    await click(screen.getByLabelText('Меню аккаунта'));
-    expect(screen.queryByText('Доступ и админы')).toBeNull();
-    expect(screen.getByText('Выйти')).toBeTruthy();
+    await click(screen.getByLabelText('Меню акаунта'));
+    expect(screen.queryByText('Доступ і адміністратори')).toBeNull();
+    expect(screen.getByText('Вийти')).toBeTruthy();
     cleanup();
     h.role = 'owner';
     await start();
-    await click(screen.getByLabelText('Меню аккаунта'));
-    expect(screen.getByText('Доступ и админы')).toBeTruthy();
+    await click(screen.getByLabelText('Меню акаунта'));
+    expect(screen.getByText('Доступ і адміністратори')).toBeTruthy();
   });
 
   it('runs the audit from the header menu', async () => {
     await start();
     await openFromTemplate();
-    await click(screen.getByLabelText('Дополнительные действия'));
-    await click(screen.getByText('Аудит договора'));
-    expect(screen.getByText('Результаты юридического аудита')).toBeTruthy();
+    await click(screen.getByLabelText('Додаткові дії'));
+    await click(screen.getByText('Аудит договору'));
+    expect(screen.getByText('Результати юридичного аудиту')).toBeTruthy();
   });
 });

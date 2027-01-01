@@ -146,8 +146,8 @@ export function useClauseTextEditing(form: ClauseForm, setForm: SetForm) {
     setForm(prev => ({
       ...prev,
       [field]: requisitesTemplate(cols),
-      titleRu: prev.titleRu || (cols === 2 ? 'Адреса, банковские реквизиты и подписи Сторон' : 'Адреса, реквизиты и подписи Сторон'),
-      category: 'Реквизиты',
+      titleRu: prev.titleRu || (cols === 2 ? 'Адреси, банківські реквізити та підписи Сторін' : 'Адреси, реквізити та підписи Сторін'),
+      category: 'Реквізити',
       columnsCount: cols,
       isMultiColumn: true,
       noAutoSubnumbers: true

@@ -9,14 +9,14 @@ export interface DownloadOptions {
 }
 
 const VARIANTS: { label: string; hint: string; options: DownloadOptions }[] = [
-  { label: 'Обычный документ', hint: 'То же, что в предпросмотре', options: {} },
-  { label: 'С полями Word', hint: 'Значения можно менять в самом файле', options: { exportAsContentControls: true } },
+  { label: 'Звичайний документ', hint: 'Те саме, що в перегляді', options: {} },
+  { label: 'З полями Word', hint: 'Значення можна змінювати в самому файлі', options: { exportAsContentControls: true } },
   {
-    label: 'С полями Word и опросником',
-    hint: 'Первая страница — таблица со всеми значениями',
+    label: 'З полями Word та опитувальником',
+    hint: 'Перша сторінка — таблиця з усіма значеннями',
     options: { exportAsContentControls: true, includeQuestionnairePage: true },
   },
-  { label: 'Со всеми пунктами', hint: 'Включая отключённые условиями', options: { includeDisabled: true } },
+  { label: 'З усіма пунктами', hint: 'Разом із вимкненими умовами', options: { includeDisabled: true } },
 ];
 
 /** The only Word export button of the editor. */
@@ -31,16 +31,16 @@ export const DownloadMenu: React.FC<{ onDownload: (options: DownloadOptions) => 
         <button
           type="button"
           onClick={() => onDownload({})}
-          aria-label="Скачать DOCX"
+          aria-label="Завантажити DOCX"
           className="h-full px-2.5 sm:px-3.5 text-[13px] font-semibold hover:bg-[#EEF4FF] flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
         >
           <FileDown className="w-4 h-4" />
-          <span className="hidden sm:inline">Скачать DOCX</span>
+          <span className="hidden sm:inline">Завантажити DOCX</span>
         </button>
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          aria-label="Варианты файла Word"
+          aria-label="Варіанти файлу Word"
           aria-expanded={open}
           className="h-full px-1.5 hover:bg-[#EEF4FF] border-l border-[#DBEAFE] transition-colors cursor-pointer"
         >

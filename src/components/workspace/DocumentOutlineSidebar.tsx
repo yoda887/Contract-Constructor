@@ -21,7 +21,7 @@ interface DocumentOutlineSidebarProps {
 
 export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
   document,
-  title = 'Структура договора',
+  title = 'Структура договору',
   selectedClauseId,
   onSelectClause,
   onRemoveClause,
@@ -50,7 +50,7 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pb-3 space-y-0.5">
         {expandedItems.length === 0 ? (
           <div className="px-2.5 py-6 text-center text-[12px] text-slate-400">
-            Добавьте пункты из библиотеки
+            Додайте пункти з бібліотеки
           </div>
         ) : (
           expandedItems.map((item, idx) => {
@@ -93,7 +93,7 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
                       e.stopPropagation();
                       onRemoveClause(clause.id);
                     }}
-                    title="Удалить из договора"
+                    title="Видалити з договору"
                     className="p-0.5 text-slate-300 hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -108,7 +108,7 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
       {onAddClause && (
         <div className="p-3 border-t border-[#F1F5F9] shrink-0">
           <CreateClauseButton
-            label="Добавить пункт"
+            label="Додати пункт"
             hasClauses={document.clauses.length > 0}
             selectedClauseId={selectedClauseId}
             selectedClauseNumber={document.clauses.findIndex((c) => c.id === selectedClauseId) + 1 || null}

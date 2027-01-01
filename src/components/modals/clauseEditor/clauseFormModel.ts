@@ -31,7 +31,7 @@ export const EMPTY_CLAUSE_FORM: ClauseForm = {
 };
 
 /** Categories offered when there are no folders. */
-export const FALLBACK_CATEGORIES = ['Поставка', 'Ответственность', 'Приемка', 'Подряд', 'Общие условия', 'ЭДО', 'Форс-мажор', 'Аренда'];
+export const FALLBACK_CATEGORIES = ['Поставка', 'Відповідальність', 'Приймання', 'Підряд', 'Загальні умови', 'ЕДО', 'Форс-мажор', 'Оренда'];
 
 /** Form for editing an existing clause: variables are always re-derived from the text. */
 export function formFromClause(clause: Clause): ClauseForm {
@@ -47,12 +47,12 @@ export function createNewClauseDraft(targetMode: TargetMode, folders: FolderNode
   if (targetMode === 'document') {
     return {
       id: `adhoc-${Date.now()}`,
-      name: 'Индивидуальный пункт (Ad hoc)',
-      titleRu: 'Особые условия',
+      name: 'Індивідуальний пункт (Ad hoc)',
+      titleRu: 'Особливі умови',
       titleEn: '',
-      contentRu: 'Стороны договорились, что [Условие_1]. За нарушение условий применяется [Санкция].',
+      contentRu: 'Сторони домовилися, що [Умова_1]. За порушення умов застосовується [Санкція].',
       contentEn: '',
-      category: 'Общие условия',
+      category: 'Загальні умови',
       folderId: '3',
       isFavorite: false,
       questions: [],
@@ -67,10 +67,10 @@ export function createNewClauseDraft(targetMode: TargetMode, folders: FolderNode
   }
   return {
     id: generateRandomDocId(16),
-    name: 'Новый пункт библиотеки',
-    titleRu: 'Ответственность сторон',
+    name: 'Новий пункт бібліотеки',
+    titleRu: 'Відповідальність сторін',
     titleEn: '',
-    contentRu: 'В случае нарушения [Поставщиком] сроков поставки [Продукции], [Поставщик] уплачивает [Покупателю] неустойку в размере 0,5% за каждый день просрочки.',
+    contentRu: 'У разі порушення [Постачальником] строків поставки [Продукції] [Постачальник] сплачує [Покупцю] неустойку в розмірі 0,5% за кожен день прострочення.',
     contentEn: '',
     category: 'Поставка',
     folderId: folders[0]?.id || '',
@@ -283,11 +283,11 @@ export function toggleLinePrefix(text: string, start: number, end: number, prefi
  * a [Переменная] placeholder; "{IF}" / "{IF_ELSE}" insert condition templates.
  */
 export function buildInsertion(startTag: string, endTag: string, selectedText: string): string {
-  if (startTag === '[' && endTag === ']' && !selectedText) return '[Переменная]';
-  if (startTag === '{IF}' && !selectedText) return "{IF [ПЕРЕМЕННАЯ] == 'ЗНАЧЕНИЕ'} Текст {ENDIF}";
-  if (startTag === '{IF_ELSE}' && !selectedText) return "{IF [ПЕРЕМЕННАЯ] == 'ЗНАЧЕНИЕ'} Основной текст {ELSE} Альтернативный текст {ENDIF}";
-  if (startTag === '{IF}' && selectedText) return `{IF [ПЕРЕМЕННАЯ] == 'ЗНАЧЕНИЕ'} ${selectedText} {ENDIF}`;
-  if (startTag === '{IF_ELSE}' && selectedText) return `{IF [ПЕРЕМЕННАЯ] == 'ЗНАЧЕНИЕ'} ${selectedText} {ELSE} Альтернатива {ENDIF}`;
+  if (startTag === '[' && endTag === ']' && !selectedText) return '[Змінна]';
+  if (startTag === '{IF}' && !selectedText) return "{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} Текст {ENDIF}";
+  if (startTag === '{IF_ELSE}' && !selectedText) return "{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} Основний текст {ELSE} Альтернативний текст {ENDIF}";
+  if (startTag === '{IF}' && selectedText) return `{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} ${selectedText} {ENDIF}`;
+  if (startTag === '{IF_ELSE}' && selectedText) return `{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} ${selectedText} {ELSE} Альтернатива {ENDIF}`;
   return startTag + selectedText + endTag;
 }
 
@@ -322,7 +322,7 @@ export function hasColumnSeparators(text: string | undefined): boolean {
 /** Pre-filled requisites and signatures for 2 or 3 parties. */
 export function requisitesTemplate(cols: 2 | 3): string {
   if (cols === 2) {
-    return `<b>[ПОКУПАТЕЛЬ]:</b>\n[Сторона_А]\nКод ЕГРПОУ/ИНН: [Код_Стороны_А]\nАдрес: [Адрес_Стороны_А]\nБанк: [Банк_Стороны_А]\nР/с (IBAN): [Счет_Стороны_А]\nДиректор: [Директор_Стороны_А]\n\nМ.П. ___________________ / [Директор_Стороны_А] /\n===\n<b>[ПОСТАВЩИК]:</b>\n[Сторона_Б]\nКод ЕГРПОУ/ИНН: [Код_Стороны_Б]\nАдрес: [Адрес_Стороны_Б]\nБанк: [Банк_Стороны_Б]\nР/с (IBAN): [Счет_Стороны_Б]\nДиректор: [Директор_Стороны_Б]\n\nМ.П. ___________________ / [Директор_Стороны_Б] /`;
+    return `<b>[ПОКУПЕЦЬ]:</b>\n[Сторона_А]\nКод ЄДРПОУ/ІПН: [Код_Сторони_А]\nАдреса: [Адреса_Сторони_А]\nБанк: [Банк_Сторони_А]\nР/р (IBAN): [Рахунок_Сторони_А]\nДиректор: [Директор_Сторони_А]\n\nМ.П. ___________________ / [Директор_Сторони_А] /\n===\n<b>[ПОСТАЧАЛЬНИК]:</b>\n[Сторона_Б]\nКод ЄДРПОУ/ІПН: [Код_Сторони_Б]\nАдреса: [Адреса_Сторони_Б]\nБанк: [Банк_Сторони_Б]\nР/р (IBAN): [Рахунок_Сторони_Б]\nДиректор: [Директор_Сторони_Б]\n\nМ.П. ___________________ / [Директор_Сторони_Б] /`;
   }
-  return `<b>[ЗАКАЗЧИК / СТОРОНА 1]:</b>\n[Сторона_А]\nКод ЕГРПОУ/ИНН: [Код_Стороны_А]\nАдрес: [Адрес_Стороны_А]\nБанк: [Банк_Стороны_А]\nР/с: [Счет_Стороны_А]\nДиректор: [Директор_Стороны_А]\n\nМ.П. ___________________\n===\n<b>[ИСПОЛНИТЕЛЬ / СТОРОНА 2]:</b>\n[Сторона_Б]\nКод ЕГРПОУ/ИНН: [Код_Стороны_Б]\nАдрес: [Адрес_Стороны_Б]\nБанк: [Банк_Стороны_Б]\nР/с: [Счет_Стороны_Б]\nДиректор: [Директор_Стороны_Б]\n\nМ.П. ___________________\n===\n<b>[ГАРАНТ / ПЛАТЕЛЬЩИК / СТОРОНА 3]:</b>\n[Сторона_В]\nКод ЕГРПОУ/ИНН: [Код_Стороны_В]\nАдрес: [Адрес_Стороны_В]\nБанк: [Банк_Стороны_В]\nР/с: [Счет_Стороны_В]\nДиректор: [Директор_Стороны_В]\n\nМ.П. ___________________`;
+  return `<b>[ЗАМОВНИК / СТОРОНА 1]:</b>\n[Сторона_А]\nКод ЄДРПОУ/ІПН: [Код_Сторони_А]\nАдреса: [Адреса_Сторони_А]\nБанк: [Банк_Сторони_А]\nР/р: [Рахунок_Сторони_А]\nДиректор: [Директор_Сторони_А]\n\nМ.П. ___________________\n===\n<b>[ВИКОНАВЕЦЬ / СТОРОНА 2]:</b>\n[Сторона_Б]\nКод ЄДРПОУ/ІПН: [Код_Сторони_Б]\nАдреса: [Адреса_Сторони_Б]\nБанк: [Банк_Сторони_Б]\nР/р: [Рахунок_Сторони_Б]\nДиректор: [Директор_Сторони_Б]\n\nМ.П. ___________________\n===\n<b>[ГАРАНТ / ПЛАТНИК / СТОРОНА 3]:</b>\n[Сторона_В]\nКод ЄДРПОУ/ІПН: [Код_Сторони_В]\nАдреса: [Адреса_Сторони_В]\nБанк: [Банк_Сторони_В]\nР/р: [Рахунок_Сторони_В]\nДиректор: [Директор_Сторони_В]\n\nМ.П. ___________________`;
 }

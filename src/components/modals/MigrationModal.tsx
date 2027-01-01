@@ -52,7 +52,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
       const s = await inspectMigrationStatus();
       setStatus(s);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Не удалось проверить состояние базы');
+      setErrorMsg(err?.message || 'Не вдалося перевірити стан бази');
     } finally {
       setLoadingStatus(false);
     }
@@ -77,9 +77,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
         `firestore-backup-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
       );
       setBackupDone(true);
-      if (showToast) showToast('Резервная копия JSON скачана');
+      if (showToast) showToast('Резервну копію JSON завантажено');
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Ошибка при выгрузке резервной копии');
+      setErrorMsg(err?.message || 'Помилка під час вивантаження резервної копії');
     } finally {
       setBackingUp(false);
     }
@@ -97,11 +97,11 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
       await loadStatus();
       if (showToast) {
         showToast(
-          `Миграция завершена: папок ${res.migratedFolders}, клауз ${res.migratedClauses}`
+          `Міграцію завершено: папок ${res.migratedFolders}, пунктів ${res.migratedClauses}`
         );
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Ошибка при миграции базы');
+      setErrorMsg(err?.message || 'Помилка під час міграції бази');
     } finally {
       setMigrating(false);
     }
@@ -110,7 +110,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
   const copyJson = (key: string, obj: any) => {
     navigator.clipboard.writeText(JSON.stringify(obj, null, 2));
     setCopiedKey(key);
-    if (showToast) showToast('JSON скопирован');
+    if (showToast) showToast('JSON скопійовано');
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
@@ -131,9 +131,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
               <Database className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-[15px] font-bold text-[#111827]">Бэкап и миграция базы → Schema v2</h2>
+              <h2 className="text-[15px] font-bold text-[#111827]">Резервна копія та міграція бази → Schema v2</h2>
               <p className="text-[12px] text-slate-500">
-                Подготовка Firestore для совместной работы с Word-надстройкой ClauseBuddy
+                Підготовка Firestore для спільної роботи з Word-надбудовою ClauseBuddy
               </p>
             </div>
           </div>
@@ -160,19 +160,19 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
           <div className="p-4 rounded-xl bg-[#EEF4FF]/70 border border-[#BFDBFE] space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-[#111827] text-sm">
-                Шаг 1. Резервная копия (обязательно перед миграцией)
+                Крок 1. Резервна копія (обов’язково перед міграцією)
               </h3>
               {backupDone && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[11px]">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Скачано</span>
+                  <span>Завантажено</span>
                 </span>
               )}
             </div>
             <p className="text-slate-700 leading-relaxed">
-              Скачайте полную JSON-копию всех коллекций Firestore (<code>folders</code>,{' '}
+              Завантажте повну JSON-копію всіх колекцій Firestore (<code>folders</code>,{' '}
               <code>clauses</code>, <code>templates</code>, <code>contracts</code>,{' '}
-              <code>meta</code>) и актуальный <code>clauses.xml</code>.
+              <code>meta</code>) та актуальний <code>clauses.xml</code>.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -186,7 +186,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                 ) : (
                   <Download className="w-4 h-4" />
                 )}
-                <span>Скачать JSON-бэкап Firestore</span>
+                <span>Завантажити JSON-копію Firestore</span>
               </button>
               {onExportXml && (
                 <button
@@ -196,7 +196,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                   className="px-4 py-2 bg-white hover:bg-[#F7F9FC] text-slate-800 border border-[#E6EAF0] rounded-xl font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <FileCode2 className="w-4 h-4 text-emerald-600" />
-                  <span>Скачать clauses.xml</span>
+                  <span>Завантажити clauses.xml</span>
                 </button>
               )}
             </div>
@@ -206,7 +206,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
           <div className="p-4 rounded-xl bg-[#F7F9FC] border border-[#E6EAF0] space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-[#111827] text-sm">
-                Шаг 2. Состояние текущей базы Firestore
+                Крок 2. Стан поточної бази Firestore
               </h3>
               <button
                 type="button"
@@ -215,14 +215,14 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                 className="text-[#2563EB] hover:text-blue-800 font-bold flex items-center gap-1 cursor-pointer"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${loadingStatus ? 'animate-spin' : ''}`} />
-                <span>Обновить</span>
+                <span>Оновити</span>
               </button>
             </div>
 
             {loadingStatus && !status ? (
               <div className="py-4 text-center text-slate-500 flex items-center justify-center gap-2">
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Проверка документов...</span>
+                <span>Перевірка документів...</span>
               </div>
             ) : status ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -235,13 +235,13 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                     }`}
                   >
                     {status.legacyFolders > 0
-                      ? `Требуют миграции: ${status.legacyFolders}`
-                      : 'Все в v2'}
+                      ? `Потребують міграції: ${status.legacyFolders}`
+                      : 'Усі у v2'}
                   </div>
                 </div>
 
                 <div className="p-3 bg-white rounded-xl border border-[#E6EAF0]">
-                  <div className="text-[11px] text-slate-500 font-semibold">Клаузы (clauses)</div>
+                  <div className="text-[11px] text-slate-500 font-semibold">Пункти (clauses)</div>
                   <div className="text-lg font-black text-[#111827] mt-0.5">{status.totalClauses}</div>
                   <div
                     className={`text-[10px] font-bold mt-0.5 ${
@@ -249,36 +249,36 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                     }`}
                   >
                     {status.legacyClauses > 0
-                      ? `Требуют миграции: ${status.legacyClauses}`
-                      : 'Все в v2'}
+                      ? `Потребують міграції: ${status.legacyClauses}`
+                      : 'Усі у v2'}
                   </div>
                 </div>
 
                 <div className="p-3 bg-white rounded-xl border border-[#E6EAF0]">
                   <div className="text-[11px] text-slate-500 font-semibold">meta/schema</div>
                   <div className="text-lg font-black text-[#111827] mt-0.5">
-                    {status.hasMetaSchema ? `v${status.schemaVersion}` : 'Нет'}
+                    {status.hasMetaSchema ? `v${status.schemaVersion}` : 'Ні'}
                   </div>
                   <div
                     className={`text-[10px] font-bold mt-0.5 ${
                       status.hasMetaSchema ? 'text-emerald-600' : 'text-amber-600'
                     }`}
                   >
-                    {status.hasMetaSchema ? 'Создан' : 'Будет создан (v2)'}
+                    {status.hasMetaSchema ? 'Створено' : 'Буде створено (v2)'}
                   </div>
                 </div>
 
                 <div className="p-3 bg-white rounded-xl border border-[#E6EAF0]">
                   <div className="text-[11px] text-slate-500 font-semibold">meta/attributeDefs</div>
                   <div className="text-lg font-black text-[#111827] mt-0.5">
-                    {status.hasAttributeDefs ? 'Есть' : 'Нет'}
+                    {status.hasAttributeDefs ? 'Є' : 'Ні'}
                   </div>
                   <div
                     className={`text-[10px] font-bold mt-0.5 ${
                       status.hasAttributeDefs ? 'text-emerald-600' : 'text-amber-600'
                     }`}
                   >
-                    {status.hasAttributeDefs ? 'Готов' : 'Будет создан'}
+                    {status.hasAttributeDefs ? 'Готово' : 'Буде створено'}
                   </div>
                 </div>
               </div>
@@ -288,28 +288,28 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
           {/* Step 3: Run Migration */}
           <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-3">
             <h3 className="font-extrabold text-[#111827] text-sm">
-              Шаг 3. Выполнить миграцию документов на Schema v2
+              Крок 3. Виконати міграцію документів на Schema v2
             </h3>
             <ul className="list-disc list-inside space-y-1 text-slate-700">
               <li>
-                Добавит недостающие поля: <code>rev: 1</code>, <code>deleted: false</code>,{' '}
-                <code>deletedAt: null</code>, <code>updatedBy: "migration"</code>, <code>order</code> (шаг 1000),{' '}
-                <code>parentId: ""</code> / <code>folderId: ""</code>, пустые строки, <code>[]</code> и <code>{'{}'}</code>.
+                Додасть відсутні поля: <code>rev: 1</code>, <code>deleted: false</code>,{' '}
+                <code>deletedAt: null</code>, <code>updatedBy: "migration"</code>, <code>order</code> (крок 1000),{' '}
+                <code>parentId: ""</code> / <code>folderId: ""</code>, порожні рядки, <code>[]</code> і <code>{'{}'}</code>.
               </li>
               <li>
-                Переведёт строковые ISO-даты <code>createdAt</code> / <code>updatedAt</code> в тип Firestore{' '}
+                Переведе рядкові ISO-дати <code>createdAt</code> / <code>updatedAt</code> у тип Firestore{' '}
                 <code>Timestamp</code>.
               </li>
               <li>
-                Сохранит все существующие и незнакомые поля (<code>merge: true</code>), создаст{' '}
-                <code>meta/schema</code> (<code>schemaVersion: 2</code>) и <code>meta/attributeDefs</code>.
+                Збереже всі наявні та невідомі поля (<code>merge: true</code>), створить{' '}
+                <code>meta/schema</code> (<code>schemaVersion: 2</code>) та <code>meta/attributeDefs</code>.
               </li>
             </ul>
 
             {migrating && (
               <div className="space-y-1.5 p-3 bg-white rounded-xl border border-emerald-200">
                 <div className="flex justify-between font-bold text-emerald-900">
-                  <span>Миграция документов...</span>
+                  <span>Міграція документів...</span>
                   <span>
                     {progress.current} / {progress.total}
                   </span>
@@ -339,17 +339,17 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                 )}
                 <span>
                   {migrating
-                    ? 'Выполняется миграция...'
+                    ? 'Виконується міграція...'
                     : needsMigration
-                      ? 'Запустить миграцию v2'
-                      : 'База уже соответствует Schema v2'}
+                      ? 'Запустити міграцію v2'
+                      : 'База вже відповідає Schema v2'}
                 </span>
               </button>
 
               {!needsMigration && status && (
                 <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Все документы переведены на v2</span>
+                  <span>Усі документи переведено на v2</span>
                 </span>
               )}
             </div>
@@ -361,9 +361,9 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
               <div className="flex items-center gap-2 text-emerald-400 font-bold">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>
-                  Миграция выполнена: обновлено папок — {result.migratedFolders}, клауз —{' '}
+                  Міграцію виконано: оновлено папок — {result.migratedFolders}, пунктів —{' '}
                   {result.migratedClauses}
-                  {result.createdMetaSchema ? ', создан meta/schema (v2)' : ''}
+                  {result.createdMetaSchema ? ', створено meta/schema (v2)' : ''}
                 </span>
               </div>
 
@@ -371,7 +371,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-300">
-                      Пример реального документа folders/{result.sampleFolder.id}:
+                      Приклад реального документа folders/{result.sampleFolder.id}:
                     </span>
                     <button
                       type="button"
@@ -379,7 +379,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                       className="text-blue-400 hover:text-blue-300 flex items-center gap-1 text-[11px] cursor-pointer"
                     >
                       {copiedKey === 'folder' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>Копировать</span>
+                      <span>Копіювати</span>
                     </button>
                   </div>
                   <pre className="p-2.5 rounded-lg bg-slate-950 text-[11px] font-mono overflow-x-auto max-h-44">
@@ -392,7 +392,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-slate-300">
-                      Пример реального документа clauses/{result.sampleClause.id}:
+                      Приклад реального документа clauses/{result.sampleClause.id}:
                     </span>
                     <button
                       type="button"
@@ -400,7 +400,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
                       className="text-blue-400 hover:text-blue-300 flex items-center gap-1 text-[11px] cursor-pointer"
                     >
                       {copiedKey === 'clause' ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-                      <span>Копировать</span>
+                      <span>Копіювати</span>
                     </button>
                   </div>
                   <pre className="p-2.5 rounded-lg bg-slate-950 text-[11px] font-mono overflow-x-auto max-h-56">
@@ -420,7 +420,7 @@ export const MigrationModal: React.FC<MigrationModalProps> = ({
             disabled={migrating}
             className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold cursor-pointer"
           >
-            Закрыть
+            Закрити
           </button>
         </div>
       </div>

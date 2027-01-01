@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { hasRequisitesClause } from '../../utils/requisites';
 import { 
   ChevronUp, ChevronDown, Trash2, Edit3, Indent, Outdent, Type, GripVertical, AlertCircle, Link2, Unlink, Lock
 } from 'lucide-react';
@@ -132,14 +133,14 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
           <div className="flex justify-between items-center text-[13.5px] text-slate-600 font-medium pt-3 border-b border-[#EEF2F6] pb-4 font-contract-serif">
             <span>
               <EditableVariableSpan
-                varKey="Город"
-                value={document.city || 'Город'}
+                varKey="Місто"
+                value={document.city || 'Місто'}
                 onVariableChange={onVariableChange}
               />
             </span>
             <span>
               <EditableVariableSpan
-                varKey="Дата договора"
+                varKey="Дата договору"
                 value={document.date || 'Дата'}
                 onVariableChange={onVariableChange}
               />
@@ -152,20 +153,20 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
       {document.showSystemPreamble === true && (
         <div className="text-justify text-[14px] leading-[1.5] text-slate-800 font-contract-serif border-b border-slate-100 pb-4">
           <p>
-            <strong className="font-bold text-slate-900">{document.partyA.name}</strong> ({document.partyA.role}), в лице{' '}
+            <strong className="font-bold text-slate-900">{document.partyA.name}</strong> ({document.partyA.role}), в особі{' '}
             <EditableVariableSpan
-              varKey="директор стороны а (род. падеж)"
+              varKey="директор сторони а (род. відмінок)"
               value={document.partyA.directorGenitive || document.partyA.director}
               onVariableChange={onVariableChange}
             />
-            , действующего на основании Устава, с одной стороны, и{' '}
-            <strong className="font-bold text-slate-900">{document.partyB.name}</strong> ({document.partyB.role}), в лице{' '}
+            , що діє на підставі Статуту, з однієї сторони, та{' '}
+            <strong className="font-bold text-slate-900">{document.partyB.name}</strong> ({document.partyB.role}), в особі{' '}
             <EditableVariableSpan
-              varKey="директор стороны б (род. падеж)"
+              varKey="директор сторони б (род. відмінок)"
               value={document.partyB.directorGenitive || document.partyB.director}
               onVariableChange={onVariableChange}
             />
-            , с другой стороны, заключили настоящий Договор о нижеследующем:
+            , з іншої сторони, уклали цей Договір про таке:
           </p>
         </div>
       )}
@@ -174,7 +175,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
       <div className="pt-2 font-sans divide-y divide-slate-200/70">
         {expandedItems.length === 0 ? (
           <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs">
-            <p className="text-slate-500 font-medium">В договоре нет пунктов (или все пункты скрыты по условиям активации).</p>
+            <p className="text-slate-500 font-medium">У договорі немає пунктів (або всі пункти приховано за умовами активації).</p>
           </div>
         ) : (
           <div className="space-y-1">
@@ -261,7 +262,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                       {!readOnly && (
                         <div 
                           className="absolute left-0 top-0.5 opacity-0 group-hover:opacity-50 hover:!opacity-100 transition-opacity cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-700 p-0.5 rounded hover:bg-slate-200/60"
-                          title="Зажмите и перетащите для изменения порядка пунктов"
+                          title="Затисніть і перетягніть, щоб змінити порядок пунктів"
                         >
                           <GripVertical className="w-3.5 h-3.5" />
                         </div>
@@ -273,14 +274,14 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                           {!item.isConditionMet && (
                             <span
                               className="inline-flex items-center gap-1 text-amber-700 font-semibold"
-                              title={`Условие: "${clause.conditionRule || clause.enabledCondition || 'Зависит от мастер-пункта'}" — пункт временно не активен при текущих ответах Q&A`}
+                              title={`Умова: "${clause.conditionRule || clause.enabledCondition || 'Залежить від головного пункту'}" — пункт тимчасово неактивний за поточних відповідей анкети`}
                             >
                               <AlertCircle className="w-3 h-3 shrink-0" />
-                              <span>Условие не выполнено ({clause.conditionRule || clause.enabledCondition || 'зависимость'})</span>
+                              <span>Умову не виконано ({clause.conditionRule || clause.enabledCondition || 'залежність'})</span>
                             </span>
                           )}
                           {Boolean(clause.isAdHoc || clause.id?.startsWith('adhoc-') || clause.isLinkedToLibrary === false) ? (
-                            <span className="inline-flex items-center gap-1 text-slate-500" title="Автономный пункт (Ad-hoc) — редактируется свободно прямо в шаблоне">
+                            <span className="inline-flex items-center gap-1 text-slate-500" title="Автономний пункт (Ad-hoc) — вільно редагується прямо в договорі">
                               <Edit3 className="w-3 h-3 shrink-0" />
                               <span>Ad-hoc</span>
                             </span>
@@ -292,10 +293,10 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                                 e.stopPropagation();
                                 onConvertClauseToAdHoc && onConvertClauseToAdHoc(clause.id);
                               }}
-                              title="Связана с библиотекой. Нажмите, чтобы отвязать и сделать Ad-hoc."
+                              title="Пов’язано з бібліотекою. Натисніть, щоб відв’язати та зробити Ad-hoc."
                             >
                               <Link2 className="w-3 h-3 shrink-0" />
-                              <span>Из библиотеки</span>
+                              <span>З бібліотеки</span>
                             </button>
                           )}
                           {item.totalInstances > 1 && (
@@ -375,7 +376,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                                 ? 'text-blue-600 bg-blue-50/90 hover:bg-blue-100'
                                 : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
                             }`}
-                            title={isTitleVisible ? "Скрыть заголовок пункта" : "Показать заголовок пункта"}
+                            title={isTitleVisible ? "Приховати заголовок пункту" : "Показати заголовок пункту"}
                           >
                             <Type className="w-3.5 h-3.5" />
                           </button>
@@ -387,7 +388,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                               disabled={idx === 0}
                               onClick={() => onReorder(idx, 'up')}
                               className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 rounded hover:bg-slate-100 transition-colors"
-                              title="Переместить выше"
+                              title="Перемістити вище"
                             >
                               <ChevronUp className="w-3.5 h-3.5" />
                             </button>
@@ -395,7 +396,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                               disabled={idx === document.clauses.length - 1}
                               onClick={() => onReorder(idx, 'down')}
                               className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-20 rounded hover:bg-slate-100 transition-colors"
-                              title="Переместить ниже"
+                              title="Перемістити нижче"
                             >
                               <ChevronDown className="w-3.5 h-3.5" />
                             </button>
@@ -408,7 +409,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                               disabled={clauseLevel >= 3}
                               onClick={() => onChangeLevel(clause.id, 1)}
                               className="p-1 text-slate-400 hover:text-blue-600 disabled:opacity-20 rounded hover:bg-blue-50 transition-colors"
-                              title="Понизить уровень / Подвинуть вправо (подпункт)"
+                              title="Знизити рівень / Зсунути вправо (підпункт)"
                             >
                               <Indent className="w-3.5 h-3.5" />
                             </button>
@@ -416,7 +417,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                               disabled={clauseLevel <= 0}
                               onClick={() => onChangeLevel(clause.id, -1)}
                               className="p-1 text-slate-400 hover:text-blue-600 disabled:opacity-20 rounded hover:bg-blue-50 transition-colors"
-                              title="Повысить уровень / Подвинуть влево"
+                              title="Підвищити рівень / Зсунути вліво"
                             >
                               <Outdent className="w-3.5 h-3.5" />
                             </button>
@@ -433,8 +434,8 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                             }`}
                             title={
                               (clause.isLinkedToLibrary !== false && !clause.isAdHoc && !clause.id?.startsWith('adhoc-'))
-                                ? "Клауза связана с библиотекой (редактирование в шаблоне заблокировано). Нажмите для просмотра / отвязки."
-                                : "Редактировать пункт"
+                                ? "Пункт пов’язаний із бібліотекою (редагування в договорі заблоковано). Натисніть, щоб переглянути або відв’язати."
+                                : "Редагувати пункт"
                             }
                           >
                             {(clause.isLinkedToLibrary !== false && !clause.isAdHoc && !clause.id?.startsWith('adhoc-')) ? (
@@ -449,7 +450,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                           <button
                             onClick={() => onRemove(clause.id)}
                             className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50 transition-colors"
-                            title="Исключить из договора"
+                            title="Виключити з договору"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -473,22 +474,16 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
       </div>
 
       {/* SIGNATURES & REQUISITES (RENDERED ONLY IF NOT ALREADY PROVIDED AS A CLAUSE IN DOCUMENT) */}
-      {!document.clauses.some(c => 
-        c.isMultiColumn || 
-        (c.columnsCount !== undefined && c.columnsCount > 1) ||
-        c.contentRu?.includes('===') ||
-        c.contentRu?.includes('|||') ||
-        (c.category === 'Реквизиты' || (c.titleRu && (c.titleRu.toLowerCase().includes('реквизит') || c.titleRu.toLowerCase().includes('подпис'))))
-      ) && (
+      {!hasRequisitesClause(document) && (
         <div className="pt-8 border-t border-slate-200 grid grid-cols-2 gap-6 text-[14px] font-contract-serif leading-[1.5] text-slate-800">
           <div className="space-y-1.5">
             <h4 className="font-bold uppercase text-slate-900 border-b pb-1 border-slate-200">
               {document.partyA.role.toUpperCase()}
             </h4>
             <p className="font-bold">{document.partyA.name}</p>
-            <p>Код ЕГРПОУ / ИНН: {document.partyA.code || '—'}</p>
-            <p>Адрес: {document.partyA.address || '—'}</p>
-            <p>Банк: {document.partyA.bankName || '—'}, IBAN/Счёт: {document.partyA.bankAccount || '—'}</p>
+            <p>Код ЄДРПОУ / ІПН: {document.partyA.code || '—'}</p>
+            <p>Адреса: {document.partyA.address || '—'}</p>
+            <p>Банк: {document.partyA.bankName || '—'}, IBAN/Рахунок: {document.partyA.bankAccount || '—'}</p>
             <p>Директор: {document.partyA.director || '—'}</p>
             <div className="pt-6 font-semibold text-slate-400">
               М.П. ___________________
@@ -500,9 +495,9 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
               {document.partyB.role.toUpperCase()}
             </h4>
             <p className="font-bold">{document.partyB.name}</p>
-            <p>Код ЕГРПОУ / ИНН: {document.partyB.code || '—'}</p>
-            <p>Адрес: {document.partyB.address || '—'}</p>
-            <p>Банк: {document.partyB.bankName || '—'}, IBAN/Счёт: {document.partyB.bankAccount || '—'}</p>
+            <p>Код ЄДРПОУ / ІПН: {document.partyB.code || '—'}</p>
+            <p>Адреса: {document.partyB.address || '—'}</p>
+            <p>Банк: {document.partyB.bankName || '—'}, IBAN/Рахунок: {document.partyB.bankAccount || '—'}</p>
             <p>Директор: {document.partyB.director || '—'}</p>
             <div className="pt-6 font-semibold text-slate-400">
               М.П. ___________________

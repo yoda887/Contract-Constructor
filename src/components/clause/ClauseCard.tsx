@@ -94,8 +94,8 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
       {onToggleAdd && <div className="cb-add-anchor" ref={popoverRef}>
         <button
           type="button"
-          aria-label="Вставить в договор"
-          title="Вставить в договор"
+          aria-label="Вставити в договір"
+          title="Вставити в договір"
           className="cb-add-button"
           onClick={(e) => {
             e.preventDefault();
@@ -120,35 +120,35 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
       </div>}
 
       <div className="cb-card">
-        <div className="cb-card-head" onDoubleClick={insert} title={onToggleAdd ? 'Двойной щелчок — вставить в договор' : undefined}>
+        <div className="cb-card-head" onDoubleClick={insert} title={onToggleAdd ? 'Подвійне клацання — вставити в договір' : undefined}>
           {clause.isFavorite && <Star className="cb-fav" />}
           <span className="cb-card-name">{highlightMatches(clause.name || clause.titleRu || `Пункт #${clause.id}`, highlight)}</span>
           {typeof clause.rev === 'number' && clause.rev > 0 && (
-            <span className="cb-rev" title={clause.updatedBy ? `Изменил: ${clause.updatedBy}` : undefined}>v{clause.rev}</span>
+            <span className="cb-rev" title={clause.updatedBy ? `Змінив: ${clause.updatedBy}` : undefined}>v{clause.rev}</span>
           )}
           <div className="cb-head-right" ref={menuRef}>
             {(onMoveUp || onMoveDown) && (
               <>
-                <button type="button" className="cb-icon-btn" disabled={!canMoveUp} title="Переместить выше в папке"
+                <button type="button" className="cb-icon-btn" disabled={!canMoveUp} title="Перемістити вище в папці"
                   onClick={(e) => { e.stopPropagation(); onMoveUp?.(); }}>
                   <ChevronUp className="w-3.5 h-3.5" />
                 </button>
-                <button type="button" className="cb-icon-btn" disabled={!canMoveDown} title="Переместить ниже в папке"
+                <button type="button" className="cb-icon-btn" disabled={!canMoveDown} title="Перемістити нижче в папці"
                   onClick={(e) => { e.stopPropagation(); onMoveDown?.(); }}>
                   <ChevronDown className="w-3.5 h-3.5" />
                 </button>
               </>
             )}
-            <button type="button" className="cb-option-button" title="Действия"
+            <button type="button" className="cb-option-button" title="Дії"
               onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }}>
               ...
             </button>
             {showMenu && (
               <div className="cb-dropdown">
-                {onToggleAdd && <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); insert(); }}>+ Вставить в договор</a>}
-                <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); onEdit(clause); }}>&#9998; Редактировать</a>
+                {onToggleAdd && <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); insert(); }}>+ Вставити в договір</a>}
+                <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); onEdit(clause); }}>&#9998; Редагувати</a>
                 <div className="sep" />
-                <a href="#" className="danger" onClick={(e) => { e.preventDefault(); setShowMenu(false); onDelete(clause.id); }}>&#10005; Удалить пункт</a>
+                <a href="#" className="danger" onClick={(e) => { e.preventDefault(); setShowMenu(false); onDelete(clause.id); }}>&#10005; Видалити пункт</a>
               </div>
             )}
           </div>
@@ -156,7 +156,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
 
         {folderPath && <div className="cb-card-path">{folderPath}</div>}
         {desc && (
-          <div className="cb-card-desc" title="Описание пункта (в договор не вставляется)">
+          <div className="cb-card-desc" title="Опис пункту (у договір не вставляється)">
             {desc.split(/\r?\n/).map((l, i) => (
               <React.Fragment key={i}>
                 {i > 0 && <br />}
@@ -178,7 +178,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
 
         <div className="cb-card-main">
           <div className="cb-card-tools">
-            <button type="button" className="cb-action-button" title="Редактировать"
+            <button type="button" className="cb-action-button" title="Редагувати"
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEdit(clause); }}>
               <Pencil className="w-4 h-4" />
             </button>
@@ -186,7 +186,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
           {(title || noEn) && (
             <div className="cb-card-title" onDoubleClick={insert}>
               {highlightMatches(title, highlight)}
-              {noEn && <span className="cb-no-en">нет EN</span>}
+              {noEn && <span className="cb-no-en">немає EN</span>}
             </div>
           )}
           <div ref={bodyRef} className={`cb-card-body${tall && !open ? ' collapsed' : ''}`} onDoubleClick={insert}>
@@ -195,7 +195,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
         </div>
         {tall && (
           <a href="#" className="cb-card-more" onClick={(e) => { e.preventDefault(); setOpen(!open); }}>
-            {open ? 'Свернуть ▴' : 'Показать полностью ▾'}
+            {open ? 'Згорнути ▴' : 'Показати повністю ▾'}
           </a>
         )}
       </div>

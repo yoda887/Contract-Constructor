@@ -26,7 +26,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false), open);
 
-  const name = userEmail?.split('@')[0] || 'Аккаунт';
+  const name = userEmail?.split('@')[0] || 'Акаунт';
   const run = (action: () => void) => () => {
     setOpen(false);
     action();
@@ -37,7 +37,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Меню аккаунта"
+        aria-label="Меню акаунта"
         aria-expanded={open}
         className="flex items-center gap-2 p-1 rounded-lg hover:bg-[#F8FAFC] transition-colors cursor-pointer"
       >
@@ -47,7 +47,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         <span className="hidden xl:block leading-tight text-left">
           <span className="block text-[12.5px] font-semibold text-[#111827] max-w-[130px] truncate">{name}</span>
           <span className="block text-[11px] text-slate-500">
-            {isOwnerAdmin ? 'Администратор' : canWrite ? 'Редактор' : 'Просмотр'}
+            {isOwnerAdmin ? 'Адміністратор' : canWrite ? 'Редактор' : 'Перегляд'}
           </span>
         </span>
       </button>
@@ -63,17 +63,17 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             <div className="py-1 border-b border-[#F1F5F9]">
               <button type="button" onClick={run(onOpenApiAccessModal)} className={`${ITEM} text-slate-700 hover:bg-[#F5F8FF]`}>
                 <KeyRound className="w-4 h-4 text-slate-400" />
-                <span>Доступ и админы</span>
+                <span>Доступ і адміністратори</span>
               </button>
               <button type="button" onClick={run(onOpenMigrationModal)} className={`${ITEM} text-slate-700 hover:bg-[#F5F8FF]`}>
                 <Database className="w-4 h-4 text-slate-400" />
-                <span>Миграция данных</span>
+                <span>Міграція даних</span>
               </button>
             </div>
           )}
           <button type="button" onClick={run(onLogout)} className={`${ITEM} mt-1 text-rose-600 hover:bg-rose-50`}>
             <LogOut className="w-4 h-4" />
-            <span>Выйти</span>
+            <span>Вийти</span>
           </button>
         </div>
       )}

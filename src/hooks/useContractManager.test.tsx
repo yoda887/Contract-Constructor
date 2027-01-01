@@ -291,7 +291,7 @@ describe('useContractManager: contract versions and conflicts', () => {
     const copyId = result.current.document.id;
     expect(copyId).not.toBe(id);
     expect(store[copyId].partyB.name).toBe('Моя правка');
-    expect(store[copyId].title).toMatch(/\(копия\)$/);
+    expect(store[copyId].title).toMatch(/\(копія\)$/);
     expect(store[id].title).toBe('Их версия'); // theirs untouched
   });
 
@@ -342,7 +342,7 @@ describe('useContractManager: templates', () => {
     const { result } = renderHook(() => useContractManager(true, true));
     await advance();
     await act(async () => { await result.current.handleSaveTemplate(tpl as any); });
-    expect(result.current.toastMessage).toMatch(/Не удалось сохранить шаблон.*insufficient permissions/);
+    expect(result.current.toastMessage).toMatch(/Не вдалося зберегти шаблон.*insufficient permissions/);
     expect(result.current.templates).toHaveLength(0);
   });
 
@@ -357,7 +357,7 @@ describe('useContractManager: templates', () => {
     await act(async () => {
       await result.current.handleSaveTemplate({ ...result.current.templates[0], name: 'Моё имя' } as any);
     });
-    expect(result.current.toastMessage).toMatch(/изменил другой пользователь/);
+    expect(result.current.toastMessage).toMatch(/змінив інший користувач/);
     expect(templateStore['t1'].rev).toBe(4);
   });
 
@@ -410,7 +410,7 @@ describe('useContractManager: clause library', () => {
     expect(ok).toBe(true);
     expect(result.current.document.clauses[0].contentRu).toBe('Новый текст');
     expect(result.current.clauses[0].contentRu).toBe('Новый текст');
-    expect(result.current.toastMessage).toMatch(/в активном документе: 1/);
+    expect(result.current.toastMessage).toMatch(/в активному документі: 1/);
   });
 
   it('opens the conflict dialog when the clause was changed by someone else', async () => {
@@ -437,7 +437,7 @@ describe('useContractManager: clause library', () => {
     expect(result.current.document.clauses).toHaveLength(1);
     await act(async () => { await result.current.handleDeleteClauseFromLibrary('c1'); });
     expect(result.current.document.clauses).toHaveLength(0);
-    expect(result.current.toastMessage).toMatch(/перемещён в корзину/);
+    expect(result.current.toastMessage).toMatch(/переміщено в кошик/);
   });
 });
 

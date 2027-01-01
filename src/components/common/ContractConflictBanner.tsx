@@ -21,11 +21,11 @@ export const ContractConflictBanner: React.FC<ContractConflictBannerProps> = ({
 }) => {
   const [busy, setBusy] = useState(false);
   const remote = conflict.remote;
-  const who = remote?.updatedBy ? remote.updatedBy.replace(/^web:/, '') : 'другой пользователь';
+  const who = remote?.updatedBy ? remote.updatedBy.replace(/^web:/, '') : 'інший користувач';
 
   const message = remote
-    ? `Этот договор изменил ${who}, пока вы его редактировали. Ваши последние правки не сохранены.`
-    : 'Этот договор удалил другой пользователь (он в корзине). Ваши последние правки не сохранены.';
+    ? `Цей договір змінив ${who}, поки ви його редагували. Ваші останні правки не збережено.`
+    : 'Цей договір видалив інший користувач (він у кошику). Ваші останні правки не збережено.';
 
   const btn =
     'px-3 py-1.5 rounded-lg text-[12px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition-colors whitespace-nowrap';
@@ -45,10 +45,10 @@ export const ContractConflictBanner: React.FC<ContractConflictBannerProps> = ({
           disabled={busy}
           onClick={onTakeRemote}
           className={`${btn} bg-white border border-orange-300 hover:bg-orange-100`}
-          title="Отбросить ваши несохранённые правки"
+          title="Відкинути ваші незбережені правки"
         >
           <Download className="w-3.5 h-3.5" />
-          {remote ? 'Загрузить их версию' : 'Закрыть договор'}
+          {remote ? 'Завантажити їхню версію' : 'Закрити договір'}
         </button>
         <button
           type="button"
@@ -62,20 +62,20 @@ export const ContractConflictBanner: React.FC<ContractConflictBannerProps> = ({
             }
           }}
           className={`${btn} bg-orange-600 hover:bg-orange-700 text-white`}
-          title={remote ? 'Заменить их версию вашей' : 'Восстановить договор с вашими правками'}
+          title={remote ? 'Замінити їхню версію вашою' : 'Відновити договір із вашими правками'}
         >
           {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-          {remote ? 'Сохранить мою поверх' : 'Восстановить с моими правками'}
+          {remote ? 'Зберегти мою поверх' : 'Відновити з моїми правками'}
         </button>
         <button
           type="button"
           disabled={busy}
           onClick={onSaveCopy}
           className={`${btn} bg-white border border-orange-300 hover:bg-orange-100`}
-          title="Сохранить вашу версию отдельным договором, их версию не трогать"
+          title="Зберегти вашу версію окремим договором, їхню версію не змінювати"
         >
           <Copy className="w-3.5 h-3.5" />
-          Сохранить мою как копию
+          Зберегти мою як копію
         </button>
       </div>
     </div>

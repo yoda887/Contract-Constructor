@@ -77,7 +77,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       customVariables: nextVars
     });
     if (showToast) {
-      showToast('Названия сторон и реквизиты приведены в соответствие с преамбулой');
+      showToast('Назви сторін і реквізити приведено у відповідність до преамбули');
     }
   };
 
@@ -178,7 +178,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           groups.push({
             varA: a,
             varB: b,
-            reason: `Частичное совпадение наименований`
+            reason: `Частковий збіг назв`
           });
         }
       }
@@ -192,7 +192,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     const cleanNew = normalizeVariableRef(targetNewName);
 
     if (!cleanOld || !cleanNew || normalizeVariableRef(oldVarName) === cleanNew) {
-      if (showToast) showToast('Укажите корректное новое имя переменной');
+      if (showToast) showToast('Вкажіть коректну нову назву змінної');
       return;
     }
 
@@ -260,7 +260,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     setSelectedVarToUnify(null);
     setNewUnifiedName('');
     if (showToast) {
-      showToast(`Переменная [${cleanOld}] унифицирована в [${cleanNew}] во всем шаблоне`);
+      showToast(`Змінну [${cleanOld}] об’єднано з [${cleanNew}] в усьому шаблоні`);
     }
   };
 
@@ -294,7 +294,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       ...document,
       clauses: cleanedClauses
     });
-    if (showToast) showToast('Клауза удалена из шаблона');
+    if (showToast) showToast('Пункт видалено з шаблону');
   };
 
   // Update clause partially
@@ -362,7 +362,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
   const handleAddRule = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ruleTargetClauseId) {
-      if (showToast) showToast('Выберите целевую клаузу для применения правила');
+      if (showToast) showToast('Виберіть пункт, до якого застосувати правило');
       return;
     }
 
@@ -377,16 +377,16 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
     if (ruleSourceType === 'clause') {
       if (!ruleSourceClauseId) {
-        if (showToast) showToast('Выберите исходную клаузу-родитель');
+        if (showToast) showToast('Виберіть вихідний пункт');
         return;
       }
       handleUpdateClause(ruleTargetClauseId, {
         dependsOnClauseId: ruleSourceClauseId
       });
-      if (showToast) showToast(editingRuleInfo ? 'Зависимость между клаузами обновлена' : 'Зависимость между клаузами создана');
+      if (showToast) showToast(editingRuleInfo ? 'Залежність між пунктами оновлено' : 'Залежність між пунктами створено');
     } else {
       if (!ruleVarName.trim()) {
-        if (showToast) showToast('Укажите имя переменной');
+        if (showToast) showToast('Вкажіть назву змінної');
         return;
       }
       const cleanV = normalizeVariableRef(ruleVarName);
@@ -394,7 +394,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       handleUpdateClause(ruleTargetClauseId, {
         conditionRule: formattedRule
       });
-      if (showToast) showToast(editingRuleInfo ? 'Условие для клаузы обновлено' : 'Условие для клаузы сохранено');
+      if (showToast) showToast(editingRuleInfo ? 'Умову для пункту оновлено' : 'Умову для пункту збережено');
     }
 
     // Reset inputs
@@ -442,7 +442,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     setNewQVar('');
     setNewQOptions('');
     setNewQTargetClauseId('');
-    if (showToast) showToast('Новый анкетный вопрос шаблона сохранен');
+    if (showToast) showToast('Нове питання анкети збережено');
   };
 
   // Delete question (removes from template document clauses & document questionnaire only)
@@ -469,7 +469,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       questionnaire: updatedDocQ
     });
 
-    if (showToast) showToast('Вопрос удален из шаблона');
+    if (showToast) showToast('Питання видалено з шаблону');
   };
 
   // Start editing a question
@@ -485,7 +485,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
   // Save edited question
   const handleSaveEditedQuestion = (editingId: string, originalClauseId?: string) => {
     if (!editQText.trim()) {
-      if (showToast) showToast('Укажите текст вопроса');
+      if (showToast) showToast('Вкажіть текст питання');
       return;
     }
 
@@ -546,7 +546,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     });
 
     setEditingQuestionId(null);
-    if (showToast) showToast('Вопрос анкеты обновлен');
+    if (showToast) showToast('Питання анкети оновлено');
   };
 
   if (document.clauses.length === 0) {
@@ -555,16 +555,16 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
         <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 mx-auto mb-3">
           <Layers className="w-6 h-6" />
         </div>
-        <h3 className="font-bold text-slate-800 text-sm mb-1">Шаблон пока пуст</h3>
+        <h3 className="font-bold text-slate-800 text-sm mb-1">Пунктів поки немає</h3>
         <p className="text-xs text-slate-500 mb-4 max-w-xs mx-auto">
-          Добавьте клаузы из библиотеки, чтобы настроить между ними связи, условия и анкетные вопросы.
+          Додайте пункти з бібліотеки, щоб налаштувати зв’язки між ними, умови та питання анкети.
         </p>
         <button
           onClick={onSwitchToLibrary}
           className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shadow-xs cursor-pointer inline-flex items-center space-x-1.5"
         >
           <Plus className="w-4 h-4" />
-          <span>Перейти в библиотеку клауз</span>
+          <span>Перейти до бібліотеки пунктів</span>
         </button>
       </div>
     );
@@ -614,7 +614,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           }`}
         >
           <GitFork className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Связи</span>
+          <span className="truncate">Зв’язки</span>
         </button>
 
         <button
@@ -627,7 +627,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           }`}
         >
           <HelpCircle className="w-3.5 h-3.5 shrink-0" />
-          <span className="truncate">Вопросы</span>
+          <span className="truncate">Питання</span>
         </button>
 
         <button
@@ -670,9 +670,9 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           <div className="p-3 bg-[#EEF4FF]/70 border border-[#BFDBFE]/80 rounded-xl text-xs text-[#1E3A8A] flex items-start space-x-2.5">
             <GitFork className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold">Матрица связей и условий (Сценарии)</span>
+              <span className="font-bold">Зв’язки та умови (сценарії)</span>
               <p className="text-[11px] text-[#1D4ED8]/80 mt-0.5">
-                Задайте логику: «ЕСЛИ [Клауза A включена / Переменная X = Значение] ➔ ВКЛЮЧИТЬ КЛАУЗУ Б».
+                Задайте логіку: «ЯКЩО [пункт A увімкнено / змінна X = значення] ➔ УВІМКНУТИ ПУНКТ Б».
               </p>
             </div>
           </div>
@@ -686,12 +686,12 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                 {editingRuleInfo ? (
                   <>
                     <Edit3 className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span>Редактировать правило сценария</span>
+                    <span>Редагувати правило сценарію</span>
                   </>
                 ) : (
                   <>
                     <Plus className="w-3.5 h-3.5 text-[#2563EB]" />
-                    <span>Создать правило сценария</span>
+                    <span>Створити правило сценарію</span>
                   </>
                 )}
               </h4>
@@ -701,7 +701,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                   onClick={handleCancelEditRule}
                   className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 underline cursor-pointer"
                 >
-                  Отмена
+                  Скасувати
                 </button>
               )}
             </div>
@@ -717,7 +717,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                1. От другой клаузы
+                1. Від іншого пункту
               </button>
               <button
                 type="button"
@@ -728,7 +728,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                2. По значению переменной
+                2. За значенням змінної
               </button>
             </div>
 
@@ -737,14 +737,14 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
               <div className="space-y-2 text-xs">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    ЕСЛИ активна родительская клауза:
+                    ЯКЩО активний головний пункт:
                   </label>
                   <select
                     value={ruleSourceClauseId}
                     onChange={(e) => setRuleSourceClauseId(e.target.value)}
                     className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800 font-medium"
                   >
-                    <option value="">-- Выберите исходную клаузу --</option>
+                    <option value="">-- Виберіть вихідний пункт --</option>
                     {document.clauses.map((c, i) => (
                       <option key={c.id} value={c.id}>
                         #{i + 1}. {c.titleRu || c.name}
@@ -758,20 +758,20 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                 <div className="grid grid-cols-3 gap-2">
                   <div className="col-span-2">
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      ЕСЛИ переменная шаблона:
+                      ЯКЩО змінна шаблону:
                     </label>
                     <div className="space-y-1">
                       <input
                         type="text"
                         value={ruleVarName}
                         onChange={(e) => setRuleVarName(e.target.value)}
-                        placeholder="Например: ПРЕДОПЛАТА"
+                        placeholder="Наприклад: ПЕРЕДОПЛАТА"
                         className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-slate-800"
                       />
                       {/* QUICK PICK EXISTING EXTRACTED VARIABLES */}
                       {extractedVariables.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1 pt-1">
-                          <span className="text-[10px] text-slate-400 font-medium">Выбрать из шаблона:</span>
+                          <span className="text-[10px] text-slate-400 font-medium">Вибрати з шаблону:</span>
                           {extractedVariables.slice(0, 5).map(v => (
                             <button
                               key={v.name}
@@ -805,13 +805,13 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Равна значению:
+                    Дорівнює значенню:
                   </label>
                   <input
                     type="text"
                     value={ruleVarValue}
                     onChange={(e) => setRuleVarValue(e.target.value)}
-                    placeholder="true, 'ДА' или 100000"
+                    placeholder="true, ’ТАК’ або 100000"
                     className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
                   />
                 </div>
@@ -821,14 +821,14 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             {/* TARGET CLAUSE */}
             <div className="text-xs pt-1 border-t border-[#DBEAFE]">
               <label className="block text-[11px] font-bold text-[#1E3A8A] mb-1">
-                ➔ ТОГДА ВКЛЮЧИТЬ КЛАУЗУ:
+                ➔ ТОДІ УВІМКНУТИ ПУНКТ:
               </label>
               <select
                 value={ruleTargetClauseId}
                 onChange={(e) => setRuleTargetClauseId(e.target.value)}
                 className="w-full p-2 bg-[#EEF4FF]/60 border border-[#BFDBFE] rounded-lg font-bold text-[#1E3A8A]"
               >
-                <option value="">-- Выберите подчиненную клаузу --</option>
+                <option value="">-- Виберіть підпорядкований пункт --</option>
                 {document.clauses
                   .filter(c => c.id !== ruleSourceClauseId)
                   .map((c, i) => (
@@ -845,7 +845,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
               className="w-full py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-bold text-xs rounded-lg transition-colors shadow-xs cursor-pointer flex items-center justify-center space-x-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{editingRuleInfo ? 'Сохранить изменения в правиле' : 'Сохранить правило сценария'}</span>
+              <span>{editingRuleInfo ? 'Зберегти зміни в правилі' : 'Зберегти правило сценарію'}</span>
             </button>
           </form>
 
@@ -853,12 +853,12 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           <div className="space-y-2">
             <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center space-x-1.5">
               <Layers className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span>Действующие правила шаблона ({document.clauses.filter(c => c.dependsOnClauseId || c.conditionRule).length})</span>
+              <span>Чинні правила шаблону ({document.clauses.filter(c => c.dependsOnClauseId || c.conditionRule).length})</span>
             </h4>
 
             {document.clauses.filter(c => c.dependsOnClauseId || c.conditionRule).length === 0 ? (
               <p className="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                В этом шаблоне пока не настроены правила автоматических сценариев. Все пункты отображаются безусловно.
+                У цьому шаблоні ще не налаштовано правил. Усі пункти відображаються без умов.
               </p>
             ) : (
               document.clauses
@@ -873,9 +873,9 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                           <div className="flex items-center space-x-2 min-w-0 pr-2">
                             <GitFork className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                             <div className="text-[11px] truncate">
-                              <span className="font-bold text-amber-950">ЕСЛИ «{parentClause.titleRu || parentClause.name}»</span>
+                              <span className="font-bold text-amber-950">ЯКЩО «{parentClause.titleRu || parentClause.name}»</span>
                               <span className="mx-1.5 text-amber-600 font-bold">➔</span>
-                              <span className="text-amber-900 font-semibold">ВКЛ «{clause.titleRu || clause.name}»</span>
+                              <span className="text-amber-900 font-semibold">УВІМК. «{clause.titleRu || clause.name}»</span>
                             </div>
                           </div>
                           <div className="flex items-center space-x-1 shrink-0">
@@ -883,7 +883,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                               type="button"
                               onClick={() => handleStartEditRule(clause, 'clause')}
                               className="text-slate-400 hover:text-[#2563EB] p-1 cursor-pointer"
-                              title="Редактировать зависимость"
+                              title="Редагувати залежність"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -891,7 +891,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                               type="button"
                               onClick={() => handleUpdateClause(clause.id, { dependsOnClauseId: undefined })}
                               className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
-                              title="Удалить зависимость"
+                              title="Видалити залежність"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -907,7 +907,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                             <div className="text-[11px] truncate">
                               <span className="font-bold text-blue-950 font-mono">{clause.conditionRule}</span>
                               <span className="mx-1.5 text-blue-600 font-bold">➔</span>
-                              <span className="text-blue-900 font-semibold">ВКЛ «{clause.titleRu || clause.name}»</span>
+                              <span className="text-blue-900 font-semibold">УВІМК. «{clause.titleRu || clause.name}»</span>
                             </div>
                           </div>
                           <div className="flex items-center space-x-1 shrink-0">
@@ -915,7 +915,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                               type="button"
                               onClick={() => handleStartEditRule(clause, 'variable')}
                               className="text-slate-400 hover:text-[#2563EB] p-1 cursor-pointer"
-                              title="Редактировать правило"
+                              title="Редагувати правило"
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
@@ -923,7 +923,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                               type="button"
                               onClick={() => handleUpdateClause(clause.id, { conditionRule: undefined })}
                               className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
-                              title="Удалить правило"
+                              title="Видалити правило"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -946,9 +946,9 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           <div className="p-3 bg-emerald-50/70 border border-emerald-200/60 rounded-xl text-xs text-emerald-900 flex items-start space-x-2.5">
             <HelpCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold">Анкетные вопросы шаблона ({allQuestions.length})</span>
+              <span className="font-bold">Питання анкети шаблону ({allQuestions.length})</span>
               <p className="text-[11px] text-emerald-700/80 mt-0.5">
-                Настраивайте вопросы, заполняющие переменные договора или активирующие специальные клаузы.
+                Налаштовуйте питання, які заповнюють змінні договору або вмикають окремі пункти.
               </p>
             </div>
           </div>
@@ -957,19 +957,19 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           <form onSubmit={handleAddQuestion} className="p-3.5 bg-white border border-emerald-200 rounded-xl space-y-3 shadow-2xs">
             <h4 className="font-bold text-xs text-emerald-950 flex items-center space-x-1.5">
               <Plus className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Новый анкетный вопрос</span>
+              <span>Нове питання анкети</span>
             </h4>
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                Текст вопроса пользователю:
+                Текст питання для користувача:
               </label>
               <input
                 type="text"
                 required
                 value={newQText}
                 onChange={(e) => setNewQText(e.target.value)}
-                placeholder="Например: Укажите сумму предварительной оплаты"
+                placeholder="Наприклад: Вкажіть суму попередньої оплати"
                 className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
               />
             </div>
@@ -977,7 +977,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Тип ответа:
+                  Тип відповіді:
                 </label>
                 <select
                   value={newQType}
@@ -986,27 +986,27 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                 >
                   <option value="text">Текст</option>
                   <option value="number">Число</option>
-                  <option value="boolean">Флаг (Да / Нет)</option>
+                  <option value="boolean">Прапорець (Так / Ні)</option>
                   <option value="date">Дата</option>
-                  <option value="select">Выбор из списка</option>
+                  <option value="select">Вибір зі списку</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Заполняет переменную:
+                  Заповнює змінну:
                 </label>
                 <div className="space-y-1">
                   <input
                     type="text"
                     value={newQVar}
                     onChange={(e) => setNewQVar(e.target.value)}
-                    placeholder="АВАНС_СУММА"
+                    placeholder="АВАНС_СУМА"
                     className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-mono text-slate-800"
                   />
                   {extractedVariables.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                      <span className="text-[10px] text-slate-400">Из шаблона:</span>
+                      <span className="text-[10px] text-slate-400">Із шаблону:</span>
                       {extractedVariables.slice(0, 4).map(v => (
                         <button
                           key={v.name}
@@ -1026,7 +1026,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             {newQType === 'select' && (
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Варианты ответа (через запятую):
+                  Варіанти відповіді (через кому):
                 </label>
                 <input
                   type="text"
@@ -1040,14 +1040,14 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                Привязать к конкретной клаузе (опционально):
+                Прив’язати до конкретного пункту (необов’язково):
               </label>
               <select
                 value={newQTargetClauseId}
                 onChange={(e) => setNewQTargetClauseId(e.target.value)}
                 className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
               >
-                <option value="">-- Общий вопрос договора --</option>
+                <option value="">-- Загальне питання договору --</option>
                 {document.clauses.map((c, i) => (
                   <option key={c.id} value={c.id}>
                     #{i + 1}. {c.titleRu || c.name}
@@ -1061,19 +1061,19 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
               className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg transition-colors shadow-xs cursor-pointer flex items-center justify-center space-x-1.5"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Добавить вопрос в шаблон</span>
+              <span>Додати питання до шаблону</span>
             </button>
           </form>
 
           {/* EXISTING QUESTIONS LIST */}
           <div className="space-y-2">
             <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider">
-              Все вопросы этого шаблона ({allQuestions.length})
+              Усі питання цього шаблону ({allQuestions.length})
             </h4>
 
             {allQuestions.length === 0 ? (
               <p className="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                В шаблоне пока не созданы анкетные вопросы.
+                У шаблоні ще немає питань анкети.
               </p>
             ) : (
               allQuestions.map(({ question, clauseTitle, clauseId }) => (
@@ -1082,13 +1082,13 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     <div className="flex items-center justify-between border-b border-emerald-200/60 pb-2">
                       <span className="font-bold text-emerald-950 flex items-center space-x-1">
                         <Edit3 className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Редактирование вопроса</span>
+                        <span>Редагування питання</span>
                       </span>
                       <button
                         type="button"
                         onClick={() => setEditingQuestionId(null)}
                         className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
-                        title="Отмена"
+                        title="Скасувати"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1096,7 +1096,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                        Текст вопроса:
+                        Текст питання:
                       </label>
                       <input
                         type="text"
@@ -1110,7 +1110,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     <div className="grid grid-cols-2 gap-2">
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                          Тип ответа:
+                          Тип відповіді:
                         </label>
                         <select
                           value={editQType}
@@ -1119,21 +1119,21 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         >
                           <option value="text">Текст</option>
                           <option value="number">Число</option>
-                          <option value="boolean">Флаг (Да / Нет)</option>
+                          <option value="boolean">Прапорець (Так / Ні)</option>
                           <option value="date">Дата</option>
-                          <option value="select">Выбор из списка</option>
+                          <option value="select">Вибір зі списку</option>
                         </select>
                       </div>
 
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                          Заполняет переменную:
+                          Заповнює змінну:
                         </label>
                         <input
                           type="text"
                           value={editQVar}
                           onChange={(e) => setEditQVar(e.target.value)}
-                          placeholder="ИМЯ_ПЕРЕМЕННОЙ"
+                          placeholder="НАЗВА_ЗМІННОЇ"
                           className="w-full p-2 bg-white border border-slate-200 rounded-lg font-mono text-slate-800"
                         />
                       </div>
@@ -1142,13 +1142,13 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     {editQType === 'select' && (
                       <div>
                         <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                          Варианты ответа (через запятую):
+                          Варіанти відповіді (через кому):
                         </label>
                         <input
                           type="text"
                           value={editQOptions}
                           onChange={(e) => setEditQOptions(e.target.value)}
-                          placeholder="Вариант 1, Вариант 2"
+                          placeholder="Варіант 1, Варіант 2"
                           className="w-full text-xs p-2 bg-white border border-slate-200 rounded-lg text-slate-800"
                         />
                       </div>
@@ -1156,14 +1156,14 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                        Привязка к клаузе:
+                        Прив’язка до пункту:
                       </label>
                       <select
                         value={editQTargetClauseId}
                         onChange={(e) => setEditQTargetClauseId(e.target.value)}
                         className="w-full text-xs p-2 bg-white border border-slate-200 rounded-lg text-slate-800"
                       >
-                        <option value="">-- Общий вопрос договора --</option>
+                        <option value="">-- Загальне питання договору --</option>
                         {document.clauses.map((c, i) => (
                           <option key={c.id} value={c.id}>
                             #{i + 1}. {c.titleRu || c.name}
@@ -1178,7 +1178,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         onClick={() => setEditingQuestionId(null)}
                         className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
                       >
-                        Отмена
+                        Скасувати
                       </button>
                       <button
                         type="button"
@@ -1186,7 +1186,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg text-xs transition-colors cursor-pointer flex items-center space-x-1"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>Сохранить</span>
+                        <span>Зберегти</span>
                       </button>
                     </div>
                   </div>
@@ -1205,7 +1205,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         )}
                         {question.options && question.options.length > 0 && (
                           <span className="px-1.5 py-0.2 rounded bg-slate-50 text-slate-500 border border-slate-200">
-                            Опции: {question.options.join(', ')}
+                            Варіанти: {question.options.join(', ')}
                           </span>
                         )}
                         {clauseTitle && (
@@ -1221,7 +1221,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         type="button"
                         onClick={() => handleStartEditQuestion({ question, clauseTitle, clauseId })}
                         className="text-slate-400 hover:text-emerald-600 p-1 cursor-pointer"
-                        title="Редактировать вопрос"
+                        title="Редагувати питання"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -1229,7 +1229,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         type="button"
                         onClick={() => handleDeleteQuestion(question.id, clauseId)}
                         className="text-slate-400 hover:text-red-600 p-1 cursor-pointer"
-                        title="Удалить вопрос"
+                        title="Видалити питання"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1250,9 +1250,9 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl text-xs text-amber-950 flex items-start space-x-2.5">
             <Variable className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold">Унификация переменных шаблона ({extractedVariables.length})</span>
+              <span className="font-bold">Уніфікація змінних шаблону ({extractedVariables.length})</span>
               <p className="text-[11px] text-amber-800 mt-0.5">
-                Исключите дублирование и различие в названиях общих переменных (например, объедините <code className="bg-amber-100 px-1 py-0.2 rounded">[АВАНС]</code> и <code className="bg-amber-100 px-1 py-0.2 rounded">[ПРЕДОПЛАТА]</code> в одну единую переменную шаблона).
+                Усуньте дублювання та розбіжності в назвах спільних змінних (наприклад, об’єднайте <code className="bg-amber-100 px-1 py-0.2 rounded">[АВАНС]</code> і <code className="bg-amber-100 px-1 py-0.2 rounded">[ПЕРЕДОПЛАТА]</code> в одну змінну шаблону).
               </p>
             </div>
           </div>
@@ -1262,12 +1262,12 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             <div className="p-3 bg-amber-50/90 border border-amber-300 rounded-xl text-xs space-y-2">
               <div className="flex items-center space-x-1.5 font-bold text-amber-900">
                 <Combine className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>Обнаружены похожие переменные (Возможные дубликаты):</span>
+                <span>Виявлено схожі змінні (можливі дублікати):</span>
               </div>
               <div className="space-y-1.5">
                 {potentialDuplicateGroups.map((group, idx) => (
-                  <div key={idx} className="p-2 bg-white rounded-lg border border-amber-200 flex items-center justify-between">
-                    <div className="flex items-center space-x-2 font-mono font-bold text-slate-800 text-[11px]">
+                  <div key={idx} className="p-2 bg-white rounded-lg border border-amber-200 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center space-x-2 font-mono font-bold text-slate-800 text-[11px] min-w-0 [overflow-wrap:anywhere]">
                       <span className="text-amber-800">[{group.varA}]</span>
                       <ArrowRight className="w-3 h-3 text-amber-500" />
                       <span className="text-amber-800">[{group.varB}]</span>
@@ -1278,7 +1278,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                       className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] rounded-md transition-colors shadow-2xs cursor-pointer flex items-center space-x-1"
                     >
                       <Combine className="w-3 h-3" />
-                      <span>Объединить в [{group.varB}]</span>
+                      <span>Об’єднати в [{group.varB}]</span>
                     </button>
                   </div>
                 ))}
@@ -1294,7 +1294,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                 type="text"
                 value={varSearchQuery}
                 onChange={(e) => setVarSearchQuery(e.target.value)}
-                placeholder="Поиск переменной..."
+                placeholder="Пошук змінної..."
                 className="w-full pl-8 pr-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs"
               />
             </div>
@@ -1306,7 +1306,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
               <div className="flex items-center justify-between">
                 <span className="font-bold text-amber-950 flex items-center space-x-1.5">
                   <RefreshCw className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Унификация переменной <code className="font-mono text-amber-800">[{selectedVarToUnify}]</code></span>
+                  <span>Уніфікація змінної <code className="font-mono text-amber-800">[{selectedVarToUnify}]</code></span>
                 </span>
                 <button
                   type="button"
@@ -1319,14 +1319,14 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
 
               <div className="space-y-2">
                 <label className="block text-[11px] font-semibold text-slate-700">
-                  Укажите единое нормализованное имя (заменит <code className="font-mono">[{selectedVarToUnify}]</code> во всех клаузах, текстах, условиях и анкете):
+                  Вкажіть єдину назву (замінить <code className="font-mono">[{selectedVarToUnify}]</code> в усіх пунктах, текстах, умовах і анкеті):
                 </label>
                 <div className="flex items-center space-x-2">
                   <input
                     type="text"
                     value={newUnifiedName}
                     onChange={(e) => setNewUnifiedName(e.target.value)}
-                    placeholder="ПРЕДОПЛАТА_СУММА"
+                    placeholder="ПЕРЕДОПЛАТА_СУМА"
                     className="flex-1 p-2 bg-white border border-amber-300 rounded-lg font-mono text-slate-900 font-bold"
                   />
                   <button
@@ -1334,14 +1334,14 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     onClick={() => handleUnifyVariable(selectedVarToUnify, newUnifiedName)}
                     className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg shadow-2xs transition-colors cursor-pointer"
                   >
-                    Применить ко всему шаблону
+                    Застосувати до всього шаблону
                   </button>
                 </div>
 
                 {/* QUICK SUGGESTIONS TO MERGE INTO ANOTHER EXISTING VARIABLE */}
                 {extractedVariables.filter(v => v.name !== selectedVarToUnify).length > 0 && (
                   <div className="pt-2 border-t border-amber-200/60 space-y-1">
-                    <span className="text-[10px] text-slate-500 font-semibold">Или выбрать из уже имеющихся переменных шаблона:</span>
+                    <span className="text-[10px] text-slate-500 font-semibold">Або виберіть із наявних змінних шаблону:</span>
                     <div className="flex flex-wrap gap-1">
                       {extractedVariables
                         .filter(v => v.name !== selectedVarToUnify)
@@ -1366,13 +1366,13 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           {/* LIST OF EXTRACTED VARIABLES */}
           <div className="space-y-2">
             <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center justify-between">
-              <span>Все переменные шаблона ({filteredExtractedVars.length})</span>
-              <span className="text-[10px] text-slate-400 font-normal">Авто-сканирование содержимого</span>
+              <span>Усі змінні шаблону ({filteredExtractedVars.length})</span>
+              <span className="text-[10px] text-slate-400 font-normal">Автоматичне сканування вмісту</span>
             </h4>
 
             {filteredExtractedVars.length === 0 ? (
               <p className="p-4 text-center text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                В текстах и условиях этого шаблона пока не обнаружено тегов переменных в формате <code className="font-mono">[ПЕРЕМЕННАЯ]</code>.
+                У текстах та умовах цього шаблону ще немає змінних у форматі <code className="font-mono">[ЗМІННА]</code>.
               </p>
             ) : (
               filteredExtractedVars.map((vItem) => {
@@ -1389,7 +1389,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                           [{vItem.name}]
                         </span>
                         <span className="text-[10px] text-slate-500 font-medium">
-                          Использований: <span className="font-bold text-slate-700">{totalUsages}</span>
+                          Використань: <span className="font-bold text-slate-700">{totalUsages}</span>
                         </span>
                       </div>
 
@@ -1402,7 +1402,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         className="px-2.5 py-1 bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 font-bold text-[10px] rounded-lg transition-colors cursor-pointer flex items-center space-x-1"
                       >
                         <RefreshCw className="w-3 h-3 text-amber-600" />
-                        <span>Унифицировать / Изменить</span>
+                        <span>Уніфікувати / Змінити</span>
                       </button>
                     </div>
 
@@ -1411,7 +1411,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                       {vItem.clauseUsages.length > 0 && (
                         <div className="flex items-center space-x-1 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                           <FileText className="w-3 h-3 text-blue-500" />
-                          <span>Клаузы ({vItem.clauseUsages.length}):</span>
+                          <span>Пункти ({vItem.clauseUsages.length}):</span>
                           <span className="font-bold text-slate-800 truncate max-w-[150px]">
                             {vItem.clauseUsages.map(c => c.title).join(', ')}
                           </span>
@@ -1421,7 +1421,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                       {vItem.conditionUsages.length > 0 && (
                         <div className="flex items-center space-x-1 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                           <GitFork className="w-3 h-3 text-[#2563EB]" />
-                          <span>Условия ({vItem.conditionUsages.length}):</span>
+                          <span>Умови ({vItem.conditionUsages.length}):</span>
                           <span className="font-bold text-slate-800 truncate max-w-[150px]">
                             {vItem.conditionUsages.map(c => c.title).join(', ')}
                           </span>
@@ -1454,9 +1454,9 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           <div className="p-3 bg-[#EEF4FF] border border-[#BFDBFE]/80 rounded-xl text-xs text-[#1E3A8A] flex items-start space-x-2.5">
             <Sliders className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold">Панель управления документом (Document pane)</span>
+              <span className="font-bold">Налаштування документа</span>
               <p className="text-[11px] text-[#1D4ED8]/80 mt-0.5">
-                Настройте реквизиты, видимость заголовка и соберите повторяющиеся списки для автоматического размножения разделов сторон.
+                Налаштуйте реквізити, видимість заголовка та складіть списки, за якими розділи сторін повторюються автоматично.
               </p>
             </div>
           </div>
@@ -1465,19 +1465,19 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3.5 shadow-2xs">
             <h4 className="font-bold text-slate-900 text-xs flex items-center space-x-1.5 pb-2 border-b border-slate-100">
               <FileText className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span>Основные реквизиты</span>
+              <span>Основні реквізити</span>
             </h4>
 
             <div className="space-y-2.5 text-xs">
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-                  Название документа (Document Title)
+                  Назва документа
                 </label>
                 <input
                   type="text"
                   value={document.title || ''}
                   onChange={(e) => onUpdateDocument({ ...document, title: e.target.value })}
-                  placeholder="Например, Договор поставки товаров"
+                  placeholder="Наприклад, Договір поставки товарів"
                   className="w-full px-3 py-2 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                 />
               </div>
@@ -1500,7 +1500,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         baseTitle = document.title.replace(document.number, '').trim();
                       }
                       if (!baseTitle) {
-                        baseTitle = 'Договор';
+                        baseTitle = 'Договір';
                       }
                       const newTitle = newNumber ? `${baseTitle} № ${newNumber}` : baseTitle;
                       onUpdateDocument({ ...document, number: newNumber, title: newTitle });
@@ -1511,13 +1511,13 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-                    Город
+                    Місто
                   </label>
                   <input
                     type="text"
                     value={document.city || ''}
                     onChange={(e) => onUpdateDocument({ ...document, city: e.target.value })}
-                    placeholder="Москва"
+                    placeholder="м. Київ"
                     className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                   />
                 </div>
@@ -1529,7 +1529,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     type="text"
                     value={document.date || ''}
                     onChange={(e) => onUpdateDocument({ ...document, date: e.target.value })}
-                    placeholder="«___» _________ 2026 г."
+                    placeholder="«___» _________ 2026 р."
                     className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                   />
                 </div>
@@ -1545,8 +1545,8 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 h-3.5 w-3.5"
                   />
                   <div>
-                    <span className="font-bold text-slate-800">Выводить заголовок (Print title)</span>
-                    <p className="text-[10px] text-slate-500">Автоматически выводит название документа в самом начале файла при экспорте и просмотре</p>
+                    <span className="font-bold text-slate-800">Виводити заголовок</span>
+                    <p className="text-[10px] text-slate-500">Автоматично виводить назву документа на самому початку файлу під час експорту та перегляду</p>
                   </div>
                 </label>
 
@@ -1558,8 +1558,8 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 h-3.5 w-3.5"
                   />
                   <div>
-                    <span className="font-bold text-slate-800">Выводить стандартную преамбулу</span>
-                    <p className="text-[10px] text-slate-500">Показывает вводное описание сторон А и Б. Снимите флажок, чтобы полностью собрать преамбулу из библиотеки клауз</p>
+                    <span className="font-bold text-slate-800">Виводити стандартну преамбулу</span>
+                    <p className="text-[10px] text-slate-500">Показує вступний опис сторін А і Б. Зніміть прапорець, щоб повністю скласти преамбулу з бібліотеки пунктів</p>
                   </div>
                 </label>
               </div>
@@ -1571,16 +1571,16 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             <h4 className="font-bold text-slate-900 text-xs flex items-center space-x-1.5 pb-2 border-b border-slate-100 justify-between">
               <span className="flex items-center space-x-1.5">
                 <Users className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span>Стороны договора</span>
+                <span>Сторони договору</span>
               </span>
               <button
                 type="button"
                 onClick={handleSyncWithPreamble}
                 className="px-2 py-1 bg-[#EEF4FF] hover:bg-[#DBEAFE] text-[#1D4ED8] hover:text-[#1D4ED8] font-extrabold text-[10px] rounded-lg border border-[#BFDBFE] transition-colors cursor-pointer flex items-center space-x-1 shrink-0"
-                title="Синхронизировать переменные во всех пунктах с реквизитами из преамбулы"
+                title="Синхронізувати змінні в усіх пунктах із реквізитами з преамбули"
               >
                 <Sparkles className="w-3 h-3 text-[#2563EB] shrink-0" />
-                <span>Авто-приведение</span>
+                <span>Привести автоматично</span>
               </button>
             </h4>
 
@@ -1592,7 +1592,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     Сторона А
                   </span>
                   <span className="bg-blue-100 text-blue-800 text-[9px] font-mono px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
-                    {document.partyA.role || 'Поставщик'}
+                    {document.partyA.role || 'Постачальник'}
                   </span>
                 </div>
                 <PartyForm
@@ -1612,7 +1612,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     Сторона Б
                   </span>
                   <span className="bg-emerald-100 text-emerald-800 text-[9px] font-mono px-1.5 py-0.5 rounded font-bold uppercase tracking-wide">
-                    {document.partyB.role || 'Покупатель'}
+                    {document.partyB.role || 'Покупець'}
                   </span>
                 </div>
                 <PartyForm

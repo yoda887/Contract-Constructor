@@ -87,7 +87,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
       .then((schema) => {
         if (schema && typeof schema.schemaVersion === 'number' && schema.schemaVersion > SUPPORTED_SCHEMA_VERSION) {
           setSchemaWarning(
-            `Версия схемы базы данных (${schema.schemaVersion}) новее поддерживаемой этим веб-приложением (${SUPPORTED_SCHEMA_VERSION}). Обновите приложение перед сохранением правок.`
+            `Версія схеми бази даних (${schema.schemaVersion}) новіша за ту, яку підтримує цей вебзастосунок (${SUPPORTED_SCHEMA_VERSION}). Оновіть застосунок, перш ніж зберігати правки.`
           );
         } else {
           setSchemaWarning(null);
@@ -138,7 +138,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
       const result = await updateClauseTransactional(originalSnapshot, savedClause);
       if (result.status === 'conflict') {
         setActiveConflict(result.conflict);
-        showToast(`Конфликт версий: пункт изменён (${result.conflict.remoteUpdatedBy})`);
+        showToast(`Конфлікт версій: пункт змінено (${result.conflict.remoteUpdatedBy})`);
         return false;
       }
 
@@ -146,7 +146,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
       return true;
     } catch (err: any) {
       console.error('Save clause error:', err);
-      showToast(`Ошибка сохранения: ${err?.message || 'проверьте права доступа'}`);
+      showToast(`Помилка збереження: ${err?.message || 'перевірте права доступу'}`);
       return false;
     }
   };
@@ -158,7 +158,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
     setAllClauses((prev) => prev.map((c) => (c.id === remote.id ? remote : c)));
     onShowRemoteClause(remote);
     setActiveConflict(null);
-    showToast(`Загружена актуальная версия из базы (rev ${remote.rev})`);
+    showToast(`Завантажено актуальну версію з бази (rev ${remote.rev})`);
   };
 
   const handleResolveConflictOverwrite = async () => {
@@ -181,7 +181,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
     afterClauseSaved(createdCopy);
     setActiveConflict(null);
     onCloseClauseEditor();
-    showToast(`Создана копия "${createdCopy.name}" (rev 1)`);
+    showToast(`Створено копію "${createdCopy.name}" (rev 1)`);
   };
 
   // Soft-delete clause -> moves to Trash (Section 4: NEVER calls deleteDoc)
@@ -191,10 +191,10 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
     try {
       await softDeleteClause(target);
       onLibraryClauseDeleted(clauseId);
-      showToast(`Пункт «${target.name || target.titleRu}» перемещён в корзину`);
+      showToast(`Пункт «${target.name || target.titleRu}» переміщено в кошик`);
     } catch (err: any) {
       console.error('Soft delete clause error:', err);
-      showToast(`Не удалось переместить в корзину: ${err?.message || 'ошибка'}`);
+      showToast(`Не вдалося перемістити в кошик: ${err?.message || 'помилка'}`);
     }
   };
 
@@ -208,7 +208,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
         setActiveConflict(res.conflict);
       }
     } catch (err: any) {
-      showToast(`Ошибка обновления «Избранное»: ${err?.message || 'ошибка'}`);
+      showToast(`Помилка оновлення «Вибране»: ${err?.message || 'помилка'}`);
     }
   };
 
@@ -219,27 +219,27 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
       if (parentId && !expandedFolderIds.includes(parentId)) {
         setExpandedFolderIds((prev) => [...prev, parentId]);
       }
-      showToast(`Создана папка «${created.name}»`);
+      showToast(`Створено папку «${created.name}»`);
     } catch (err: any) {
-      showToast(`Ошибка создания папки: ${err?.message || 'ошибка'}`);
+      showToast(`Помилка створення папки: ${err?.message || 'помилка'}`);
     }
   };
 
   const handleRenameFolder = async (folder: FolderNode, newName: string) => {
     try {
       await renameOrMoveFolderTransactional(folder, { name: newName }, allFolders);
-      showToast(`Папка переименована в «${newName.trim()}»`);
+      showToast(`Папку перейменовано на «${newName.trim()}»`);
     } catch (err: any) {
-      showToast(`Ошибка переименования: ${err?.message || 'ошибка'}`);
+      showToast(`Помилка перейменування: ${err?.message || 'помилка'}`);
     }
   };
 
   const handleMoveFolder = async (folder: FolderNode, newParentId: string) => {
     try {
       await renameOrMoveFolderTransactional(folder, { parentId: newParentId }, allFolders);
-      showToast(`Папка «${folder.name}» перемещена`);
+      showToast(`Папку «${folder.name}» переміщено`);
     } catch (err: any) {
-      showToast(`Ошибка перемещения: ${err?.message || 'ошибка'}`);
+      showToast(`Помилка переміщення: ${err?.message || 'помилка'}`);
     }
   };
 
@@ -252,10 +252,10 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
         setSelectedFolderId(null);
       }
       showToast(
-        `В корзину перемещено: папок ${res.foldersCount}, пунктов ${res.clausesCount}`
+        `У кошик переміщено: папок ${res.foldersCount}, пунктів ${res.clausesCount}`
       );
     } catch (err: any) {
-      showToast(`Ошибка удаления папки: ${err?.message || 'ошибка'}`);
+      showToast(`Помилка видалення папки: ${err?.message || 'помилка'}`);
     }
   };
 
@@ -274,7 +274,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
     try {
       await reorderClauseInFolder(clauseId, folderId, targetIdx, allClauses);
     } catch (err: any) {
-      showToast(`Ошибка изменения порядка: ${err?.message || 'ошибка'}`);
+      showToast(`Помилка зміни порядку: ${err?.message || 'помилка'}`);
     }
   };
 
@@ -286,7 +286,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
   }) => {
     const res = await restoreDeletedItems(target, allFolders, allClauses);
     showToast(
-      `Восстановлено: папок ${res.foldersRestored}, пунктов ${res.clausesRestored}`
+      `Відновлено: папок ${res.foldersRestored}, пунктів ${res.clausesRestored}`
     );
   };
 
@@ -295,7 +295,7 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
     item: { id: string; deleted?: boolean; deletedAt?: any }
   ) => {
     await purgeExpiredDeletedItem(collectionName, item);
-    showToast('Документ удалён навсегда');
+    showToast('Документ видалено назавжди');
   };
 
   return {

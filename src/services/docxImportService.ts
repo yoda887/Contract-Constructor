@@ -30,42 +30,44 @@ export interface DocxImportResult {
  * Detects contract category based on keywords in title & text
  */
 function detectContractCategory(text: string): string {
-  const lower = text.toLowerCase();
-  if (lower.includes('поставк') || lower.includes('товар')) return 'Поставка';
-  if (lower.includes('аренд')) return 'Аренда';
-  if (lower.includes('подряд') || lower.includes('строител')) return 'Подряд';
-  if (lower.includes('услуг') || lower.includes('оказани')) return 'Оказание услуг';
-  if (lower.includes('вэд') || lower.includes('инкотермс') || lower.includes('incoterms')) return 'ВЭД';
-  if (lower.includes('купли-продажи') || lower.includes('продаж')) return 'Купля-продажа';
-  if (lower.includes('лицензи') || lower.includes('авторск')) return 'Лицензионный';
-  if (lower.includes('конфиденциальн') || lower.includes('nda')) return 'NDA';
-  return 'Общие условия';
+  return CATEGORY_KEYWORDS.find(([, keywords]) => keywords.test(text))?.[0] ?? 'Загальні умови';
 }
 
+/** First match wins. Keywords are in Ukrainian and Russian: the file can be in either. */
+const CATEGORY_KEYWORDS: [string, RegExp][] = [
+  ['Поставка', /поставк|товар/i],
+  ['Оренда', /оренд|аренд/i],
+  ['Підряд', /підряд|подряд|будівел|строител/i],
+  ['Надання послуг', /послуг|услуг/i],
+  ['ЗЕД', /зед|вэд|інкотермс|инкотермс|incoterms/i],
+  ['Купівля-продаж', /купівл|купли-продажи|продаж/i],
+  ['Ліцензійний', /ліценз|лицензи|авторськ|авторск/i],
+  ['NDA', /конфіденційн|конфиденциальн|nda/i],
+];
+
+/** Role pairs as they are written in the file, so that they match its text. */
+const ROLE_PAIRS: [partyA: string, partyB: string][] = [
+  ['Постачальник', 'Покупець'],
+  ['Замовник', 'Виконавець'],
+  ['Орендодавець', 'Орендар'],
+  ['Замовник', 'Підрядник'],
+  ['Продавець', 'Покупець'],
+  ['Ліцензіар', 'Ліцензіат'],
+  ['Поставщик', 'Покупатель'],
+  ['Заказчик', 'Исполнитель'],
+  ['Арендодатель', 'Арендатор'],
+  ['Заказчик', 'Подрядчик'],
+  ['Продавец', 'Покупатель'],
+  ['Лицензиар', 'Лицензиат'],
+];
+
 /**
- * Detects typical contract party roles (e.g. Поставщик / Покупатель, Заказчик / Исполнитель)
+ * Detects typical contract party roles (e.g. Постачальник / Покупець, Замовник / Виконавець)
  */
 function detectPartyRoles(text: string): { partyARole: string; partyBRole: string } {
   const lower = text.toLowerCase();
-  if (lower.includes('поставщик') && lower.includes('покупател')) {
-    return { partyARole: 'Поставщик', partyBRole: 'Покупатель' };
-  }
-  if (lower.includes('заказчик') && lower.includes('исполнител')) {
-    return { partyARole: 'Заказчик', partyBRole: 'Исполнитель' };
-  }
-  if (lower.includes('арендодател') && lower.includes('арендатор')) {
-    return { partyARole: 'Арендодатель', partyBRole: 'Арендатор' };
-  }
-  if (lower.includes('заказчик') && lower.includes('подрядчик')) {
-    return { partyARole: 'Заказчик', partyBRole: 'Подрядчик' };
-  }
-  if (lower.includes('продавец') && lower.includes('покупател')) {
-    return { partyARole: 'Продавец', partyBRole: 'Покупатель' };
-  }
-  if (lower.includes('лицензиар') && lower.includes('лицензиат')) {
-    return { partyARole: 'Лицензиар', partyBRole: 'Лицензиат' };
-  }
-  return { partyARole: 'Сторона 1', partyBRole: 'Сторона 2' };
+  const pair = ROLE_PAIRS.find((roles) => roles.every((role) => lower.includes(role.toLowerCase().replace(/ь$/, ''))));
+  return { partyARole: pair?.[0] ?? 'Сторона 1', partyBRole: pair?.[1] ?? 'Сторона 2' };
 }
 
 /**
@@ -90,7 +92,7 @@ export function cleanSectionTitle(rawTitle: string): string {
 
   // Pattern 1: "Статья 1. ...", "Раздел I: ...", "Глава 2. ..."
   cleaned = cleaned.replace(
-    /^\b(статья|раздел|глава|article|section|chapter)\s+([0-9ivxlcdm]+|[0-9]+([.\-_][0-9]+)*)[.:\)]?\s*/i,
+    /^(стаття|розділ|глава|статья|раздел|article|section|chapter)\s+([0-9ivxlcdm]+|[0-9]+([.\-_][0-9]+)*)[.:\)]?\s*/i,
     ''
   );
 
@@ -165,18 +167,18 @@ function parseTextIntoClauses(fullText: string, category: string): {
 
   if (lines.length === 0) {
     return {
-      documentTitle: 'Новый договор',
+      documentTitle: 'Новий договір',
       preamble: '',
       clauses: []
     };
   }
 
   // 1. Find title
-  let documentTitle = 'ДОГОВОР';
+  let documentTitle = 'ДОГОВІР';
   let titleIndex = 0;
   for (let i = 0; i < Math.min(lines.length, 5); i++) {
     const line = lines[i];
-    if (/^(договор|соглашение|контракт|contract|agreement|договір)/i.test(line) || (line.toUpperCase() === line && line.length > 5)) {
+    if (/^(договір|угода|договор|соглашение|контракт|contract|agreement)/i.test(line) || (line.toUpperCase() === line && line.length > 5)) {
       documentTitle = line;
       titleIndex = i;
       break;
@@ -184,7 +186,7 @@ function parseTextIntoClauses(fullText: string, category: string): {
   }
 
   // 2. Identify clause headers (e.g. "1. ПРЕДМЕТ ДОГОВОРА", "1. Предмет договора", "Статья 1. ...", "РАЗДЕЛ 1. ...", "РАЗДЕЛ I. ...")
-  const sectionRegex = /^(\d{1,2}\.|\b(статья|раздел|глава|article|section)\s+([0-9ivxlcdm]+|[0-9]+([.\-_][0-9]+)*)[.:\)]?)\s+(.+)$/i;
+  const sectionRegex = /^(\d{1,2}\.|(стаття|розділ|глава|статья|раздел|article|section)\s+([0-9ivxlcdm]+|[0-9]+([.\-_][0-9]+)*)[.:\)]?)\s+(.+)$/i;
   
   const rawSections: { title: string; lines: string[] }[] = [];
   let preambleLines: string[] = [];
@@ -220,10 +222,10 @@ function parseTextIntoClauses(fullText: string, category: string): {
 
     for (let i = titleIndex + 1; i < lines.length; i++) {
       const line = lines[i];
-      if (line.length < 60 && (line.toUpperCase() === line || /^[А-ЯA-Z0-9]/.test(line))) {
+      if (line.length < 60 && (line.toUpperCase() === line || /^[А-ЯІЇЄҐA-Z0-9]/.test(line))) {
         if (currentBlock.length > 0) {
           rawSections.push({
-            title: `Раздел ${blockCount}`,
+            title: `Розділ ${blockCount}`,
             lines: currentBlock
           });
           blockCount++;
@@ -244,7 +246,7 @@ function parseTextIntoClauses(fullText: string, category: string): {
 
     if (currentBlock.length > 0) {
       rawSections.push({
-        title: `Раздел ${blockCount}`,
+        title: `Розділ ${blockCount}`,
         lines: currentBlock
       });
     }
@@ -309,7 +311,7 @@ export async function parseDocxFile(file: File): Promise<DocxImportResult> {
 
   // If filename has good name and document title is generic, refine
   let cleanDocTitle = documentTitle;
-  if (cleanDocTitle === 'ДОГОВОР' || cleanDocTitle === 'Новый договор') {
+  if (cleanDocTitle === 'ДОГОВІР' || cleanDocTitle === 'Новий договір') {
     const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '');
     if (nameWithoutExt) cleanDocTitle = nameWithoutExt;
   }
@@ -335,7 +337,7 @@ export function convertImportResultToTemplate(
   customCategory?: string
 ): { template: SampleTemplate; clauses: Clause[] } {
   const tplId = `tpl-imported-${Date.now()}`;
-  const templateName = customName?.trim() || result.documentTitle || 'Импортированный договор';
+  const templateName = customName?.trim() || result.documentTitle || 'Імпортований договір';
   const category = customCategory?.trim() || result.category || 'Поставка';
 
   const clauses: Clause[] = result.clauses.map((cDraft, idx) => ({
@@ -367,7 +369,7 @@ export function convertImportResultToTemplate(
   const template: SampleTemplate = {
     id: tplId,
     name: templateName,
-    description: `Импортировано из файла Word (${clauses.length} разделов/пунктов)`,
+    description: `Імпортовано з файлу Word (пунктів: ${clauses.length})`,
     category: category,
     partyARole: result.partyARole || 'Сторона 1',
     partyBRole: result.partyBRole || 'Сторона 2',

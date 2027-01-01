@@ -96,7 +96,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
             clauses: [],
             deletedAtMs: ms,
             deletedAtLabel: formatTimestampRu(f.deletedAt),
-            deletedBy: f.deletedBy || f.updatedBy || 'неизвестно',
+            deletedBy: f.deletedBy || f.updatedBy || 'невідомо',
           });
         }
       } else {
@@ -106,7 +106,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
           clauses: [],
           deletedAtMs: ms,
           deletedAtLabel: formatTimestampRu(f.deletedAt),
-          deletedBy: f.deletedBy || f.updatedBy || 'неизвестно',
+          deletedBy: f.deletedBy || f.updatedBy || 'невідомо',
         });
       }
     }
@@ -129,7 +129,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
             clauses: [c],
             deletedAtMs: ms,
             deletedAtLabel: formatTimestampRu(c.deletedAt),
-            deletedBy: c.deletedBy || c.updatedBy || 'неизвестно',
+            deletedBy: c.deletedBy || c.updatedBy || 'невідомо',
           });
         }
       } else {
@@ -139,7 +139,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
           clauses: [c],
           deletedAtMs: ms,
           deletedAtLabel: formatTimestampRu(c.deletedAt),
-          deletedBy: c.deletedBy || c.updatedBy || 'неизвестно',
+          deletedBy: c.deletedBy || c.updatedBy || 'невідомо',
         });
       }
     }
@@ -157,7 +157,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
         label: t.name || `Шаблон ${t.id}`,
         deletedAtMs: toMillis(t.deletedAt) ?? 0,
         deletedAtLabel: formatTimestampRu(t.deletedAt ?? null),
-        deletedBy: t.deletedBy || t.updatedBy || 'неизвестно',
+        deletedBy: t.deletedBy || t.updatedBy || 'невідомо',
       })),
       ...deletedContracts.map((c) => ({
         type: 'contracts' as const,
@@ -165,7 +165,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
         label: [c.title, c.number && `№ ${c.number}`].filter(Boolean).join(' '),
         deletedAtMs: toMillis(c.deletedAt) ?? 0,
         deletedAtLabel: formatTimestampRu(c.deletedAt ?? null),
-        deletedBy: c.deletedBy || c.updatedBy || 'неизвестно',
+        deletedBy: c.deletedBy || c.updatedBy || 'невідомо',
       })),
     ];
     return list.sort((a, b) => b.deletedAtMs - a.deletedAtMs);
@@ -197,7 +197,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
         await onRestoreGroup({ singleType: 'clauses', singleId: entry.clauses[0].id });
       }
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Ошибка при восстановлении из корзины');
+      setErrorMsg(err?.message || 'Помилка під час відновлення з кошика');
     } finally {
       setBusyKey(null);
     }
@@ -210,7 +210,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
     try {
       await onRestoreDocument(entry.type, entry.item.id);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Ошибка при восстановлении из корзины');
+      setErrorMsg(err?.message || 'Помилка під час відновлення з кошика');
     } finally {
       setBusyKey(null);
     }
@@ -225,7 +225,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
     try {
       await onPurgeItem(collectionName, item);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Не удалось удалить навсегда');
+      setErrorMsg(err?.message || 'Не вдалося видалити назавжди');
     } finally {
       setBusyKey(null);
     }
@@ -237,7 +237,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
     try {
       await onPurgeAllExpired();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Ошибка при очистке корзины');
+      setErrorMsg(err?.message || 'Помилка під час очищення кошика');
     } finally {
       setBusyKey(null);
     }
@@ -254,10 +254,10 @@ export const TrashModal: React.FC<TrashModalProps> = ({
             </div>
             <div>
               <h2 className="text-[15px] font-bold text-[#111827]">
-                Корзина ({totalInTrash})
+                Кошик ({totalInTrash})
               </h2>
               <p className="text-[12px] text-slate-500">
-                Удалённые папки, пункты, шаблоны и договоры хранятся {PURGE_RETENTION_DAYS} дней и могут быть восстановлены
+                Видалені папки, пункти, шаблони та договори зберігаються {PURGE_RETENTION_DAYS} днів і можуть бути відновлені
               </p>
             </div>
           </div>
@@ -275,8 +275,8 @@ export const TrashModal: React.FC<TrashModalProps> = ({
           <div className="flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
-              Окончательное удаление разрешено правилами Firestore только через{' '}
-              <strong>{PURGE_RETENTION_DAYS} дней</strong> после помещения в корзину.
+              Остаточне видалення дозволено правилами Firestore лише через{' '}
+              <strong>{PURGE_RETENTION_DAYS} днів</strong> після переміщення в кошик.
             </span>
           </div>
           {expiredCount > 0 && (
@@ -291,7 +291,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
               ) : (
                 <Trash2 className="w-3.5 h-3.5" />
               )}
-              <span>Очистить старше 30 дней ({expiredCount})</span>
+              <span>Очистити старше 30 днів ({expiredCount})</span>
             </button>
           )}
         </div>
@@ -307,9 +307,9 @@ export const TrashModal: React.FC<TrashModalProps> = ({
           {entries.length === 0 && docEntries.length === 0 ? (
             <div className="py-14 text-center space-y-2 text-slate-500">
               <Trash2 className="w-10 h-10 mx-auto text-slate-300" />
-              <p className="text-sm font-semibold text-slate-600">Корзина пуста</p>
+              <p className="text-sm font-semibold text-slate-600">Кошик порожній</p>
               <p className="text-xs text-slate-400">
-                Удалённые пункты, папки, шаблоны и договоры появятся здесь и смогут быть восстановлены.
+                Видалені пункти, папки, шаблони та договори з’являться тут, і їх можна буде відновити.
               </p>
             </div>
           ) : (
@@ -332,22 +332,22 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-extrabold text-slate-800">
                           {entry.folders.length > 0 && entry.clauses.length > 0
-                            ? `Удаление папки (${entry.folders.length} пап., ${entry.clauses.length} п.)`
+                            ? `Видалення папки (${entry.folders.length} пап., ${entry.clauses.length} п.)`
                             : entry.folders.length > 0
-                              ? `Удалено папок: ${entry.folders.length}`
+                              ? `Видалено папок: ${entry.folders.length}`
                               : entry.clauses.length > 1
-                                ? `Удалено пунктов: ${entry.clauses.length}`
+                                ? `Видалено пунктів: ${entry.clauses.length}`
                                 : entry.clauses[0]?.name || entry.clauses[0]?.titleRu || 'Пункт'}
                         </span>
                         {entry.deleteGroup && totalCount > 1 && (
                           <span className="text-[10px] font-mono bg-slate-200/80 text-slate-600 px-1.5 py-0.5 rounded">
-                            группа: {entry.deleteGroup.slice(0, 8)}
+                            група: {entry.deleteGroup.slice(0, 8)}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-3 text-[11px] text-slate-500 flex-wrap">
                         <span>
-                          Удалил: <strong className="font-mono text-slate-700">{entry.deletedBy}</strong>
+                          Видалив: <strong className="font-mono text-slate-700">{entry.deletedBy}</strong>
                         </span>
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3" />
@@ -367,7 +367,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                       ) : (
                         <RotateCcw className="w-3.5 h-3.5" />
                       )}
-                      <span>{totalCount > 1 ? `Восстановить все (${totalCount})` : 'Восстановить'}</span>
+                      <span>{totalCount > 1 ? `Відновити все (${totalCount})` : 'Відновити'}</span>
                     </button>
                   </div>
 
@@ -403,9 +403,9 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                             {!canPurge && (
                               <span
                                 className="text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-[#E6EAF0]"
-                                title="Окончательное удаление станет доступно через 30 дней"
+                                title="Остаточне видалення стане доступним через 30 днів"
                               >
-                                ещё {daysLeft} дн.
+                                ще {daysLeft} дн.
                               </span>
                             )}
                             <button
@@ -419,8 +419,8 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                               }`}
                               title={
                                 canPurge
-                                  ? 'Удалить документ из Firestore навсегда'
-                                  : `Удаление навсегда заблокировано правилами на ${PURGE_RETENTION_DAYS} дней (осталось ${daysLeft} дн.)`
+                                  ? 'Видалити документ із Firestore назавжди'
+                                  : `Видалення назавжди заблоковано правилами на ${PURGE_RETENTION_DAYS} днів (залишилося ${daysLeft} дн.)`
                               }
                             >
                               {isPurging ? (
@@ -428,7 +428,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                               ) : (
                                 <Trash2 className="w-3 h-3" />
                               )}
-                              <span>Удалить навсегда</span>
+                              <span>Видалити назавжди</span>
                             </button>
                           </div>
                         </div>
@@ -443,7 +443,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
           {docEntries.length > 0 && (
             <div className="bg-white rounded-xl border border-[#E6EAF0] shadow-2xs overflow-hidden">
               <div className="px-4 py-2.5 bg-[#F7F9FC] border-b border-[#E6EAF0] text-xs font-extrabold text-slate-800">
-                Шаблоны и договоры ({docEntries.length})
+                Шаблони та договори ({docEntries.length})
               </div>
               <div className="divide-y divide-[#E6EAF0]">
                 {docEntries.map((entry) => {
@@ -465,12 +465,12 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                           )}
                           <span className="font-semibold text-slate-800 truncate">{entry.label}</span>
                           <span className="text-[10px] text-slate-400 shrink-0">
-                            {entry.type === 'templates' ? 'шаблон' : 'договор'}
+                            {entry.type === 'templates' ? ' шаблон' : 'договір'}
                           </span>
                         </div>
                         <div className="flex items-center gap-3 text-[11px] text-slate-500 flex-wrap">
                           <span>
-                            Удалил: <strong className="font-mono text-slate-700">{entry.deletedBy.replace(/^web:/, '')}</strong>
+                            Видалив: <strong className="font-mono text-slate-700">{entry.deletedBy.replace(/^web:/, '')}</strong>
                           </span>
                           <span className="flex items-center gap-1">
                             <Clock className="w-3 h-3" />
@@ -488,15 +488,15 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                             className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                           >
                             {isRestoring ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
-                            <span>Восстановить</span>
+                            <span>Відновити</span>
                           </button>
                         )}
                         {!canPurge && (
                           <span
                             className="text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded border border-[#E6EAF0]"
-                            title="Окончательное удаление станет доступно через 30 дней"
+                            title="Остаточне видалення стане доступним через 30 днів"
                           >
-                            ещё {daysLeft} дн.
+                            ще {daysLeft} дн.
                           </span>
                         )}
                         <button
@@ -510,12 +510,12 @@ export const TrashModal: React.FC<TrashModalProps> = ({
                           }`}
                           title={
                             canPurge
-                              ? 'Удалить документ из Firestore навсегда'
-                              : `Удаление навсегда заблокировано правилами на ${PURGE_RETENTION_DAYS} дней (осталось ${daysLeft} дн.)`
+                              ? 'Видалити документ із Firestore назавжди'
+                              : `Видалення назавжди заблоковано правилами на ${PURGE_RETENTION_DAYS} днів (залишилося ${daysLeft} дн.)`
                           }
                         >
                           {isPurging ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3 h-3" />}
-                          <span>Удалить навсегда</span>
+                          <span>Видалити назавжди</span>
                         </button>
                       </div>
                     </div>
@@ -533,7 +533,7 @@ export const TrashModal: React.FC<TrashModalProps> = ({
             onClick={onClose}
             className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer"
           >
-            Закрыть
+            Закрити
           </button>
         </div>
       </div>

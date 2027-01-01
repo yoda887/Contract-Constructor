@@ -71,18 +71,18 @@ export const InsertPositionMenu: React.FC<InsertPositionMenuProps> = ({
             <>
               <div className={`${c.header} ${c.selectedTint} rounded-lg border border-[#BFDBFE] mb-1`}>
                 <div className="text-[11px] font-semibold text-[#1D4ED8] truncate">
-                  {selectedClauseNumber ? `Выделен пункт № ${selectedClauseNumber}` : 'Выделен пункт'}
+                  {selectedClauseNumber ? `Виділено пункт № ${selectedClauseNumber}` : 'Виділено пункт'}
                 </div>
               </div>
 
               <button type="button" onClick={choose('above', selectedClauseId)} className={c.relative}>
                 <ArrowUp className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-                <span>Выше пункта № {selectedClauseNumber || ''}</span>
+                <span>Вище пункту № {selectedClauseNumber || ''}</span>
               </button>
 
               <button type="button" onClick={choose('below', selectedClauseId)} className={c.relative}>
                 <ArrowDown className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-                <span>Ниже пункта № {selectedClauseNumber || ''}</span>
+                <span>Нижче пункту № {selectedClauseNumber || ''}</span>
               </button>
 
               <div className="h-px bg-[#E6EAF0] my-1" />
@@ -90,19 +90,19 @@ export const InsertPositionMenu: React.FC<InsertPositionMenuProps> = ({
           ) : (
             <div className={`${c.header} bg-[#F7F9FC] rounded-lg border border-[#E6EAF0] mb-1`}>
               <div className="text-[11px] font-semibold text-slate-600 truncate">
-                Выберите позицию в договоре
+                Виберіть місце в договорі
               </div>
             </div>
           )}
 
           <button type="button" onClick={choose('start')} className={c.edge}>
             <ArrowUpToLine className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-            <span>В начало договора</span>
+            <span>На початок договору</span>
           </button>
 
           <button type="button" onClick={choose('end')} className={c.edge}>
             <ArrowDownToLine className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-            <span>В конец договора</span>
+            <span>У кінець договору</span>
           </button>
         </motion.div>
       )}

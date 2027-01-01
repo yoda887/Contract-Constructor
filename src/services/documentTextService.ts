@@ -1,3 +1,4 @@
+import { hasRequisitesClause } from '../utils/requisites';
 import { ContractDocument } from '../types';
 import { resolveDocumentText } from '../utils/variableResolver';
 import { getHierarchicalNumber, getClauseTitle, formatContentWithSubnumbers } from '../utils/numbering';
@@ -19,7 +20,7 @@ export function exportDocumentToJson(doc: ContractDocument) {
 export function generateFullText(doc: ContractDocument): string {
   let text = `${doc.title}\n`;
   text += `${doc.city}                                              ${doc.date}\n\n`;
-  text += `${doc.partyA.name} (${doc.partyA.role}), в лице ${doc.partyA.directorGenitive || doc.partyA.director}, с одной стороны, и ${doc.partyB.name} (${doc.partyB.role}), в лице ${doc.partyB.directorGenitive || doc.partyB.director}, с другой стороны, заключили настоящий Договор о нижеследующем:\n\n`;
+  text += `${doc.partyA.name} (${doc.partyA.role}), в особі ${doc.partyA.directorGenitive || doc.partyA.director}, з однієї сторони, та ${doc.partyB.name} (${doc.partyB.role}), в особі ${doc.partyB.directorGenitive || doc.partyB.director}, з іншої сторони, уклали цей Договір про таке:\n\n`;
 
   doc.clauses.forEach((clause, idx) => {
     const rawNum = getHierarchicalNumber(doc.clauses, idx, doc.includeTitleInClause);
@@ -37,18 +38,10 @@ export function generateFullText(doc: ContractDocument): string {
     }
   });
 
-  const hasCustomRequisitesClause = doc.clauses.some(c => 
-    c.isMultiColumn || 
-    (c.columnsCount !== undefined && c.columnsCount > 1) ||
-    c.contentRu?.includes('===') ||
-    c.contentRu?.includes('|||') ||
-    (c.category === 'Реквизиты' || (c.titleRu && (c.titleRu.toLowerCase().includes('реквизит') || c.titleRu.toLowerCase().includes('подпис'))))
-  );
-
-  if (!hasCustomRequisitesClause) {
-    text += `РЕКВИЗИТЫ И ПОДПИСИ СТОРОН:\n\n`;
-    text += `${doc.partyA.role.toUpperCase()}:\n${doc.partyA.name}\nКод ЕГРПОУ: ${doc.partyA.code}\nАдрес: ${doc.partyA.address}\nДиректор: ${doc.partyA.director}\n\n`;
-    text += `${doc.partyB.role.toUpperCase()}:\n${doc.partyB.name}\nКод ЕГРПОУ: ${doc.partyB.code}\nАдрес: ${doc.partyB.address}\nДиректор: ${doc.partyB.director}\n`;
+  if (!hasRequisitesClause(doc)) {
+    text += `РЕКВІЗИТИ ТА ПІДПИСИ СТОРІН:\n\n`;
+    text += `${doc.partyA.role.toUpperCase()}:\n${doc.partyA.name}\nКод ЄДРПОУ: ${doc.partyA.code}\nАдреса: ${doc.partyA.address}\nДиректор: ${doc.partyA.director}\n\n`;
+    text += `${doc.partyB.role.toUpperCase()}:\n${doc.partyB.name}\nКод ЄДРПОУ: ${doc.partyB.code}\nАдреса: ${doc.partyB.address}\nДиректор: ${doc.partyB.director}\n`;
   }
 
   return text;

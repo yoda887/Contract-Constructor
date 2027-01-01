@@ -2,11 +2,11 @@ import type { ContractDocument } from '../types';
 import { extractAllVariablesFromDocument } from './variableResolver';
 
 export const CONTRACT_STEPS = [
-  'Общая информация',
-  'Стороны договора',
-  'Вопросы анкеты',
-  'Поля и переменные',
-  'Проверка и создание',
+  'Загальна інформація',
+  'Сторони договору',
+  'Питання анкети',
+  'Поля і змінні',
+  'Перевірка і створення',
 ] as const;
 
 /** Index of the preview, the last step. */

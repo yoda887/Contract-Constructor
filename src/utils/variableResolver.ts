@@ -62,7 +62,7 @@ export function resolveClauseReference(
       found: false,
       displayText: `[п. ? (${raw})]`,
       plainText: `[п. ? (${raw})]`,
-      tooltip: `Ссылка на пункт «${raw}» не найдена в договоре`
+      tooltip: `Посилання на пункт «${raw}» не знайдено в договорі`
     };
   }
 
@@ -147,9 +147,9 @@ export function resolveClauseReference(
   if (!matchedClause || targetIdx === -1) {
     return {
       found: false,
-      displayText: `[п. ? (ссылка не найдена)]`,
+      displayText: `[п. ? (посилання не знайдено)]`,
       plainText: `[п. ?]`,
-      tooltip: `Пункт с идентификатором «${cleanTarget}» удален или не найден в структуре договора`
+      tooltip: `Пункт з ідентифікатором «${cleanTarget}» видалено або не знайдено в структурі договору`
     };
   }
 
@@ -164,9 +164,9 @@ export function resolveClauseReference(
       found: false,
       clause: matchedClause,
       title: clauseTitle,
-      displayText: `[п. ? (${clauseTitle} - отключен)]`,
+      displayText: `[п. ? (${clauseTitle} - вимкнено)]`,
       plainText: `[п. ? (${clauseTitle})]`,
-      tooltip: `Пункт «${clauseTitle}» отключен условиями договора`
+      tooltip: `Пункт «${clauseTitle}» вимкнено умовами договору`
     };
   }
 
@@ -191,7 +191,7 @@ export function resolveClauseReference(
         title: matchedSub.previewText,
         displayText: `п. ${matchedSub.number}`,
         plainText: `п. ${matchedSub.number}`,
-        tooltip: `Ссылка на п. ${matchedSub.number} (${matchedSub.previewText})`
+        tooltip: `Посилання на п. ${matchedSub.number} (${matchedSub.previewText})`
       };
     } else {
       // Fallback calculation for simple numeric sub-anchors (e.g. #2 -> 4.2)
@@ -212,7 +212,7 @@ export function resolveClauseReference(
         title: clauseTitle,
         displayText: `п. ${subNum}`,
         plainText: `п. ${subNum}`,
-        tooltip: `Ссылка на подпункт ${subNum} пункта «${clauseTitle}»`
+        tooltip: `Посилання на підпункт ${subNum} пункту «${clauseTitle}»`
       };
     }
   }
@@ -225,7 +225,7 @@ export function resolveClauseReference(
       title: clauseTitle,
       displayText: `п. ${rawNum}`,
       plainText: `п. ${rawNum}`,
-      tooltip: `Ссылка на ${rawNum}. ${clauseTitle || matchedClause.name || ''}`.trim()
+      tooltip: `Посилання на ${rawNum}. ${clauseTitle || matchedClause.name || ''}`.trim()
     };
   } else if (clauseTitle) {
     return {
@@ -234,7 +234,7 @@ export function resolveClauseReference(
       title: clauseTitle,
       displayText: `«${clauseTitle}»`,
       plainText: `«${clauseTitle}»`,
-      tooltip: `Ссылка на раздел «${clauseTitle}»`
+      tooltip: `Посилання на розділ «${clauseTitle}»`
     };
   } else {
     return {
@@ -242,7 +242,7 @@ export function resolveClauseReference(
       clause: matchedClause,
       displayText: `п. ${expandedIdx + 1}`,
       plainText: `п. ${expandedIdx + 1}`,
-      tooltip: `Ссылка на пункт #${expandedIdx + 1}`
+      tooltip: `Посилання на пункт #${expandedIdx + 1}`
     };
   }
 }
@@ -257,7 +257,7 @@ export interface VariableDescriptor {
 }
 
 /**
- * List of common Russian party role terms/keywords used in contract drafting.
+ * List of common Ukrainian and Russian party role terms/keywords used in contract drafting.
  */
 const KNOWN_PARTY_ROLE_KEYWORDS = [
   'сторона а', 'сторона б', 'сторона 1', 'сторона 2', 'сторонаa', 'сторонаb', 'стороны', 'сторона',
@@ -268,7 +268,15 @@ const KNOWN_PARTY_ROLE_KEYWORDS = [
   'субподрядчик', 'поверенный', 'доверитель', 'гарант', 'бенефициар', 'цессионарий',
   'цедент', 'хранитель', 'поклажедатель', 'перевозчик', 'грузоотправитель',
   'грузополучатель', 'туроператор', 'турагент', 'субарендатор', 'субарендодатель',
-  'работодатель', 'работник', 'сотрудник'
+  'работодатель', 'работник', 'сотрудник',
+  'сторони', 'постачальник', 'покупець', 'замовник', 'підрядник', 'виконавець',
+  'орендар', 'орендодавець', 'продавець', 'клієнт', 'ліцензіар', 'ліцензіат',
+  'комісіонер', 'комітент', 'заставодавець', 'заставодержатель',
+  'позичальник', 'позикодавець', 'страхувальник', 'страховик', 'учасник',
+  'субпідрядник', 'повірений', 'довіритель', 'бенефіціар', 'цесіонарій',
+  'зберігач', 'поклажодавець', 'перевізник', 'вантажовідправник',
+  'вантажоодержувач', 'суборендар', 'суборендодавець',
+  'роботодавець', 'працівник', 'співробітник'
 ];
 
 /**
@@ -331,13 +339,25 @@ const stripRussianEnding = (str: string): string => {
 };
 
 /**
+ * All stems a word may have. A single rule is not enough: "-ом" is an ending in "Постачальником"
+ * but belongs to the word in "Об'єм", and "-ець" loses its vowel ("Покупець" → "Покупця").
+ */
+const possibleStems = (word: string): string[] => {
+  const cleaned = word.toLowerCase().trim();
+  const stems = [stripRussianEnding(cleaned)];
+  const other = cleaned.replace(/(ові|еві|єві|ом|ем|єм|ам|ям|ів|їв|і|ї|є)$/, '');
+  if (other !== cleaned && other.length >= 3) stems.push(other);
+  if (/.{2}ець$/.test(cleaned)) stems.push(cleaned.replace(/ець$/, 'ц'));
+  return stems;
+};
+
+/**
  * Compares two words ignoring Russian/Ukrainian case declension.
  */
 export const stemsMatch = (a: string, b: string): boolean => {
   if (!a || !b) return false;
-  const stemA = stripRussianEnding(a);
-  const stemB = stripRussianEnding(b);
-  return stemA === stemB;
+  const stemsB = possibleStems(b);
+  return possibleStems(a).some((stem) => stemsB.includes(stem));
 };
 
 /**
@@ -500,6 +520,12 @@ export function evaluateInlineConditions(
   return resultText;
 }
 
+/** Marker line of a list → the word put before its last item. */
+const LIST_CONJUNCTIONS: Record<string, string> = {
+  '* AND': 'та', '* І': 'та', '* ТА': 'та', '* OR': 'або', '* АБО': 'або',
+  '* И': 'і', '* ИЛИ': 'или',
+};
+
 /**
  * Formats lists marked with * and supports Clause9 * AND / * OR conjunction triggers
  */
@@ -513,9 +539,8 @@ export function formatListsWithAndOr(text: string): string {
     const line = lines[i];
     const trimmedLine = line.trim();
     
-    if (trimmedLine === '* AND' || trimmedLine === '* OR' || trimmedLine === '* И' || trimmedLine === '* ИЛИ') {
-      const isAnd = trimmedLine === '* AND' || trimmedLine === '* И';
-      const conjunction = isAnd ? 'и ' : 'или ';
+    const conjunction = LIST_CONJUNCTIONS[trimmedLine];
+    if (conjunction) {
       
       const items: string[] = [];
       i++; // skip marker
@@ -537,8 +562,8 @@ export function formatListsWithAndOr(text: string): string {
           let formattedText = items[j];
           
           if (j === items.length - 1 && items.length > 1) {
-            if (!formattedText.toLowerCase().startsWith('и ') && !formattedText.toLowerCase().startsWith('или ')) {
-              formattedText = conjunction + formattedText;
+            if (!/^(та|і|й|або|и|или)\s/i.test(formattedText)) {
+              formattedText = `${conjunction} ${formattedText}`;
             }
             if (!formattedText.endsWith('.')) {
               formattedText = formattedText + '.';
@@ -601,7 +626,8 @@ export function resolveDocumentText(text: string, doc: ContractDocument): string
  */
 export function alignPartyVariablesWithPreamble(doc: ContractDocument): Record<string, string> {
   const nextVars: Record<string, string> = { ...doc.customVariables };
-  for (const name of ['Сторона А', 'Сторона Б', 'Номер договора', 'Дата договора', 'Город']) {
+  const oldNames = ['Номер договора', 'Дата договора', 'Город'].filter((name) => name in nextVars);
+  for (const name of ['Сторона А', 'Сторона Б', 'Номер договору', 'Дата договору', 'Місто', ...oldNames]) {
     const field = findContractField(name);
     const value = field ? readContractField(doc, field) : undefined;
     if (value) nextVars[name] = value;
@@ -774,7 +800,7 @@ export function getExpandedRenderedClauses(
       
       // If list is still empty, output at least one placeholder so the clause is editable
       if (valuesList.length === 0) {
-        valuesList = ['[Укажите участника]'];
+        valuesList = ['[Вкажіть учасника]'];
       }
       
       valuesList.forEach((val, idx) => {
