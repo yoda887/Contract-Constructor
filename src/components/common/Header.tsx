@@ -18,6 +18,7 @@ import {
   Layers,
   Copy,
   Printer,
+  ShieldCheck,
 } from 'lucide-react';
 import type { ContractSaveStatus } from '../../hooks/useContractManager';
 import { ContractDocument } from '../../types';
@@ -36,6 +37,7 @@ interface HeaderProps {
   onDownloadDocx?: () => void;
   onCopyText?: () => void;
   onPrint?: () => void;
+  onRunAudit?: () => void;
   onOpenSettings?: () => void;
   onOpenVariables?: () => void;
   userEmail?: string | null;
@@ -109,6 +111,7 @@ export const Header: React.FC<HeaderProps> = ({
   onDownloadDocx,
   onCopyText,
   onPrint,
+  onRunAudit,
   onOpenSettings,
   onOpenVariables,
   userEmail,
@@ -174,9 +177,10 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onSaveTemplate}
+              title="Записать пункты, вопросы и значения полей этого договора в его шаблон"
               className="h-9 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             >
-              Сохранить
+              Сохранить в шаблон
             </button>
           )}
 
@@ -230,6 +234,16 @@ export const Header: React.FC<HeaderProps> = ({
                     >
                       <FileDown className="w-4 h-4 text-slate-400" />
                       <span>Скачать DOCX</span>
+                    </button>
+                  )}
+                  {onRunAudit && (
+                    <button
+                      type="button"
+                      onClick={() => { setMenuOpen(false); onRunAudit(); }}
+                      className="w-full px-3.5 py-2 text-left text-slate-700 hover:bg-[#F5F8FF] hover:text-[#1D4ED8] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <ShieldCheck className="w-4 h-4 text-slate-400" />
+                      <span>Аудит договора</span>
                     </button>
                   )}
                   {onCopyText && (

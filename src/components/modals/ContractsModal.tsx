@@ -9,9 +9,9 @@ interface ContractsModalProps {
   contracts: ContractSummary[];
   currentContractId: string;
   canWrite: boolean;
-  onOpenContract: (id: string) => void | Promise<void>;
-  onNewContract: () => void | Promise<void>;
-  onDeleteContract: (id: string) => void | Promise<void>;
+  onOpenContract: (id: string) => void | Promise<unknown>;
+  onNewContract: () => void | Promise<unknown>;
+  onDeleteContract: (id: string) => void | Promise<unknown>;
   trashCount?: number;
   onOpenTrash?: () => void;
 }

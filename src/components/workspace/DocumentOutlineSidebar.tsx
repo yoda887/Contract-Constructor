@@ -12,6 +12,8 @@ interface DocumentOutlineSidebarProps {
   onRemoveClause?: (clauseId: string) => void;
   onAddClause?: () => void;
   showCheckmarks?: boolean;
+  /** Show clauses whose condition is not met. Must match the paper next to it, or the numbers differ. */
+  includeDisabled?: boolean;
   className?: string;
 }
 
@@ -23,9 +25,10 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
   onRemoveClause,
   onAddClause,
   showCheckmarks = false,
+  includeDisabled = true,
   className = '',
 }) => {
-  const expandedItems = getExpandedRenderedClauses(document, { includeDisabled: true });
+  const expandedItems = getExpandedRenderedClauses(document, { includeDisabled });
   const clausesForNumbering = expandedItems.map((item) => item.clause);
 
   const handleClick = (clause: Clause) => {

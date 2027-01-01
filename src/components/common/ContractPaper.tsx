@@ -234,7 +234,8 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                       layout: { type: 'spring', stiffness: 500, damping: 42 }
                     }}
                     draggable={!readOnly}
-                    onDragStart={(e) => handleDragStart(e, idx)}
+                    // motion passes the native drag event through when `draggable` is set, but types it as a pan gesture
+                    onDragStart={(e) => handleDragStart(e as unknown as React.DragEvent, idx)}
                     onDragOver={(e) => handleDragOver(e, idx)}
                     onDrop={(e) => handleDrop(e, idx)}
                     onDragEnd={handleDragEnd}

@@ -2144,6 +2144,7 @@ export function subscribeToContracts(
           date: d.date || '',
           partyAName: d.partyA?.name || '',
           partyBName: d.partyB?.name || '',
+          clauseCount: d.clauses?.length ?? 0,
           // Pending local writes have updatedAt === null until the server acks; treat as "now".
           updatedAtMs: d.updatedAt ? toMillis(d.updatedAt) : Date.now(),
           updatedBy: d.updatedBy || '',

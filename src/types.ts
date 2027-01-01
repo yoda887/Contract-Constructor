@@ -161,6 +161,7 @@ export interface ContractSummary {
   date: string;
   partyAName: string;
   partyBName: string;
+  clauseCount: number;
   updatedAtMs: number | null;
   updatedBy: string;
   rev: number;
