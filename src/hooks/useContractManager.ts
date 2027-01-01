@@ -162,7 +162,35 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
    */
   const handleApplyTemplate = async (tpl: SampleTemplate): Promise<boolean> => {
     if (!(await persistence.flushBeforeSwitch())) return false;
+    setDocument(createBlankDocument()); // the previous contract's parties must not carry over
     startContractFromTemplate(tpl);
+    return true;
+  };
+
+  /**
+   * Opens imported clauses as a NEW contract; the open one is saved first and stays as it is.
+   * The new contract has no template: "save to template" must not overwrite an unrelated one.
+   */
+  const handleImportContract = async (
+    importedClauses: Clause[],
+    title: string,
+    customVariables: Record<string, string>,
+    roles: { partyA: string; partyB: string }
+  ): Promise<boolean> => {
+    if (!(await persistence.flushBeforeSwitch())) return false;
+    const blank = createBlankDocument();
+    setDocument({
+      ...blank,
+      title: title || blank.title,
+      partyA: { ...blank.partyA, role: roles.partyA || blank.partyA.role },
+      partyB: { ...blank.partyB, role: roles.partyB || blank.partyB.role },
+      clauses: importedClauses,
+      customVariables,
+    });
+    setSelectedTemplateId('');
+    setQaAnswers({});
+    setQaStepIndex(0);
+    markFreshContract({ save: true });
     return true;
   };
 
@@ -611,6 +639,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     setShowAuditModal,
     auditResult,
     handleApplyTemplate,
+    handleImportContract,
     handleQaAnswerChange,
     handleVariableChange,
     handleAddClauseToDocument,

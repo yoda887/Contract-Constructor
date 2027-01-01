@@ -69,13 +69,15 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
 
   /**
    * Marks the editor content as a brand-new, not yet saved contract
-   * (after applying a template). Nothing is written until the user edits something.
+   * (after applying a template). Nothing is written until the user edits something,
+   * unless `save` is set: the content itself is the user's work (e.g. an imported file).
    */
-  const markFreshContract = () => {
+  const markFreshContract = ({ save = false } = {}) => {
     setLastSavedAt(null);
     baseRevRef.current = 0;
     setContractConflict(null);
-    baselinePendingRef.current = true;
+    baselinePendingRef.current = !save;
+    if (save) lastSavedJsonRef.current = null;
   };
 
   /** Puts a contract loaded from Firestore into the editor without triggering a save. */

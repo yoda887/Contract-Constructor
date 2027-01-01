@@ -50,7 +50,7 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pb-3 space-y-0.5">
         {expandedItems.length === 0 ? (
           <div className="px-2.5 py-6 text-center text-[12px] text-slate-400">
-            Добавьте пункты из библиотеки справа
+            Добавьте пункты из библиотеки
           </div>
         ) : (
           expandedItems.map((item, idx) => {
@@ -108,7 +108,7 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
       {onAddClause && (
         <div className="p-3 border-t border-[#F1F5F9] shrink-0">
           <CreateClauseButton
-            label="Добавить раздел"
+            label="Добавить пункт"
             hasClauses={document.clauses.length > 0}
             selectedClauseId={selectedClauseId}
             selectedClauseNumber={document.clauses.findIndex((c) => c.id === selectedClauseId) + 1 || null}

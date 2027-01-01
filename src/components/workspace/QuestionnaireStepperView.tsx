@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Check, Layers, ClipboardCheck, RefreshCw, AlertTriangle, Sparkles } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { RefreshCw, AlertTriangle } from 'lucide-react';
 import { ContractDocument, QuestionnaireAnswer } from '../../types';
 import {
   extractAllVariablesFromDocument,
@@ -7,6 +7,8 @@ import {
 } from '../../utils/variableResolver';
 import { extractClauseVariablesFromClause, isQuestionFieldMissing, normalizeVariableRef } from '../../utils/clauseFields';
 import { PartyForm } from '../common/PartyForm';
+import { ContractStepper } from './ContractStepper';
+import { PREVIEW_STEP } from '../../utils/contractSteps';
 import { emitVariableHover, variableHoverKey } from '../../utils/variableHover';
 
 interface QuestionnaireStepperViewProps {
@@ -15,19 +17,11 @@ interface QuestionnaireStepperViewProps {
   qaAnswers: Record<string, any>;
   onAnswerChange: (questionId: string, val: any) => void;
   onUpdateDocument: React.Dispatch<React.SetStateAction<ContractDocument>>;
-  onAutoFillAI: () => void;
-  onSwitchToConstructor: () => void;
-  onGoToPreview: () => void;
+  step: number;
+  /** The last step is the preview. */
+  onGoToStep: (step: number) => void;
   showToast?: (msg: string) => void;
 }
-
-const STEPS = [
-  { id: 0, label: 'Общая информация' },
-  { id: 1, label: 'Стороны договора' },
-  { id: 2, label: 'Вопросы анкеты' },
-  { id: 3, label: 'Поля и переменные' },
-  { id: 4, label: 'Проверка и создание' },
-] as const;
 
 export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> = ({
   document,
@@ -35,12 +29,10 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
   qaAnswers,
   onAnswerChange,
   onUpdateDocument,
-  onAutoFillAI,
-  onSwitchToConstructor,
-  onGoToPreview,
+  step,
+  onGoToStep,
   showToast,
 }) => {
-  const [step, setStep] = useState<number>(1);
   const cleanKey = variableHoverKey;
 
   const documentTextFields = useMemo(() => {
@@ -79,18 +71,6 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
     }));
   };
 
-  const handleNext = () => {
-    if (step >= 3) {
-      onGoToPreview();
-      return;
-    }
-    setStep((s) => s + 1);
-  };
-
-  const handleBack = () => {
-    if (step > 0) setStep((s) => s - 1);
-  };
-
   const stepHint = (() => {
     switch (step) {
       case 0:
@@ -106,76 +86,15 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-[#F7F9FC] overflow-hidden font-ui-sans">
-      {/* Horizontal numbered stepper (Screen 3 reference) */}
-      <div className="bg-white border-b border-[#E6EAF0] px-6 py-3.5 shrink-0 overflow-x-auto">
-        <div className="max-w-[1160px] mx-auto flex items-center justify-between gap-2 min-w-[680px]">
-          {STEPS.map((item, idx) => {
-            const isCompleted = item.id < step;
-            const isActive = item.id === step;
-            return (
-              <React.Fragment key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (item.id === 4) onGoToPreview();
-                    else setStep(item.id);
-                  }}
-                  className="flex items-center gap-2 shrink-0 cursor-pointer group"
-                >
-                  <span
-                    className={`w-6 h-6 rounded-full text-[12px] font-bold flex items-center justify-center transition-colors ${
-                      isCompleted
-                        ? 'bg-[#EEF4FF] text-[#2563EB]'
-                        : isActive
-                          ? 'bg-[#2563EB] text-white'
-                          : 'bg-[#F1F5F9] text-slate-500 group-hover:bg-[#E2E8F0]'
-                    }`}
-                  >
-                    {isCompleted ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : item.id + 1}
-                  </span>
-                  <span
-                    className={`text-[12.5px] whitespace-nowrap transition-colors ${
-                      isActive
-                        ? 'font-bold text-[#111827]'
-                        : isCompleted
-                          ? 'font-medium text-slate-700'
-                          : 'font-medium text-slate-400 group-hover:text-slate-600'
-                    }`}
-                  >
-                    {item.label}
-                  </span>
-                </button>
-                {idx < STEPS.length - 1 && (
-                  <div className={`flex-1 h-px min-w-[20px] ${item.id < step ? 'bg-[#93C5FD]' : 'bg-[#E6EAF0]'}`} />
-                )}
-              </React.Fragment>
-            );
-          })}
+      <div className="bg-white border-b border-[#E6EAF0] px-4 sm:px-6 py-3 shrink-0">
+        <div className="max-w-[1000px] mx-auto">
+          <ContractStepper document={document} qaAnswers={qaAnswers} activeStep={step} onGoToStep={onGoToStep} />
         </div>
       </div>
 
-      {/* Main 3-column body */}
+      {/* Form + hint */}
       <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 py-6">
-        <div className="max-w-[1180px] mx-auto grid grid-cols-1 lg:grid-cols-[200px_minmax(0,1fr)_250px] gap-6 items-start">
-          {/* Left mini mode rail */}
-          <div className="hidden lg:flex flex-col gap-1 pt-1">
-            <button
-              type="button"
-              onClick={onSwitchToConstructor}
-              className="h-9 px-3 rounded-lg flex items-center gap-2 text-[13px] font-medium text-slate-600 hover:bg-white hover:text-[#111827] transition-colors cursor-pointer"
-            >
-              <Layers className="w-4 h-4 shrink-0" />
-              <span>Режим конструктора</span>
-            </button>
-            <button
-              type="button"
-              className="h-9 px-3 rounded-lg flex items-center gap-2 text-[13px] font-semibold bg-[#EEF4FF] text-[#2563EB] cursor-default"
-            >
-              <ClipboardCheck className="w-4 h-4 shrink-0" />
-              <span>Режим анкетирования</span>
-            </button>
-          </div>
-
+        <div className="max-w-[1000px] mx-auto grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_250px] gap-6 items-start">
           {/* Center white form card */}
           <div className="bg-white border border-[#E6EAF0] rounded-xl shadow-[0_1px_3px_rgba(15,23,42,0.03)] overflow-hidden">
             <div className="px-6 sm:px-8 py-6 space-y-5">
@@ -311,16 +230,6 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                         Настройте условия и ключевые параметры договора
                       </p>
                     </div>
-                    {questionnaire.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={onAutoFillAI}
-                        className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer shrink-0 pt-1"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Заполнить примерами</span>
-                      </button>
-                    )}
                   </div>
 
                   {questionnaire.length === 0 ? (
@@ -358,7 +267,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                                 type="number"
                                 step="any"
                                 value={qaAnswers[q.id] ?? ''}
-                                onChange={(e) => onAnswerChange(q.id, parseFloat(e.target.value) || 0)}
+                                onChange={(e) => onAnswerChange(q.id, e.target.value === '' ? '' : Number(e.target.value))}
                                 className="w-full h-10 bg-white border border-[#D5DCE6] rounded-lg px-3.5 text-[13.5px] font-mono tabular-nums text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12"
                               />
                             )}
@@ -468,7 +377,7 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
             <div className="px-6 sm:px-8 py-4 bg-[#FAFBFD] border-t border-[#E6EAF0] flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={handleBack}
+                onClick={() => onGoToStep(step - 1)}
                 disabled={step === 0}
                 className="h-10 px-6 bg-white hover:bg-[#F8FAFC] disabled:opacity-40 text-slate-700 border border-[#D5DCE6] rounded-lg text-[13.5px] font-semibold transition-colors cursor-pointer"
               >
@@ -477,30 +386,19 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
 
               <button
                 type="button"
-                onClick={handleNext}
+                onClick={() => onGoToStep(step + 1)}
                 className="h-10 px-7 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[13.5px] font-semibold shadow-2xs transition-colors cursor-pointer"
               >
-                {step >= 3 ? 'Перейти к предпросмотру' : 'Далее'}
+                {step + 1 === PREVIEW_STEP ? 'Перейти к предпросмотру' : 'Далее'}
               </button>
             </div>
           </div>
 
           {/* Right contextual hint card */}
-          <aside className="bg-white border border-[#E6EAF0] rounded-xl p-5 space-y-4">
+          <aside className="bg-white border border-[#E6EAF0] rounded-xl p-5">
             <div className="space-y-1.5">
               <h3 className="text-[13px] font-bold text-[#111827]">Подсказка</h3>
               <p className="text-[12.5px] text-slate-500 leading-relaxed">{stepHint}</p>
-            </div>
-
-            <div className="pt-3 border-t border-[#F1F5F9] space-y-1.5">
-              <h4 className="text-[12.5px] font-bold text-[#111827]">Готовы проверить текст?</h4>
-              <button
-                type="button"
-                onClick={onGoToPreview}
-                className="text-[12.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
-              >
-                Открыть предпросмотр договора
-              </button>
             </div>
           </aside>
         </div>

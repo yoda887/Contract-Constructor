@@ -17,15 +17,13 @@ interface DocxImportModalProps {
   onClose: () => void;
   onSaveAsTemplate: (template: SampleTemplate, clauses: Clause[]) => void;
   onApplyToDocument: (clauses: Clause[], title: string, customVars: Record<string, string>, roles: { partyA: string; partyB: string }) => void;
-  showToast?: (msg: string) => void;
 }
 
 export const DocxImportModal: React.FC<DocxImportModalProps> = ({
   isOpen,
   onClose,
   onSaveAsTemplate,
-  onApplyToDocument,
-  showToast
+  onApplyToDocument
 }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,9 +111,6 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
     const { template, clauses } = convertImportResultToTemplate(modifiedResult, templateName, category);
     onSaveAsTemplate(template, clauses);
-    if (showToast) {
-      showToast(`Шаблон «${template.name}» успешно создан (${clauses.length} клауз)`);
-    }
     handleReset();
     onClose();
   };
@@ -139,9 +134,6 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
       partyB: partyBRole
     });
 
-    if (showToast) {
-      showToast(`Договор «${templateName}» загружен в редактор (${clauses.length} пунктов)`);
-    }
     handleReset();
     onClose();
   };

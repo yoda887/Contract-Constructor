@@ -25,8 +25,8 @@ import { parseQuery, matchesQuery, clauseHaystack, highlightRegex, SearchScope }
 interface ClauseLibraryProps {
   clauses: Clause[];
   folders: FolderNode[];
-  trashCount?: number;
-  documentClauseIds: string[];
+  /** Only needed together with onToggleAddClause. */
+  documentClauseIds?: string[];
   selectedCategory: string;
   onSelectCategory: (cat: string) => void;
   selectedFolderId: string | null;
@@ -39,14 +39,14 @@ interface ClauseLibraryProps {
   onToggleOnlyFavorites: () => void;
   selectedClause?: Clause | null;
   selectedClauseNumber?: number | null;
-  onToggleAddClause: (clause: Clause, position?: 'above' | 'below' | 'start' | 'end', relativeToClauseId?: string) => void;
+  /** Inserts into the open contract; without it the library is only managed. */
+  onToggleAddClause?: (clause: Clause, position?: 'above' | 'below' | 'start' | 'end', relativeToClauseId?: string) => void;
   onEditClause: (clause: Clause) => void;
   onDeleteClause: (clauseId: string) => void;
   onCreateFolder?: (name: string, parentId?: string) => Promise<void> | void;
   onRenameFolder?: (folder: FolderNode, newName: string) => Promise<void> | void;
   onDeleteFolder?: (folderId: string) => Promise<void> | void;
   onReorderLibraryClause?: (clauseId: string, folderId: string, direction: 'up' | 'down') => Promise<void> | void;
-  onOpenTrashModal?: () => void;
   onOpenNewClauseModal?: () => void;
   onOpenXmlImportModal?: () => void;
   onExportXml?: () => void;
@@ -55,8 +55,7 @@ interface ClauseLibraryProps {
 export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
   clauses,
   folders,
-  trashCount = 0,
-  documentClauseIds,
+  documentClauseIds = [],
   selectedCategory,
   onSelectCategory: _onSelectCategory,
   selectedFolderId,
@@ -76,7 +75,6 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
   onRenameFolder,
   onDeleteFolder,
   onReorderLibraryClause,
-  onOpenTrashModal,
   onOpenNewClauseModal,
   onOpenXmlImportModal,
   onExportXml,
@@ -406,24 +404,6 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
           >
             <Star className={`w-3.5 h-3.5 ${onlyFavorites ? 'fill-amber-400 text-amber-500' : ''}`} />
           </button>
-
-          {onOpenTrashModal && (
-            <button
-              type="button"
-              onClick={onOpenTrashModal}
-              className={`relative p-1.5 rounded-lg border transition-all shadow-2xs hover:shadow-xs flex items-center justify-center cursor-pointer ${
-                trashCount > 0
-                  ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100'
-                  : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
-              }`}
-              title={`Корзина (${trashCount})`}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              {trashCount > 0 && (
-                <span className="ml-1 text-[10px] font-extrabold font-mono">{trashCount}</span>
-              )}
-            </button>
-          )}
 
           {onOpenXmlImportModal && (
             <button

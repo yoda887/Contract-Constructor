@@ -21,7 +21,6 @@ interface ContractPaperProps {
   onRemove?: (clauseId: string) => void;
   onEditClause?: (clause: Clause) => void;
   onVariableChange?: (varKey: string, newValue: string) => void;
-  onOpenLibraryForClause?: (clauseId: string, position: 'above' | 'below') => void;
   onConvertClauseToAdHoc?: (clauseId: string) => void;
   variant?: 'editor' | 'formal';
 }
@@ -72,7 +71,6 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
   onRemove,
   onEditClause,
   onVariableChange,
-  onOpenLibraryForClause,
   onConvertClauseToAdHoc,
   variant = 'editor'
 }) => {

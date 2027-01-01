@@ -1,136 +1,36 @@
 import React, { useState } from 'react';
-import { Check, FileDown, Minus, Plus, ChevronDown } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import { ContractDocument } from '../../types';
 import { ContractPaper } from '../common/ContractPaper';
 import { DocumentOutlineSidebar } from './DocumentOutlineSidebar';
+import { ContractStepper } from './ContractStepper';
+import { PREVIEW_STEP } from '../../utils/contractSteps';
 
 interface DocumentPreviewViewProps {
   document: ContractDocument;
+  qaAnswers: Record<string, any>;
   onVariableChange?: (varKey: string, newValue: string) => void;
-  onDownloadDocx: (opts?: { exportAsContentControls?: boolean; includeQuestionnairePage?: boolean }) => void;
   onCreateContract: () => void;
   canWrite: boolean;
-  onGoToStep: () => void;
+  onGoToStep: (step: number) => void;
 }
-
-const STEPS = [
-  { id: 0, label: 'Общая информация' },
-  { id: 1, label: 'Стороны договора' },
-  { id: 2, label: 'Вопросы анкеты' },
-  { id: 3, label: 'Поля и переменные' },
-  { id: 4, label: 'Проверка и создание' },
-] as const;
 
 export const DocumentPreviewView: React.FC<DocumentPreviewViewProps> = ({
   document,
+  qaAnswers,
   onVariableChange,
-  onDownloadDocx,
   onCreateContract,
   canWrite,
   onGoToStep,
 }) => {
   const [zoom, setZoom] = useState(100);
-  const [showExportMenu, setShowExportMenu] = useState(false);
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-[#F3F5F9] overflow-hidden font-ui-sans">
-      {/* Top stepper + action strip (Screen 4 reference) */}
-      <div className="bg-white border-b border-[#E6EAF0] px-6 py-3 shrink-0">
+      <div className="bg-white border-b border-[#E6EAF0] px-4 sm:px-6 py-3 shrink-0">
         <div className="max-w-[1380px] mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto min-w-0">
-            {STEPS.map((item, idx) => {
-              const isCompleted = item.id < 4;
-              const isActive = item.id === 4;
-              return (
-                <React.Fragment key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!isActive) onGoToStep();
-                    }}
-                    className="flex items-center gap-1.5 shrink-0 cursor-pointer"
-                  >
-                    <span
-                      className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                        isActive
-                          ? 'bg-[#2563EB] text-white'
-                          : 'bg-[#EEF4FF] text-[#2563EB]'
-                      }`}
-                    >
-                      {isCompleted ? <Check className="w-3 h-3 stroke-[2.5]" /> : item.id + 1}
-                    </span>
-                    <span
-                      className={`text-[12px] whitespace-nowrap ${
-                        isActive ? 'font-bold text-[#111827]' : 'font-medium text-slate-500'
-                      }`}
-                    >
-                      {item.label}
-                    </span>
-                  </button>
-                  {idx < STEPS.length - 1 && (
-                    <div className="w-5 h-px bg-[#CBD5E1] shrink-0 hidden sm:block" />
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="relative">
-              <div className="flex items-center h-9 bg-white border border-[#BFDBFE] rounded-lg overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => onDownloadDocx({ exportAsContentControls: false })}
-                  className="h-full px-3.5 text-[13px] font-semibold text-[#2563EB] hover:bg-[#EEF4FF] flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  <FileDown className="w-4 h-4" />
-                  <span>Скачать DOCX</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowExportMenu((v) => !v)}
-                  className="h-full px-1.5 text-[#2563EB] hover:bg-[#EEF4FF] border-l border-[#DBEAFE] transition-colors cursor-pointer"
-                  title="Параметры экспорта Word"
-                >
-                  <ChevronDown className="w-3.5 h-3.5" />
-                </button>
-              </div>
-              {showExportMenu && (
-                <div className="absolute right-0 top-full mt-1.5 w-60 bg-white border border-[#E6EAF0] rounded-xl shadow-[0_10px_28px_rgba(15,23,42,0.12)] py-1.5 z-50 text-[12.5px]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportMenu(false);
-                      onDownloadDocx({ exportAsContentControls: false });
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-[#F5F8FF] text-[#111827] font-medium cursor-pointer"
-                  >
-                    Обычный документ (.docx)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportMenu(false);
-                      onDownloadDocx({ exportAsContentControls: true, includeQuestionnairePage: true });
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-[#F5F8FF] text-[#111827] font-medium cursor-pointer border-t border-[#F1F5F9]"
-                  >
-                    Content Control + Опросник
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportMenu(false);
-                      onDownloadDocx({ exportAsContentControls: true, includeQuestionnairePage: false });
-                    }}
-                    className="w-full px-3.5 py-2 text-left hover:bg-[#F5F8FF] text-[#111827] font-medium cursor-pointer border-t border-[#F1F5F9]"
-                  >
-                    Только Content Control
-                  </button>
-                </div>
-              )}
-            </div>
-
+          <ContractStepper document={document} qaAnswers={qaAnswers} activeStep={PREVIEW_STEP} onGoToStep={onGoToStep} />
+          <div className="shrink-0">
             <button
               type="button"
               onClick={onCreateContract}

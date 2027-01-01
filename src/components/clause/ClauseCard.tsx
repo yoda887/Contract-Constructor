@@ -17,7 +17,8 @@ interface ClauseCardProps {
   canMoveDown?: boolean;
   onMoveUp?: () => void;
   onMoveDown?: () => void;
-  onToggleAdd: (clause: Clause, position?: 'above' | 'below' | 'start' | 'end', relativeToClauseId?: string) => void;
+  /** Without it the card has no insert actions. */
+  onToggleAdd?: (clause: Clause, position?: 'above' | 'below' | 'start' | 'end', relativeToClauseId?: string) => void;
   onEdit: (clause: Clause) => void;
   onDelete: (clauseId: string) => void;
   /** Путь папки "A » B » C" (как в карточке Word) */
@@ -79,6 +80,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
   const attrs = clause.attributes ? Object.entries(clause.attributes).filter(([, v]) => v !== '' && v !== undefined) : [];
 
   const insert = () => {
+    if (!onToggleAdd) return;
     if (hasClauses || selectedClause) setShowPopover(!showPopover);
     else onToggleAdd(clause, 'end');
   };
@@ -89,7 +91,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
       id={`clause-${clause.id}`}
       data-favorite={clause.isFavorite ? '1' : '0'}
     >
-      <div className="cb-add-anchor" ref={popoverRef}>
+      {onToggleAdd && <div className="cb-add-anchor" ref={popoverRef}>
         <button
           type="button"
           aria-label="Вставить в договор"
@@ -115,10 +117,10 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
             onToggleAdd(clause, position, relativeTo);
           }}
         />
-      </div>
+      </div>}
 
       <div className="cb-card">
-        <div className="cb-card-head" onDoubleClick={insert} title="Двойной щелчок — вставить в договор">
+        <div className="cb-card-head" onDoubleClick={insert} title={onToggleAdd ? 'Двойной щелчок — вставить в договор' : undefined}>
           {clause.isFavorite && <Star className="cb-fav" />}
           <span className="cb-card-name">{highlightMatches(clause.name || clause.titleRu || `Пункт #${clause.id}`, highlight)}</span>
           {typeof clause.rev === 'number' && clause.rev > 0 && (
@@ -143,7 +145,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
             </button>
             {showMenu && (
               <div className="cb-dropdown">
-                <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); insert(); }}>+ Вставить в договор</a>
+                {onToggleAdd && <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); insert(); }}>+ Вставить в договор</a>}
                 <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); onEdit(clause); }}>&#9998; Редактировать</a>
                 <div className="sep" />
                 <a href="#" className="danger" onClick={(e) => { e.preventDefault(); setShowMenu(false); onDelete(clause.id); }}>&#10005; Удалить пункт</a>
