@@ -3,6 +3,7 @@
  */
 import { Clause, ContractDocument, QuestionnaireAnswer, SampleTemplate } from '../../types';
 import { generateContractId } from '../../services/firebaseService';
+import { answerFromText, questionFillsField } from '../../utils/questions';
 
 /**
  * Autosave state of the open contract:
@@ -104,8 +105,11 @@ function appendMissingQuestions(base: QuestionnaireAnswer[], extra: Questionnair
 }
 
 /**
- * Builds the clauses, questionnaire and initial Q&A answers of a new contract from a template.
+ * Builds the content of a new contract from a template.
  * Clauses come from tpl.clauses (snapshot) or, if absent, from the library by tpl.clauseIds.
+ *
+ * The questionnaire and the text start out equal: a preset answer fills its field in the text,
+ * and where the template already has a value for the field, that value becomes the answer.
  */
 export function buildTemplateDraft(tpl: SampleTemplate, libraryClauses: Clause[]) {
   const clauses: Clause[] = [];
@@ -122,11 +126,19 @@ export function buildTemplateDraft(tpl: SampleTemplate, libraryClauses: Clause[]
   const questionnaire = appendMissingQuestions(tpl.questionnaire || [], clauseQuestions);
 
   const initialAnswers: Record<string, any> = {};
+  const customVariables: Record<string, string> = { ...tpl.customVariables };
+  const hasAnswer = (value: unknown) => value !== undefined && value !== null && String(value).trim() !== '';
   questionnaire.forEach((q) => {
-    if (q.value !== undefined) initialAnswers[q.id] = q.value;
+    const filled = Object.entries(customVariables).find(([name, value]) => hasAnswer(value) && questionFillsField(q, name));
+    if (filled) {
+      initialAnswers[q.id] = answerFromText(q, filled[1]);
+    } else if (hasAnswer(q.value)) {
+      initialAnswers[q.id] = q.value;
+      if (q.affectsVariable) customVariables[q.affectsVariable] = String(q.value);
+    }
   });
 
-  return { clauses, questionnaire, initialAnswers };
+  return { clauses, questionnaire, initialAnswers, customVariables };
 }
 
 /** Replaces questions with the same id and appends new ones. */

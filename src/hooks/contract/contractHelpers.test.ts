@@ -12,7 +12,7 @@ import {
   upsertQuestions,
 } from './contractHelpers';
 
-const q = (id: string, value?: any) => ({ id, value } as any);
+const q = (id: string, value?: any, extra: any = {}) => ({ id, value, ...extra } as any);
 const lib = (id: string, extra: any = {}) => ({ id, name: id, titleRu: id, contentRu: `текст ${id}`, ...extra } as any);
 const tpl = (extra: any = {}) => ({
   id: 't1', name: 'Поставка', description: '', category: 'x',
@@ -52,6 +52,31 @@ describe('contractHelpers', () => {
       expect(draft.questionnaire.map((x) => x.id)).toEqual(['q1', 'q2', 'q3']);
       expect(draft.questionnaire[1].value).toBeUndefined(); // template question wins
       expect(draft.initialAnswers).toEqual({ q1: 'да', q3: 5 });
+      expect(draft.customVariables).toEqual({}); // these questions fill no field
+    });
+
+    it('puts preset answers into the text', () => {
+      const template = tpl({
+        clauseIds: ['a'], customVariables: { 'Місто': 'Київ' },
+        questionnaire: [q('works', 'Монтаж', { affectsVariable: 'Вид робіт' }), q('empty', '', { affectsVariable: 'Ціна' }), q('none', null, { affectsVariable: 'Строк' })],
+      });
+      const draft = buildTemplateDraft(template, [lib('a', { questions: [q('days', 0, { type: 'number', affectsVariable: 'Днів' })] })]);
+      expect(draft.customVariables).toEqual({ 'Місто': 'Київ', 'Вид робіт': 'Монтаж', 'Днів': '0' });
+      expect(draft.initialAnswers).toEqual({ works: 'Монтаж', days: 0 });
+      expect(template.customVariables).toEqual({ 'Місто': 'Київ' }); // the template itself is not changed
+    });
+
+    it('shows the value saved in the template as the answer', () => {
+      const draft = buildTemplateDraft(tpl({
+        customVariables: { 'Товару': 'Цемент', 'Пеня': '0,5', 'Строк': '' },
+        questionnaire: [
+          q('goods', 'Метал', { affectsVariable: 'Товар' }),
+          q('penalty', 1, { type: 'number', affectsVariable: 'пеня' }),
+          q('term', 'Рік', { affectsVariable: 'Строк' }),
+        ],
+      }), []);
+      expect(draft.initialAnswers).toEqual({ goods: 'Цемент', penalty: 0.5, term: 'Рік' });
+      expect(draft.customVariables).toEqual({ 'Товару': 'Цемент', 'Пеня': '0,5', 'Строк': 'Рік' });
     });
   });
 

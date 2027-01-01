@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Clause, ContractDocument, SampleTemplate, QuestionnaireAnswer, AuditResult } from '../types';
 import { runDocumentAudit } from '../services/auditService';
-import { stemsMatch } from '../utils/variableResolver';
+import { answerFromText, questionFillsField } from '../utils/questions';
 import { findContractField, writeContractField } from '../utils/contractFields';
 import { generateUniqueClauseId } from '../utils/idGenerator';
 import {
@@ -127,7 +127,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
       partyB: { ...prev.partyB, role: tpl.partyBRole },
       clauses: draft.clauses,
       questionnaire: draft.questionnaire,
-      customVariables: tpl.customVariables || {}
+      customVariables: draft.customVariables
     }));
     setQaAnswers(draft.initialAnswers);
     markFreshContract(); // not saved until the user edits something
@@ -279,24 +279,14 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     setDocument(currentDoc => {
       const qMatches = currentDoc.questionnaire.filter(q => {
         if (!q.affectsVariable) return q.id.toLowerCase() === cleanKey.toLowerCase();
-        return (
-          q.affectsVariable === cleanKey ||
-          q.affectsVariable.toLowerCase() === cleanKey.toLowerCase() ||
-          stemsMatch(q.affectsVariable, cleanKey)
-        );
+        return questionFillsField(q, cleanKey);
       });
 
       if (qMatches.length > 0) {
         setQaAnswers(prev => {
           const nextAnswers = { ...prev };
           qMatches.forEach(q => {
-            if (q.type === 'number') {
-              nextAnswers[q.id] = parseFloat(newValue) || 0;
-            } else if (q.type === 'boolean') {
-              nextAnswers[q.id] = /^(true|так|да)$/i.test(newValue.trim());
-            } else {
-              nextAnswers[q.id] = newValue;
-            }
+            nextAnswers[q.id] = answerFromText(q, newValue);
           });
           return nextAnswers;
         });

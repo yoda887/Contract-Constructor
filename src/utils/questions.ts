@@ -1,5 +1,6 @@
 import { QuestionnaireAnswer } from '../types';
 import { normalizeVariableRef } from './clauseFields';
+import { stemsMatch } from './variableResolver';
 
 export interface QuestionDraft {
   label: string;
@@ -36,4 +37,18 @@ export function buildQuestion(draft: QuestionDraft, previous?: QuestionnaireAnsw
     options,
     affectsClauseId: draft.affectsClauseId || undefined,
   };
+}
+
+/** True if the question fills this field of the text ("Товар" also fills "[Товару]"). */
+export function questionFillsField(q: QuestionnaireAnswer, fieldName: string): boolean {
+  if (!q.affectsVariable) return false;
+  return q.affectsVariable.toLowerCase() === fieldName.toLowerCase() || stemsMatch(q.affectsVariable, fieldName);
+}
+
+/** A field value from the contract text as an answer of the question's type. */
+export function answerFromText(q: QuestionnaireAnswer, text: string): string | number | boolean {
+  if (q.type === 'boolean') return /^(true|так|да)$/i.test(text.trim());
+  if (q.type !== 'number') return text;
+  const number = parseFloat(text.replace(/\s/g, '').replace(',', '.'));
+  return Number.isNaN(number) ? '' : number;
 }
