@@ -41,19 +41,14 @@
   font-family: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-/* Formal serif typography for print-ready preview sheet */
-.font-contract-serif {
+/* The contract sheet has one typeface. It is set only here: the title, preamble, clauses
+   and requisites inherit it, so do not add font classes to them. */
+.contract-paper.paper-formal {
   font-family: 'PT Serif', 'Lora', Georgia, serif;
 }
 
-.contract-paper.paper-formal,
-.contract-paper.paper-formal .clause-content {
-  font-family: 'PT Serif', 'Lora', Georgia, serif !important;
-}
-
-.contract-paper.paper-editor,
-.contract-paper.paper-editor .clause-content {
-  font-family: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif !important;
+.contract-paper.paper-editor {
+  font-family: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 /* Preserve UI font inside badges */

@@ -844,3 +844,16 @@ export function getExpandedRenderedClauses(
   return result;
 }
 
+/** The clauses as they are numbered: every repeat of a clause counts and carries its own number in the title. */
+export function getNumberedClauses(items: ExpandedClauseItem[]): Clause[] {
+  return items.map(({ clause, instanceIndex, totalInstances }) => {
+    if (totalInstances <= 1) return clause;
+    const suffix = ` (${instanceIndex + 1})`;
+    return {
+      ...clause,
+      id: `${clause.id}-repeat-${instanceIndex}`,
+      titleRu: `${clause.titleRu || clause.titleEn || clause.name}${suffix}`,
+      ...(clause.titleEn ? { titleEn: `${clause.titleEn}${suffix}` } : {}),
+    };
+  });
+}

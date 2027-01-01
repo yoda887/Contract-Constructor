@@ -318,7 +318,7 @@ export const HighlightedClauseText: React.FC<HighlightedClauseTextProps> = ({
           : 'grid-cols-2 lg:grid-cols-4 gap-3';
 
       return (
-        <div className={`grid ${gridColsClass} my-2 pt-1 font-contract-serif text-[14px] leading-[1.5] text-slate-800`}>
+        <div className={`grid ${gridColsClass} my-2 pt-1 text-[14px] leading-[1.5] text-slate-800`}>
           {columnParts.map((colText, colIdx) => (
             <div 
               key={colIdx} 

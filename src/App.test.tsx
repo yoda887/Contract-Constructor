@@ -343,10 +343,10 @@ describe('App: redesigned screens', () => {
 
   it('returns to the open contract from the dashboard', async () => {
     await start();
-    expect(screen.queryByText(/Повернутися до договору/)).toBeNull(); // only an untouched draft so far
+    expect(screen.queryByLabelText(/Повернутися до договору/)).toBeNull(); // only an untouched draft so far
     await click(row('Договор с Ромашкой'));
     await click(screen.getByText('Назад', { selector: 'header span' }));
-    await click(screen.getByText('Повернутися до договору «Договор с Ромашкой»'));
+    await click(screen.getByLabelText('Повернутися до договору «Договор с Ромашкой»'));
     expect(headerTitle()).toBe('Договор с Ромашкой');
   });
 

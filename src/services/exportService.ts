@@ -1,6 +1,6 @@
 import { hasRequisitesClause } from '../utils/requisites';
 import { ContractDocument } from '../types';
-import { resolveDocumentText, getExpandedRenderedClauses, resolveVariableValue, evaluateInlineConditions, formatListsWithAndOr } from '../utils/variableResolver';
+import { getExpandedRenderedClauses, getNumberedClauses, resolveVariableValue, evaluateInlineConditions, formatListsWithAndOr } from '../utils/variableResolver';
 import { getHierarchicalNumber, getClauseTitle, formatContentWithSubnumbers, isClauseTitleVisible } from '../utils/numbering';
 import { isPipeTableLine, buildTableMatrix } from '../utils/clauseTables';
 import JSZip from 'jszip';
@@ -703,15 +703,7 @@ export async function exportDocumentToDocx(
 
   // 3. EXPANDED RENDERED CLAUSES (mirrors ContractPaper: includeDisabled matches drafting vs Q&A screen)
   const expandedItems = getExpandedRenderedClauses(doc, { includeDisabled: options.includeDisabled });
-  const clausesForNumbering = expandedItems.map(item => {
-    const cl = { ...item.clause };
-    if (item.totalInstances > 1) {
-      cl.id = `${item.clause.id}-repeat-${item.instanceIndex}`;
-      cl.titleRu = `${item.clause.titleRu || item.clause.titleEn || item.clause.name} (${item.instanceIndex + 1})`;
-      if (cl.titleEn) cl.titleEn = `${item.clause.titleEn} (${item.instanceIndex + 1})`;
-    }
-    return cl;
-  });
+  const clausesForNumbering = getNumberedClauses(expandedItems);
 
   const columnDelimiterRegex = /\n?\s*(?:={3,}|\|{3,})\s*\n?/;
 
