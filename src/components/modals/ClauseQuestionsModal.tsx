@@ -3,6 +3,7 @@ import { X, Save, Plus, Trash2, HelpCircle, AlertTriangle } from 'lucide-react';
 import { QuestionnaireAnswer } from '../../types';
 import { findOrphanedQuestions, isQuestionFieldMissing, normalizeVariableRef } from '../../utils/clauseFields';
 import { buildQuestion } from '../../utils/questions';
+import { useEscapeKey } from '../../hooks/ui/useEscapeKey';
 
 interface ClauseQuestionsModalProps {
   isOpen: boolean;
@@ -36,6 +37,9 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
     () => findOrphanedQuestions(items, availableVariables),
     [items, availableVariables]
   );
+
+  // Esc must not drop edits that are not applied yet
+  useEscapeKey(() => { if (items === questions) onClose(); }, isOpen);
 
   if (!isOpen) return null;
 

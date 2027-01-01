@@ -7,7 +7,7 @@ import {
   hasColumnSeparators,
   indentLines,
   insertColumnSeparator,
-  isPreviewUnnumbered,
+  isInColumns,
   parseList,
   removeColumnSeparators,
   toggleLinePrefix,
@@ -36,7 +36,7 @@ describe('clauseFormModel: text transforms', () => {
   });
 
   it('builds insertions for variables, conditions and tags', () => {
-    expect(buildInsertion('[', ']', '')).toBe('[Змінна]');
+    expect(buildInsertion('[', ']', '')).toBe('[Назва поля]');
     expect(buildInsertion('[', ']', 'Цена')).toBe('[Цена]');
     expect(buildInsertion('{IF}', '', 'x')).toBe("{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} x {ENDIF}");
     expect(buildInsertion('{IF_ELSE}', '', '')).toContain('{ELSE} Альтернативний текст');
@@ -56,11 +56,11 @@ describe('clauseFormModel: text transforms', () => {
     expect(hasColumnSeparators(undefined)).toBe(false);
   });
 
-  it('decides when the live preview is unnumbered', () => {
-    expect(isPreviewUnnumbered({ contentRu: 'a' }, 'contentRu')).toBe(false);
-    expect(isPreviewUnnumbered({ contentRu: 'a\n===\nb' }, 'contentRu')).toBe(true);
-    expect(isPreviewUnnumbered({ contentRu: 'a', contentEn: 'x|||y' }, 'contentRu')).toBe(false);
-    expect(isPreviewUnnumbered({ contentRu: 'a', columnsCount: 2 }, 'contentRu')).toBe(true);
+  it('knows when the text is shown in columns', () => {
+    expect(isInColumns({ contentRu: 'a' }, 'contentRu')).toBe(false);
+    expect(isInColumns({ contentRu: 'a\n===\nb' }, 'contentRu')).toBe(true);
+    expect(isInColumns({ contentRu: 'a', contentEn: 'x|||y' }, 'contentRu')).toBe(false);
+    expect(isInColumns({ contentRu: 'a', columnsCount: 2 }, 'contentRu')).toBe(true);
   });
 });
 

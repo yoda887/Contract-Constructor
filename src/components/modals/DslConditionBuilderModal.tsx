@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useEscapeKey } from '../../hooks/ui/useEscapeKey';
 import { X, GitBranch, Check, Sparkles, HelpCircle } from 'lucide-react';
 
 interface DslConditionBuilderModalProps {
@@ -39,6 +40,8 @@ export const DslConditionBuilderModal: React.FC<DslConditionBuilderModalProps> =
       setValue('значення');
     }
   }, [isOpen, initialSelectedText, availableVariables]);
+
+  useEscapeKey(onClose, isOpen);
 
   if (!isOpen) return null;
 

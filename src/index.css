@@ -280,44 +280,46 @@ body {
   margin-bottom: 0.25rem;
 }
 
-/* Clause Editor Overlay & Tab Indentation Counter Rules */
+/* Clause editor: the highlighted text lies under a transparent textarea, letter for letter,
+   and its height sets the height of both (the textarea itself never scrolls). */
 .editor-wrapper {
-  position: relative;
-  width: 100%;
+  display: grid;
   flex: 1;
-  display: flex;
+  min-height: 180px;
+}
+
+.editor-wrapper > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 20px 28px 62px;
+  border: 0;
+  font-family: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  letter-spacing: normal;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: hidden;
 }
 
 .textarea-body {
+  z-index: 2;
   width: 100%;
-  padding: 12px 16px 12px 40px;
-  border: 1px solid #d5dce6;
-  border-radius: 8px;
-  font-family: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  font-size: 14px;
-  line-height: 1.6;
+  height: 100%;
+  resize: none;
   background: transparent;
   color: transparent;
   caret-color: #111827;
-  resize: none;
-  overflow: hidden;
-  min-height: 100px;
-  z-index: 2;
-  position: relative;
-  tab-size: 4;
-  -moz-tab-size: 4;
-  transition: padding-left 0.15s ease, border-color 0.15s ease;
-}
-
-.textarea-body.no-numbering {
-  padding-left: 16px;
 }
 
 .textarea-body:focus {
   outline: none;
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
-  background: transparent;
+}
+
+.textarea-body::placeholder {
+  color: #94a3b8;
 }
 
 .textarea-body::selection {
@@ -326,86 +328,72 @@ body {
 }
 
 .live-preview {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  padding: 12px 16px 12px 40px;
-  background-color: #fff;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  font-family: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  font-size: 14px;
-  line-height: 1.6;
-  color: #1e293b;
   z-index: 1;
-  overflow: hidden;
-  tab-size: 4;
-  -moz-tab-size: 4;
+  color: #1e293b;
   pointer-events: none;
-  counter-reset: lvl1 lvl2 lvl3 lvl4;
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  transition: padding-left 0.15s ease;
 }
 
-.live-preview.no-numbering {
-  padding-left: 16px;
-  counter-reset: none;
+.editor-wrapper.plain .live-preview {
+  visibility: hidden;
+}
+
+.editor-wrapper.plain .textarea-body,
+.editor-wrapper.plain .textarea-body::selection {
+  color: #111827;
 }
 
 .preview-line {
   position: relative;
-  margin: 0;
-  min-height: 1.6em;
+  min-height: 1.65em;
 }
 
-.live-preview:not(.no-numbering) .level-1 {
-  counter-increment: lvl1;
-  counter-reset: lvl2 lvl3 lvl4;
-}
-.live-preview:not(.no-numbering) .level-1::before {
-  content: counter(lvl1) ". ";
+.preview-number {
   position: absolute;
-  left: -25px;
-  font-weight: 700;
+  right: 100%;
+  margin-right: 10px;
+  font-size: 12.5px;
+  line-height: 1.98;
+  font-weight: 600;
   color: var(--brand);
+  white-space: nowrap;
 }
 
-.live-preview:not(.no-numbering) .level-2 {
-  counter-increment: lvl2;
-  counter-reset: lvl3 lvl4;
-}
-.live-preview:not(.no-numbering) .level-2::before {
-  content: counter(lvl2, lower-alpha) ". ";
-  position: absolute;
-  left: 8px;
-  font-weight: 700;
-  color: #334155;
+/* A textarea that is as tall as its text (the hidden copy sets the height). */
+.grow-field {
+  display: grid;
 }
 
-.live-preview:not(.no-numbering) .level-3 {
-  counter-increment: lvl3;
-  counter-reset: lvl4;
-}
-.live-preview:not(.no-numbering) .level-3::before {
-  content: counter(lvl3, lower-roman) ". ";
-  position: absolute;
-  left: 40px;
-  font-weight: 700;
-  color: #475569;
+.grow-field > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
 }
 
-.live-preview:not(.no-numbering) .level-4 {
-  counter-increment: lvl4;
+.grow-field > div {
+  visibility: hidden;
 }
-.live-preview:not(.no-numbering) .level-4::before {
-  content: counter(lvl4) ". ";
-  position: absolute;
-  left: 72px;
-  font-weight: 700;
-  color: #64748b;
+
+.grow-field > textarea {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  resize: none;
+  overflow: hidden;
+}
+
+@media (max-width: 639px) {
+  .editor-wrapper > * {
+    padding: 12px 14px 24px 46px;
+    font-size: 16px; /* smaller text makes iOS zoom in on focus */
+  }
+  .preview-number {
+    margin-right: 6px;
+  }
 }
 
 /* =====================================================================

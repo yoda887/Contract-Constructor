@@ -1,6 +1,5 @@
 import { QuestionnaireAnswer } from '../types';
-import { normalizeVariableRef } from './clauseFields';
-import { stemsMatch } from './variableResolver';
+import { isSameField, normalizeVariableRef } from './clauseFields';
 
 export interface QuestionDraft {
   label: string;
@@ -41,8 +40,7 @@ export function buildQuestion(draft: QuestionDraft, previous?: QuestionnaireAnsw
 
 /** True if the question fills this field of the text ("Товар" also fills "[Товару]"). */
 export function questionFillsField(q: QuestionnaireAnswer, fieldName: string): boolean {
-  if (!q.affectsVariable) return false;
-  return q.affectsVariable.toLowerCase() === fieldName.toLowerCase() || stemsMatch(q.affectsVariable, fieldName);
+  return Boolean(q.affectsVariable) && isSameField(q.affectsVariable!, fieldName);
 }
 
 /** A field value from the contract text as an answer of the question's type. */

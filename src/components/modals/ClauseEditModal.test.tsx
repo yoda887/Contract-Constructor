@@ -61,8 +61,10 @@ function renderModal(overrides: Partial<Props> = {}) {
   return { ...utils, onSave: (overrides.onSave as any) || onSave, onClose: (overrides.onClose as any) || onClose };
 }
 
-const ruBody = () => screen.getAllByPlaceholderText('Введіть текст умови пункту...')[0] as HTMLTextAreaElement;
-const enBody = () => screen.getAllByPlaceholderText('Clause body text in English...')[0] as HTMLTextAreaElement;
+const ruBody = () => screen.getByPlaceholderText(/^Введіть текст пункту\./) as HTMLTextAreaElement;
+const queryEnBody = () => screen.queryByPlaceholderText('Введіть текст пункту англійською');
+const enBody = () => queryEnBody() as HTMLTextAreaElement;
+const title = () => screen.getByPlaceholderText('Заголовок пункту') as HTMLTextAreaElement;
 const change = (el: Element, value: string) => fireEvent.change(el, { target: { value } });
 
 async function submit(container: HTMLElement) {
@@ -85,12 +87,12 @@ describe('ClauseEditModal: rendering', () => {
   it('shows the revision of an existing library clause', () => {
     renderModal();
     expect(screen.getByText('Редагування пункту')).toBeTruthy();
-    expect(screen.getByText(/rev 3 • web:lawyer@example.com/)).toBeTruthy();
+    expect(screen.getByText(/Версія 3 • web:lawyer@example.com/)).toBeTruthy();
   });
 
-  it('shows the ad hoc banner for a new clause in document mode', () => {
+  it('says that a new contract clause is only in this contract', () => {
     renderModal({ clause: null, targetMode: 'document' });
-    expect(screen.getByText(/Налаштування Ad hoc пункту/)).toBeTruthy();
+    expect(screen.getByText('Індивідуальний пункт: є лише в цьому договорі')).toBeTruthy();
   });
 
   it('shows the "clause in contract" banner when editing a contract clause', () => {
@@ -100,9 +102,9 @@ describe('ClauseEditModal: rendering', () => {
 
   it('lists the [fields] found in the text', () => {
     renderModal();
-    expect(screen.getByText('Поля з тексту (2):')).toBeTruthy();
-    expect(screen.getByText('[Поставщик]')).toBeTruthy();
-    expect(screen.getByText('[Покупателю]')).toBeTruthy();
+    const settings = within(screen.getByLabelText('Налаштування пункту'));
+    expect(settings.getByText('[Поставщик]')).toBeTruthy();
+    expect(settings.getByText('[Покупателю]')).toBeTruthy();
   });
 
   it('warns about questions that refer to fields missing from the text', () => {
@@ -112,24 +114,30 @@ describe('ClauseEditModal: rendering', () => {
         questions: [{ id: 'q1', label: 'Срок', type: 'text', value: '', affectsVariable: 'Срок поставки' }],
       } as Clause,
     });
-    expect(screen.getByText(/Невідповідність питань анкети та тексту пункту \(1\)/)).toBeTruthy();
-    expect(screen.getByText('[Срок поставки]')).toBeTruthy();
-    expect(screen.getByText(/застарілих: 1/)).toBeTruthy();
+    expect(screen.getByText(/Є питання про поля, яких немає в тексті: \[Срок поставки\]/)).toBeTruthy();
+  });
+
+  it('does not warn when the text has another case form of the field', () => {
+    renderModal({
+      clause: { ...baseClause, contentRu: 'Ціна [Товару].', questions: [{ id: 'q1', label: 'Який товар?', type: 'text', value: '', affectsVariable: 'Товар' }] } as Clause,
+    });
+    expect(screen.queryByText(/яких немає в тексті:/)).toBeNull();
+    expect(screen.getByDisplayValue('Який товар?')).toBeTruthy();
   });
 });
 
 describe('ClauseEditModal: saving', () => {
   it('saves all edited fields of an existing clause and closes', async () => {
     const { container, onSave, onClose } = renderModal();
-    change(screen.getByPlaceholderText('Системна назва пункту'), 'Пеня');
-    change(screen.getByPlaceholderText('Заголовок розділу в договорі'), 'Пеня за просрочку');
+    change(screen.getByLabelText('Назва в бібліотеці'), 'Пеня');
+    change(title(), 'Пеня за просрочку');
     change(ruBody(), 'Пеня [Размер] за день.');
-    change(screen.getByPlaceholderText(/Короткий опис призначення пункту/), 'Описание');
+    change(screen.getByLabelText('Опис призначення'), 'Описание');
     change(screen.getByPlaceholderText(/Напр\. \[Тип\] == 'поставка'/), "[Тип] == 'поставка'");
     change(screen.getByPlaceholderText('Напр. 5'), '5');
     change(screen.getByPlaceholderText('поставка, відповідальність'), 'пеня; поставка, ');
     change(screen.getByPlaceholderText('неустойка, пеня'), 'неустойка');
-    change(screen.getByPlaceholderText(/Нотатки щодо застосування цього пункту/), 'Заметка');
+    change(screen.getByLabelText('Внутрішні коментарі юриста'), 'Заметка');
     await submit(container);
 
     const saved = savedClause(onSave);
@@ -181,12 +189,16 @@ describe('ClauseEditModal: saving', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('fills defaults for a new library clause', async () => {
+  it('a new library clause starts empty and is named after its title', async () => {
     const { container, onSave } = renderModal({ clause: null });
+    expect([title().value, ruBody().value]).toEqual(['', '']);
+    change(title(), 'Пеня');
+    change(ruBody(), 'Пеня [Розмір].');
     await submit(container);
     const saved = savedClause(onSave);
-    expect(saved.name).toBe('Новий пункт бібліотеки');
+    expect(saved.name).toBe('Пеня');
     expect(saved.folderId).toBe('f1');
+    expect(saved.category).toBe('Поставка');
     expect(saved.id).toMatch(/^[a-z0-9]{16}$/);
     expect(saved.showTitle).toBe(true);
     expect(saved.questions).toEqual([]);
@@ -195,13 +207,25 @@ describe('ClauseEditModal: saving', () => {
     expect(onSave.mock.calls[0][1]).toBeNull();
   });
 
+  it('does not save a clause without text', async () => {
+    const { container, onSave } = renderModal({ clause: null });
+    change(title(), 'Пеня');
+    fireEvent.click(screen.getByRole('tab', { name: 'Налаштування' }));
+    await submit(container);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('Додайте текст пункту');
+    expect(screen.getByRole('tab', { name: 'Текст' }).getAttribute('aria-selected')).toBe('true');
+  });
+
   it('creates an ad hoc clause in document mode', async () => {
     const { container, onSave } = renderModal({ clause: null, targetMode: 'document' });
+    change(ruBody(), 'Сторони домовилися.');
     await submit(container);
     const saved = savedClause(onSave);
     expect(saved.id).toMatch(/^adhoc-/);
     expect(saved.isAdHoc).toBe(true);
-    expect(saved.name).toBe('Індивідуальний пункт (Ad hoc)');
+    expect(saved.name).toBe('Сторони домовилися.'); // no title: the beginning of the text
+    expect(saved.titleRu).toBe('');
   });
 
   it('can also save a document clause to the library, first', async () => {
@@ -209,7 +233,8 @@ describe('ClauseEditModal: saving', () => {
     const onSaveToLibrary = vi.fn(async () => { order.push('library'); return true; });
     const onSave = vi.fn(async () => { order.push('document'); return true; });
     const { container } = renderModal({ clause: null, targetMode: 'document', onSave, onSaveToLibrary });
-    fireEvent.click(screen.getByLabelText('Зберегти також до загальної бібліотеки'));
+    change(ruBody(), 'Текст');
+    fireEvent.click(screen.getByLabelText('Зберегти також у бібліотеку'));
     await submit(container);
     expect(order).toEqual(['library', 'document']);
     expect((onSaveToLibrary.mock.calls[0] as any[])[1]).toBeNull();
@@ -219,7 +244,8 @@ describe('ClauseEditModal: saving', () => {
     const onSaveToLibrary = vi.fn(async () => false);
     const onSave = vi.fn(async () => true);
     const { container } = renderModal({ clause: null, targetMode: 'document', onSave, onSaveToLibrary });
-    fireEvent.click(screen.getByLabelText('Зберегти також до загальної бібліотеки'));
+    change(ruBody(), 'Текст');
+    fireEvent.click(screen.getByLabelText('Зберегти також у бібліотеку'));
     await submit(container);
     expect(onSaveToLibrary).toHaveBeenCalled();
     expect(onSave).not.toHaveBeenCalled();
@@ -227,9 +253,9 @@ describe('ClauseEditModal: saving', () => {
 
   it('saves "show title" off, favorite and the chosen folder', async () => {
     const { container, onSave } = renderModal();
-    fireEvent.click(screen.getByLabelText('Показувати заголовок цього пункту в договорі'));
-    fireEvent.click(screen.getByText('Вибране'));
-    fireEvent.click(screen.getByText('Поставка')); // open the folder dropdown (path mode)
+    fireEvent.click(screen.getByLabelText('Показувати заголовок'));
+    fireEvent.click(screen.getByLabelText('Вибране'));
+    fireEvent.click(screen.getByText('Поставка')); // open the folder list
     fireEvent.click(screen.getByText('Ответственность', { selector: 'span' }));
     await submit(container);
     const saved = savedClause(onSave);
@@ -254,27 +280,80 @@ describe('ClauseEditModal: saving', () => {
 });
 
 describe('ClauseEditModal: English version', () => {
-  it('adds and removes the English body', async () => {
+  it('adds the translation and asks before removing it', async () => {
     const { container, onSave } = renderModal();
-    expect(screen.queryByPlaceholderText('Clause body text in English...')).toBeNull();
-    // Two "English" buttons: title and body; the body one is the second
-    fireEvent.click(screen.getAllByText('English')[1]);
+    expect(queryEnBody()).toBeNull();
+    fireEvent.click(screen.getByText('Додати переклад англійською'));
+    change(screen.getByPlaceholderText('Заголовок англійською'), 'Liability');
     change(enBody(), 'Penalty [Amount].');
     await submit(container);
-    expect(savedClause(onSave).contentEn).toBe('Penalty [Amount].');
+    expect(savedClause(onSave)).toMatchObject({ titleEn: 'Liability', contentEn: 'Penalty [Amount].' });
 
-    fireEvent.click(screen.getByTitle('Видалити англійську версію'));
-    expect(screen.queryByPlaceholderText('Clause body text in English...')).toBeNull();
+    fireEvent.click(screen.getByText('Прибрати переклад'));
+    expect(enBody()).toBeTruthy();
+    fireEvent.click(screen.getByText('Прибрати'));
+    expect(queryEnBody()).toBeNull();
     await submit(container);
-    expect(savedClause(onSave).contentEn).toBe('');
+    expect(savedClause(onSave)).toMatchObject({ titleEn: '', contentEn: '' });
   });
 
-  it('adds the English title', async () => {
-    const { container, onSave } = renderModal();
-    fireEvent.click(screen.getAllByText('English')[0]);
-    change(screen.getByPlaceholderText('Title in English'), 'Liability');
-    await submit(container);
-    expect(savedClause(onSave).titleEn).toBe('Liability');
+  it('the toolbar edits the text that had the cursor last', () => {
+    renderModal({ clause: { ...baseClause, contentRu: 'Пеня', contentEn: 'Penalty' } as Clause });
+    fireEvent.focus(enBody());
+    enBody().setSelectionRange(0, 7);
+    fireEvent.click(screen.getByTitle('Жирний'));
+    expect(enBody().value).toBe('<b>Penalty</b>');
+    expect(ruBody().value).toBe('Пеня');
+  });
+});
+
+describe('ClauseEditModal: closing', () => {
+  const esc = () => fireEvent.keyDown(window, { key: 'Escape' });
+
+  it('closes at once when nothing was changed', () => {
+    const { onClose } = renderModal();
+    esc();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['Esc', esc],
+    ['the cross', () => fireEvent.click(screen.getByLabelText('Закрити'))],
+    ['the cancel button', () => fireEvent.click(screen.getByText('Скасувати'))],
+  ])('asks before dropping edits: %s', (_, close) => {
+    const { onClose } = renderModal();
+    change(ruBody(), 'Новий текст');
+    close();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Продовжити редагування'));
+    expect(ruBody().value).toBe('Новий текст');
+    close();
+    fireEvent.click(screen.getByText('Не зберігати'));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('Esc closes only what is on top', () => {
+    const { onClose } = renderModal();
+    change(ruBody(), 'Новий текст');
+    fireEvent.click(screen.getByText('Умова'));
+    esc(); // the menu
+    expect(screen.queryByText('Проста умова')).toBeNull();
+    expect(screen.queryByText('Закрити без збереження?')).toBeNull();
+    fireEvent.click(screen.getByText('Усі питання (0)'));
+    esc(); // the questions
+    expect(screen.queryByText('Питання анкети Q&A')).toBeNull();
+    esc();
+    expect(screen.getByText('Закрити без збереження?')).toBeTruthy();
+    esc(); // the question itself
+    expect(screen.queryByText('Закрити без збереження?')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('Ctrl+S saves, also with the Ukrainian keyboard layout', async () => {
+    const { onSave } = renderModal();
+    change(ruBody(), 'Новий текст');
+    await act(async () => { fireEvent.keyDown(window, { key: 'і', code: 'KeyS', ctrlKey: true }); });
+    expect(savedClause(onSave).contentRu).toBe('Новий текст');
   });
 });
 
@@ -322,36 +401,44 @@ describe('ClauseEditModal: formatting toolbar', () => {
     return ta;
   };
 
-  it('appears on focus and wraps the selection in <b>', () => {
+  it('is always there and wraps the selection in <b>', () => {
     renderModal();
-    expect(screen.queryByTitle('Жирний')).toBeNull();
+    expect(screen.getByTitle('Жирний')).toBeTruthy();
     focusWithSelection('один два три', 5, 8);
-    fireEvent.mouseDown(screen.getByTitle('Жирний'));
+    fireEvent.click(screen.getByTitle('Жирний'));
     expect(ruBody().value).toBe('один <b>два</b> три');
   });
 
-  it('inserts a [Змінна] placeholder when nothing is selected', () => {
+  it('inserts a new field and selects its name when nothing is selected', async () => {
     renderModal();
     focusWithSelection('Текст ', 6, 6);
-    fireEvent.mouseDown(screen.getByTitle('Обрамити дужками або вставити [Змінна]'));
-    expect(ruBody().value).toBe('Текст [Змінна]');
+    fireEvent.click(screen.getByText('Поле'));
+    expect(ruBody().value).toBe('Текст [Назва поля]');
+    await waitFor(() => expect(ruBody().value.slice(ruBody().selectionStart, ruBody().selectionEnd)).toBe('Назва поля'));
+  });
+
+  it('inserts at the end of the text if the cursor was never in it', () => {
+    renderModal({ clause: { ...baseClause, contentRu: 'Ціна ' } as Clause });
+    ruBody().setSelectionRange(0, 0);
+    fireEvent.click(screen.getByText('Поле'));
+    expect(ruBody().value).toBe('Ціна [Назва поля]');
   });
 
   it('toggles bullets on the selected lines', () => {
     renderModal();
     focusWithSelection('а\nб', 0, 3);
-    fireEvent.mouseDown(screen.getByTitle('Маркований список (•)'));
+    fireEvent.click(screen.getByTitle('Маркований список (•)'));
     expect(ruBody().value).toBe('• а\n• б');
     ruBody().setSelectionRange(0, ruBody().value.length);
-    fireEvent.mouseDown(screen.getByTitle('Маркований список (•)'));
+    fireEvent.click(screen.getByTitle('Маркований список (•)'));
     expect(ruBody().value).toBe('а\nб');
   });
 
   it('wraps the selection in an {IF} condition', () => {
     renderModal();
     focusWithSelection('Скидка', 0, 6);
-    fireEvent.mouseDown(screen.getByTitle('Умови та розгалуження DSL'));
-    fireEvent.mouseDown(screen.getByText('Проста умова'));
+    fireEvent.click(screen.getByText('Умова'));
+    fireEvent.click(screen.getByText('Проста умова'));
     expect(ruBody().value).toBe("{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} Скидка {ENDIF}");
   });
 
@@ -359,24 +446,16 @@ describe('ClauseEditModal: formatting toolbar', () => {
     const other = { ...baseClause, id: 'other1', titleRu: 'Оплата', name: 'Оплата', contentRu: 'Оплата.' } as Clause;
     renderModal({ targetMode: 'document', documentClauses: [baseClause, other] });
     focusWithSelection('См. ', 4, 4);
-    fireEvent.mouseDown(screen.getByTitle('Вставити посилання на інший пункт договору [ref:...]'));
-    fireEvent.mouseDown(screen.getByText('[ref:other1]'));
+    fireEvent.click(screen.getByText('Посилання'));
+    fireEvent.click(screen.getByText('п. 2 Оплата'));
     expect(ruBody().value).toBe('См. [ref:other1]');
-  });
-
-  it('turns numbering off and on from the toolbar', async () => {
-    const { container, onSave } = renderModal();
-    focusWithSelection('текст', 0, 0);
-    fireEvent.mouseDown(screen.getByTitle('Нумерацію увімкнено (натисніть, щоб вимкнути)'));
-    await submit(container);
-    expect(savedClause(onSave)).toMatchObject({ hideNumber: true, noAutoSubnumbers: true });
   });
 
   it('inserts the DSL built in the condition builder', () => {
     renderModal();
     focusWithSelection('Текст', 5, 5);
-    fireEvent.mouseDown(screen.getByTitle('Умови та розгалуження DSL'));
-    fireEvent.mouseDown(screen.getByText('Конструктор умов DSL'));
+    fireEvent.click(screen.getByText('Умова'));
+    fireEvent.click(screen.getByText('Конструктор умов'));
     expect(screen.getByText('Візуальне проєктування логічних розгалужень у тексті пункту')).toBeTruthy();
     fireEvent.click(screen.getByText('Вставити в текст'));
     expect(ruBody().value.startsWith('Текст{IF ')).toBe(true);
@@ -387,7 +466,10 @@ describe('ClauseEditModal: formatting toolbar', () => {
 describe('ClauseEditModal: columns and layout', () => {
   it('applies the 2-party requisites template and goes back to one column', async () => {
     const { container, onSave } = renderModal();
-    fireEvent.click(screen.getByText('2 (Реквізити)'));
+    fireEvent.click(screen.getByText('Колонки'));
+    fireEvent.click(screen.getByText('2 колонки'));
+    expect(ruBody().value).toBe(baseClause.contentRu); // asks before replacing the text
+    fireEvent.click(screen.getByText('Замінити'));
     expect(ruBody().value).toContain('<b>[ПОКУПЕЦЬ]:</b>');
     expect(ruBody().value).toContain('\n===\n');
     await submit(container);
@@ -395,7 +477,8 @@ describe('ClauseEditModal: columns and layout', () => {
       isMultiColumn: true, columnsCount: 2, noAutoSubnumbers: true, category: 'Реквізити', titleRu: 'Ответственность',
     });
 
-    fireEvent.click(screen.getByTitle('1 колонка (звичайний текст)'));
+    fireEvent.click(screen.getByText('Колонки'));
+    fireEvent.click(screen.getByText('1 колонка'));
     expect(ruBody().value).not.toContain('===');
     await submit(container);
     expect(savedClause(onSave)).toMatchObject({ isMultiColumn: false, columnsCount: 1 });
@@ -405,38 +488,60 @@ describe('ClauseEditModal: columns and layout', () => {
     const { container, onSave } = renderModal({
       clause: { ...baseClause, contentRu: 'А\n===\nБ' } as Clause,
     });
-    fireEvent.click(screen.getByText('3 (3 сторони)'));
+    fireEvent.click(screen.getByText('Колонки'));
+    fireEvent.click(screen.getByText('3 колонки'));
     expect(ruBody().value).toBe('А\n===\nБ');
     await submit(container);
     expect(savedClause(onSave)).toMatchObject({ isMultiColumn: true, columnsCount: 3 });
   });
 
-  it('highlights variables in the "З підсвіткою" mode', () => {
+  it('highlights fields at once, and the highlight can be turned off', () => {
     const { container } = renderModal();
-    fireEvent.click(screen.getByText('З підсвіткою'));
     const preview = container.querySelector('.live-preview')!;
     expect(preview).toBeTruthy();
     const highlighted = Array.from(preview.querySelectorAll('span')).map((s) => s.textContent);
     expect(highlighted).toContain('[Поставщик]');
+    fireEvent.click(screen.getByText('Підсвітка'));
+    expect(container.querySelector('.editor-wrapper.plain')).toBeTruthy();
     // editing still goes through the same textarea
     change(ruBody(), 'Новый [Текст]');
     expect(Array.from(container.querySelector('.live-preview')!.querySelectorAll('span')).map((s) => s.textContent)).toContain('[Текст]');
   });
 
-  it('saves the "Без номера пункту" and auto-numbering checkboxes', async () => {
+  it('shows the numbers the lines have in the contract', () => {
+    const numbers = (container: HTMLElement) => [...container.querySelectorAll('.preview-number')].map((n) => n.textContent);
+    const first = { ...baseClause, id: 'first' } as Clause;
+    const clause = { ...baseClause, contentRu: 'А\nБ\n\tВ' } as Clause;
+    const { container } = renderModal({ clause, targetMode: 'document', documentClauses: [first, clause] });
+    expect(numbers(container)).toEqual(['2.1', '2.2', '2.2.1']);
+    fireEvent.click(screen.getByLabelText('Нумерувати підпункти (1.1, 1.2…)'));
+    expect(numbers(container)).toEqual([]);
+  });
+
+  it('saves the number and sub-number checkboxes', async () => {
     const { container, onSave } = renderModal();
-    fireEvent.click(screen.getByLabelText('Без номера пункту'));
-    fireEvent.click(screen.getByLabelText('Автонумерація (1.1, 1.2…)'));
+    fireEvent.click(screen.getByLabelText('Показувати номер пункту'));
+    fireEvent.click(screen.getByLabelText('Нумерувати підпункти (1.1, 1.2…)'));
     await submit(container);
     expect(savedClause(onSave)).toMatchObject({ hideNumber: true, noAutoSubnumbers: true });
   });
 });
 
 describe('ClauseEditModal: questions', () => {
-  it('opens the questionnaire editor from the title menu', async () => {
+  it('opens the questionnaire editor', async () => {
     renderModal();
-    fireEvent.click(screen.getAllByText('Питання анкети')[0]);
+    fireEvent.click(screen.getByText('Усі питання (0)'));
     await waitFor(() => expect(screen.getByText('Питання анкети Q&A')).toBeTruthy());
     expect(screen.getByText('Пункт: Неустойка')).toBeTruthy();
+  });
+
+  it('adds a question for a field in one click and lets it be worded', async () => {
+    const { container, onSave } = renderModal({ clause: { ...baseClause, contentRu: 'Поставка [Товару]. [Товар] новий. Ціна [Ціна].' } as Clause });
+    expect(screen.getByText('[Товару], [Товар]')).toBeTruthy(); // one field
+    fireEvent.click(screen.getByLabelText('Додати питання для поля Ціна'));
+    change(screen.getByLabelText('Питання для поля Ціна'), 'Яка ціна?');
+    expect(screen.queryByLabelText('Додати питання для поля Ціна')).toBeNull();
+    await submit(container);
+    expect(savedClause(onSave).questions).toMatchObject([{ label: 'Яка ціна?', type: 'text', value: '', affectsVariable: 'Ціна' }]);
   });
 });

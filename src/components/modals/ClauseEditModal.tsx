@@ -1,37 +1,29 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  X,
-  Trash2,
-  Columns2,
-  Columns3,
-  Split,
-  Sparkles,
-  AlertTriangle,
-  FileText,
-  FilePenLine,
-  Plus,
-  Type,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { X, ChevronRight, Languages, Star } from 'lucide-react';
 import { Clause, FolderNode } from '../../types';
 import { formatTimestampRu } from '../../services/firebaseService';
 import { extractClauseVariablesFromClause, findOrphanedQuestions } from '../../utils/clauseFields';
+import { getHierarchicalNumber, isClauseTitleVisible } from '../../utils/numbering';
+import { useEscapeKey } from '../../hooks/ui/useEscapeKey';
+import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ClauseQuestionsModal } from './ClauseQuestionsModal';
 import { DslConditionBuilderModal } from './DslConditionBuilderModal';
 import {
+  BodyField,
   EMPTY_CLAUSE_FORM,
   ClauseForm,
   buildClauseForSave,
+  clauseNameFor,
   createNewClauseDraft,
   formFromClause,
-  isNumberingOn,
-  isPreviewUnnumbered,
+  isInColumns,
   type TargetMode,
 } from './clauseEditor/clauseFormModel';
 import { useClauseTextEditing } from './clauseEditor/useClauseTextEditing';
-import { ClauseBodyEditor, adjustTextareaHeight } from './clauseEditor/ClauseBodyEditor';
+import { EditorToolbar } from './clauseEditor/EditorToolbar';
+import { ClauseSheet } from './clauseEditor/ClauseSheet';
+import { FieldQuestions } from './clauseEditor/FieldQuestions';
 import { FolderPicker } from './clauseEditor/FolderPicker';
-import { QuestionsMenu } from './clauseEditor/QuestionsMenu';
 import { AttributesSection } from './clauseEditor/AttributesSection';
 
 interface ClauseEditModalProps {
@@ -45,8 +37,29 @@ interface ClauseEditModalProps {
   documentClauses?: Clause[];
 }
 
+interface Draft {
+  form: ClauseForm;
+  tags: string;
+  keywords: string;
+}
+
+const labelCls = 'block text-[12px] font-medium text-slate-600 mb-1';
+const fieldCls =
+  'w-full px-3 bg-white border border-[#E6EAF0] rounded-lg text-[13px] text-[#111827] placeholder:text-slate-400 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition-colors';
+const inputCls = `${fieldCls} h-9`;
+const sectionCls = 'py-4 border-t border-[#E6EAF0]';
+const checkboxCls = 'h-4 w-4 shrink-0 accent-[#2563EB] cursor-pointer';
+
+const Checkbox: React.FC<{ label: string; checked: boolean; onChange: (checked: boolean) => void }> = ({ label, checked, onChange }) => (
+  <label className="flex items-center gap-2 text-[13px] text-slate-700 cursor-pointer select-none">
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className={checkboxCls} />
+    <span>{label}</span>
+  </label>
+);
+
 /**
- * Сучасний редактор пункту (бібліотека або відкритий договір) у королевско-синьому стилі з українськими підписами.
+ * Редактор пункту (бібліотека або відкритий договір): текст займає головне місце,
+ * налаштування — у колонці праворуч, на телефоні — в окремій вкладці.
  */
 export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
   isOpen,
@@ -58,51 +71,48 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
   onSaveToLibrary,
   documentClauses = [],
 }) => {
-  const [saveAlsoToLibrary, setSaveAlsoToLibrary] = useState(false);
   const [form, setForm] = useState<ClauseForm>(EMPTY_CLAUSE_FORM);
   const [tagsInput, setTagsInput] = useState('');
   const [keywordsInput, setKeywordsInput] = useState('');
+  const [savedDraft, setSavedDraft] = useState('');
   const [formInitKey, setFormInitKey] = useState(0);
+  const [saveAlsoToLibrary, setSaveAlsoToLibrary] = useState(false);
+
+  const [tab, setTab] = useState<'text' | 'settings'>('text');
+  const [showEnglish, setShowEnglish] = useState(false);
+  const [highlight, setHighlight] = useState(true);
+  const [showTextError, setShowTextError] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const [isQuestionsModalOpen, setIsQuestionsModalOpen] = useState(false);
   const [isDslBuilderOpen, setIsDslBuilderOpen] = useState(false);
-  const [showEnglishTitle, setShowEnglishTitle] = useState(false);
-  const [showEnglishBody, setShowEnglishBody] = useState(false);
-  const [textEditorMode, setTextEditorMode] = useState<'rich' | 'plain'>('plain');
-  const [isSaving, setIsSaving] = useState(false);
+  const [confirm, setConfirm] = useState<null | 'close' | 'removeEnglish' | 2 | 3>(null);
 
   const textEditing = useClauseTextEditing(form, setForm);
-  const { contentRuRef, contentEnRef, activeEditor, setActiveEditor } = textEditing;
+  const patch = (changes: Partial<ClauseForm>) => setForm((prev) => ({ ...prev, ...changes }));
 
   useEffect(() => {
+    const draft: Draft = clause
+      ? { form: formFromClause(clause), tags: (clause.tags || []).join(', '), keywords: (clause.keywords || []).join(', ') }
+      : { form: createNewClauseDraft(targetMode, folders), tags: '', keywords: '' };
+    setForm(draft.form);
+    setTagsInput(draft.tags);
+    setKeywordsInput(draft.keywords);
+    setSavedDraft(JSON.stringify(draft));
+    setShowEnglish(Boolean(clause?.titleEn || clause?.contentEn));
     setSaveAlsoToLibrary(false);
+    setShowTextError(false);
+    setConfirm(null);
+    setTab('text');
     setFormInitKey((k) => k + 1);
-    if (clause) {
-      setForm(formFromClause(clause));
-      setTagsInput((clause.tags || []).join(', '));
-      setKeywordsInput((clause.keywords || []).join(', '));
-      setShowEnglishTitle(!!clause.titleEn);
-      setShowEnglishBody(!!clause.contentEn);
-    } else {
-      setForm(createNewClauseDraft(targetMode, folders));
-      setTagsInput('');
-      setKeywordsInput('');
-      setShowEnglishTitle(false);
-      setShowEnglishBody(false);
-    }
+    textEditing.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clause, isOpen, targetMode]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const timer = setTimeout(() => {
-      adjustTextareaHeight(contentRuRef.current);
-      if (showEnglishBody) {
-        adjustTextareaHeight(contentEnRef.current);
-      }
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [form.contentRu, form.contentEn, isOpen, showEnglishBody]);
+  const isDirty = useMemo(
+    () => isOpen && savedDraft !== '' && JSON.stringify({ form, tags: tagsInput, keywords: keywordsInput } satisfies Draft) !== savedDraft,
+    [isOpen, savedDraft, form, tagsInput, keywordsInput]
+  );
 
   const extractedVariables = useMemo(
     () => extractClauseVariablesFromClause(form),
@@ -114,15 +124,21 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
     [form.questions, extractedVariables]
   );
 
-  if (!isOpen) return null;
-
-  const openQuestions = () => setIsQuestionsModalOpen(true);
-  const openDslBuilder = () => setIsDslBuilderOpen(true);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const requestClose = () => {
     if (isSaving) return;
-    if ((!form.name && !form.titleRu) || form.contentRu === undefined) return;
+    if (isDirty) setConfirm('close');
+    else onClose();
+  };
+  useEscapeKey(requestClose, isOpen);
+
+  const save = async () => {
+    if (isSaving) return;
+    if (!form.contentRu?.trim() && !form.contentEn?.trim()) {
+      setShowTextError(true);
+      setTab('text');
+      setTimeout(() => textEditing.contentRuRef.current?.focus(), 0);
+      return;
+    }
 
     const fullClause = buildClauseForSave({ form, original: clause, targetMode, tagsInput, keywordsInput });
 
@@ -144,438 +160,264 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
     }
   };
 
-  const bodyEditorProps = (field: 'contentRu' | 'contentEn') => ({
-    value: form[field] || '',
-    onChange: (value: string) => setForm((prev) => ({ ...prev, [field]: value })),
-    textareaRef: field === 'contentRu' ? contentRuRef : contentEnRef,
-    isActive: activeEditor === field,
-    onFocus: () => setActiveEditor(field),
-    onBlur: () => {
-      setTimeout(() => {
-        setActiveEditor((prev) => (prev === field ? null : prev));
-      }, 150);
-    },
-    onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => textEditing.handleKeyDown(e, field),
-    actions: textEditing.actionsFor(field, openDslBuilder),
-    textEditorMode,
-    numberingOn: isNumberingOn(form),
-    unnumberedPreview: isPreviewUnnumbered(form, field),
-    documentClauses,
-    currentClauseId: form.id,
+  // Ctrl+S / Cmd+S. e.code: the key is the same in the Ukrainian layout
+  const hasDialogOnTop = isQuestionsModalOpen || isDslBuilderOpen || confirm !== null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.code !== 'KeyS') return;
+      e.preventDefault();
+      if (!hasDialogOnTop) void save();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   });
 
-  const isAdHocMode = targetMode === 'document' && (!clause || form.id?.startsWith('adhoc-'));
-  const isDocEditMode = targetMode === 'document' && !isAdHocMode;
+  // The browser asks before the page is closed with unsaved text
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
 
-  const labelCls = 'block text-[12px] font-medium text-slate-600 mb-1';
-  const inputCls =
-    'w-full h-9 px-3 bg-white border border-[#E6EAF0] rounded-lg text-[13px] text-[#111827] placeholder:text-slate-400 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 transition-colors';
+  if (!isOpen) return null;
+
+  const isAdHocMode = targetMode === 'document' && (!clause || form.id?.startsWith('adhoc-'));
+  const isNew = !clause;
+
+  const heading = isNew
+    ? (targetMode === 'document' ? 'Новий пункт договору' : 'Новий пункт')
+    : targetMode === 'document' ? 'Редагування пункту в договорі' : 'Редагування пункту';
+  const subtitle = targetMode === 'document'
+    ? (isAdHocMode ? 'Індивідуальний пункт: є лише в цьому договорі' : 'Зміни лише в цьому договорі, бібліотека не зміниться')
+    : isNew
+      ? 'З\'явиться в бібліотеці після збереження'
+      : [
+          clause.rev ? `Версія ${clause.rev}` : '',
+          clause.updatedBy || '',
+          clause.updatedAt ? formatTimestampRu(clause.updatedAt) : '',
+        ].filter(Boolean).join(' • ');
+
+  // In the library a clause has no number of its own: the lines are shown as 1.1, 1.2…
+  const clauseIndex = targetMode === 'document' ? documentClauses.findIndex((c) => c.id === form.id) : -1;
+  const clauseNumber = form.hideNumber ? '' : (clauseIndex >= 0 && getHierarchicalNumber(documentClauses, clauseIndex)) || '1';
+
+  const sheetProps = (titleField: 'titleRu' | 'titleEn', field: BodyField) => ({
+    title: form[titleField] || '',
+    onTitleChange: (title: string) => patch({ [titleField]: title }),
+    isTitleHidden: form.showTitle === false,
+    text: form[field] || '',
+    onTextChange: (text: string) => patch({ [field]: text }),
+    onFocus: () => textEditing.handleFocus(field),
+    onKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => textEditing.handleKeyDown(e, field),
+    highlight,
+    numbering: {
+      clauseNum: clauseNumber,
+      hasTitle: isClauseTitleVisible(form as Clause),
+      disableAutoSubnumbers: form.noAutoSubnumbers,
+      multiColumn: isInColumns(form, field),
+    },
+  });
+
+  const removeEnglish = () => {
+    setShowEnglish(false);
+    textEditing.reset();
+    if (form.titleEn || form.contentEn) patch({ titleEn: '', contentEn: '' });
+  };
+
+  const extraCount = [form.description, form.comments, form.rate, tagsInput, keywordsInput].filter((v) => v?.trim()).length
+    + Object.keys(form.attributes || {}).length;
+
+  const tabCls = (active: boolean) =>
+    `flex-1 h-10 text-[13.5px] font-semibold border-b-2 cursor-pointer ${active ? 'border-[#2563EB] text-[#1D4ED8]' : 'border-transparent text-slate-500'}`;
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-5 font-ui-sans">
-      <div className="bg-[#F7F9FC] rounded-2xl max-w-[920px] w-full shadow-[0_20px_60px_rgba(15,23,42,0.16)] border border-[#E6EAF0] flex flex-col max-h-[92vh] overflow-hidden text-[#111827]">
-        {/* Шапка вікна */}
-        <div className="bg-white border-b border-[#E6EAF0] px-5 sm:px-6 py-4 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
-                isAdHocMode
-                  ? 'bg-[#FFFBEB] border-[#FDE68A] text-[#B45309]'
-                  : 'bg-[#EEF4FF] border-[#BFDBFE] text-[#2563EB]'
-              }`}
-            >
-              {isAdHocMode ? <FilePenLine className="w-4 h-4" /> : <FileText className="w-4 h-4" />}
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-[16px] font-bold text-[#111827] leading-tight truncate">
-                {isAdHocMode
-                  ? 'Налаштування Ad hoc пункту'
-                  : isDocEditMode
-                    ? 'Редагування пункту в договорі'
-                    : clause
-                      ? 'Редагування пункту'
-                      : 'Новий пункт'}
-              </h2>
-              <p className="text-[12px] text-slate-500 mt-0.5 truncate">
-                {isAdHocMode
-                  ? 'Зберігається безпосередньо в поточний договір'
-                  : isDocEditMode
-                    ? 'Зміни застосовуються лише до цього договору — бібліотека не зміниться'
-                    : clause && typeof clause.rev === 'number' && clause.rev > 0
-                      ? `rev ${clause.rev}${clause.updatedBy ? ` • ${clause.updatedBy}` : ''}${clause.updatedAt ? ` • ${formatTimestampRu(clause.updatedAt)}` : ''}`
-                      : 'Новий пункт бібліотеки (rev 1)'}
-              </p>
-            </div>
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 backdrop-blur-[2px] flex items-center justify-center sm:p-4 font-ui-sans">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="clause-editor-heading"
+        className="bg-[#F7F9FC] sm:rounded-2xl w-full max-w-[1440px] h-full shadow-[0_20px_60px_rgba(15,23,42,0.16)] sm:border border-[#E6EAF0] flex flex-col overflow-hidden text-[#111827]"
+      >
+        <div className="bg-white border-b border-[#E6EAF0] px-4 sm:px-6 py-3 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0">
+            <h2 id="clause-editor-heading" className="text-[16px] font-bold leading-tight truncate">{heading}</h2>
+            {subtitle && <p className="text-[12px] text-slate-500 mt-0.5 truncate">{subtitle}</p>}
           </div>
-
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 hover:bg-[#F7F9FC] text-slate-400 hover:text-[#111827] rounded-lg transition-colors cursor-pointer shrink-0"
-            title="Закрити"
+            onClick={requestClose}
+            className="p-2 hover:bg-[#F7F9FC] text-slate-500 hover:text-[#111827] rounded-lg transition-colors cursor-pointer shrink-0"
+            title="Закрити (Esc)"
             aria-label="Закрити"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Попередження про застарілі питання анкети */}
-        {orphanedQuestions.length > 0 && (
-          <div className="bg-[#FFFBEB] border-b border-[#FDE68A] px-5 sm:px-6 py-2.5 flex items-start justify-between gap-3 text-[12px] text-[#92400E] shrink-0">
-            <div className="flex items-start gap-2 min-w-0">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-              <div className="leading-relaxed">
-                <span className="font-semibold">
-                  Невідповідність питань анкети та тексту пункту ({orphanedQuestions.length}):
-                </span>{' '}
-                питання посилаються на поля{' '}
-                <span className="font-mono font-semibold">
-                  {Array.from(new Set(orphanedQuestions.map((o) => `[${o.missingField}]`))).join(', ')}
-                </span>
-                , яких більше немає в тексті.
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={openQuestions}
-              className="h-7 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-semibold text-[11.5px] shrink-0 transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Перевірити питання
-            </button>
-          </div>
-        )}
+        <div role="tablist" className="lg:hidden flex bg-white border-b border-[#E6EAF0] shrink-0">
+          <button type="button" role="tab" aria-selected={tab === 'text'} onClick={() => setTab('text')} className={tabCls(tab === 'text')}>
+            Текст
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'settings'} onClick={() => setTab('settings')} className={tabCls(tab === 'settings')}>
+            Налаштування
+            {orphanedQuestions.length > 0 && <span className="inline-block w-2 h-2 ml-1.5 rounded-full bg-amber-500" title="Є питання про поля, яких немає в тексті" />}
+          </button>
+        </div>
 
-        {/* Прокручувана форма */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-          <form id="clause-form" onSubmit={handleSubmit} className="space-y-4">
-            {/* Картка 1: Основні дані */}
-            <section className="bg-white rounded-xl border border-[#E6EAF0] p-4 sm:p-5">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                <div>
-                  <label htmlFor="clause-name-input" className={labelCls}>
-                    Системна назва пункту <span className="text-rose-500">*</span>
-                  </label>
+        <form
+          id="clause-form"
+          noValidate
+          onSubmit={(e) => { e.preventDefault(); void save(); }}
+          className="flex-1 min-h-0 flex"
+        >
+          {/* Текст */}
+          <div className={`flex-1 min-w-0 overflow-y-auto ${tab === 'text' ? '' : 'hidden lg:block'}`}>
+            <div className="min-h-full flex flex-col gap-3 p-3 sm:p-5">
+              <div className="sticky top-0 z-20 -mt-3 pt-3 sm:-mt-5 sm:pt-5 bg-[#F7F9FC]">
+                <EditorToolbar
+                  actions={{
+                    ...textEditing.actions,
+                    openDslBuilder: () => setIsDslBuilderOpen(true),
+                    setColumns: (columns) => {
+                      if (columns !== 1 && textEditing.columnsReplaceText()) setConfirm(columns);
+                      else textEditing.setColumns(columns);
+                    },
+                  }}
+                  highlight={highlight}
+                  onHighlightChange={setHighlight}
+                  documentClauses={documentClauses}
+                  currentClauseId={form.id}
+                />
+              </div>
+
+              <div className={`flex-1 grid gap-3 ${showEnglish ? 'xl:grid-cols-2' : ''}`}>
+                <ClauseSheet
+                  {...sheetProps('titleRu', 'contentRu')}
+                  language={showEnglish ? 'Українська' : undefined}
+                  titlePlaceholder="Заголовок пункту"
+                  textPlaceholder="Введіть текст пункту. Кожен новий рядок — окремий підпункт."
+                  textareaRef={textEditing.contentRuRef}
+                  error={showTextError && !form.contentRu?.trim() && !form.contentEn?.trim() ? 'Додайте текст пункту, щоб зберегти його' : undefined}
+                />
+                {showEnglish && (
+                  <ClauseSheet
+                    {...sheetProps('titleEn', 'contentEn')}
+                    language="Англійська"
+                    onRemove={() => (form.titleEn?.trim() || form.contentEn?.trim() ? setConfirm('removeEnglish') : removeEnglish())}
+                    titlePlaceholder="Заголовок англійською"
+                    textPlaceholder="Введіть текст пункту англійською"
+                    textareaRef={textEditing.contentEnRef}
+                  />
+                )}
+              </div>
+
+              {!showEnglish && (
+                <button
+                  type="button"
+                  onClick={() => setShowEnglish(true)}
+                  className="self-start h-8 px-2.5 flex items-center gap-1.5 rounded-lg text-[12.5px] font-semibold text-slate-600 hover:text-[#1D4ED8] hover:bg-[#EEF4FF] cursor-pointer"
+                >
+                  <Languages className="w-4 h-4" />
+                  Додати переклад англійською
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Налаштування */}
+          <aside
+            aria-label="Налаштування пункту"
+            className={`w-full lg:w-[340px] shrink-0 overflow-y-auto bg-white lg:border-l border-[#E6EAF0] px-4 sm:px-5 ${tab === 'settings' ? '' : 'hidden lg:block'}`}
+          >
+            <div className="py-4 space-y-3">
+              <div>
+                <label htmlFor="clause-name-input" className={labelCls}>Назва в бібліотеці</label>
+                <div className="flex gap-2">
                   <input
                     id="clause-name-input"
                     type="text"
-                    required
                     value={form.name || ''}
-                    onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
-                    className={`${inputCls} font-medium`}
-                    placeholder="Системна назва пункту"
+                    onChange={(e) => patch({ name: e.target.value })}
+                    className={`${inputCls} min-w-0 font-medium`}
+                    placeholder={clauseNameFor(form) || 'Як у заголовку'}
                   />
-                </div>
-
-                <FolderPicker
-                  folders={folders}
-                  folderId={form.folderId}
-                  category={form.category}
-                  onSelectFolder={(folder) =>
-                    setForm((prev) =>
-                      folder ? { ...prev, category: folder.name, folderId: folder.id } : { ...prev, folderId: '' }
-                    )
-                  }
-                  onSelectCategory={(category) => setForm((prev) => ({ ...prev, category }))}
-                />
-              </div>
-            </section>
-
-            {/* Картка 2: Заголовок */}
-            <section className="bg-white rounded-xl border border-[#E6EAF0] p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <Type className="w-4 h-4 text-[#2563EB]" />
-                  <h3 className="text-[13.5px] font-bold text-[#111827]">Заголовок пункту</h3>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <QuestionsMenu questionsCount={form.questions?.length || 0} onOpenQuestions={openQuestions} />
-                  {!showEnglishTitle && (
-                    <button
-                      type="button"
-                      onClick={() => setShowEnglishTitle(true)}
-                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[#E6EAF0] bg-white hover:bg-[#EEF4FF] hover:border-[#BFDBFE] text-[12px] font-medium text-slate-600 hover:text-[#1D4ED8] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>English</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-start gap-2.5">
-                <div className="flex flex-col items-center gap-1 pt-0.5 shrink-0 w-9">
-                  <span className="bg-[#EEF4FF] border border-[#BFDBFE] text-[#1D4ED8] text-[10.5px] font-bold px-1.5 py-0.5 rounded-md w-full text-center">
-                    UK
-                  </span>
                   <button
                     type="button"
-                    onClick={() => setForm((prev) => ({ ...prev, titleRu: '' }))}
-                    className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-1 rounded-md transition-colors cursor-pointer"
-                    title="Очистити заголовок"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-                <textarea
-                  rows={1}
-                  value={form.titleRu || ''}
-                  onChange={(e) => setForm((prev) => ({ ...prev, titleRu: e.target.value }))}
-                  className="flex-1 px-3 py-2 bg-white border border-[#E6EAF0] rounded-lg text-[13.5px] text-[#111827] placeholder:text-slate-400 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 resize-none font-medium transition-colors"
-                  placeholder="Заголовок розділу в договорі"
-                />
-              </div>
-
-              <label className="inline-flex items-center gap-2 text-[12.5px] text-slate-600 font-medium cursor-pointer select-none pl-11">
-                <input
-                  type="checkbox"
-                  checked={form.showTitle !== false}
-                  onChange={(e) => setForm((prev) => ({ ...prev, showTitle: e.target.checked }))}
-                  className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 accent-[#2563EB] h-4 w-4 cursor-pointer"
-                />
-                <span>Показувати заголовок цього пункту в договорі</span>
-              </label>
-
-              {showEnglishTitle && (
-                <div className="flex items-start gap-2.5 pt-3 border-t border-[#E6EAF0]">
-                  <div className="flex flex-col items-center gap-1 pt-0.5 shrink-0 w-9">
-                    <span className="bg-[#EEF4FF] border border-[#BFDBFE] text-[#1D4ED8] text-[10.5px] font-bold px-1.5 py-0.5 rounded-md w-full text-center">
-                      EN
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowEnglishTitle(false);
-                        setForm((prev) => ({ ...prev, titleEn: '' }));
-                      }}
-                      className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-1 rounded-md transition-colors cursor-pointer"
-                      title="Видалити англійський заголовок"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <textarea
-                    rows={1}
-                    value={form.titleEn || ''}
-                    onChange={(e) => setForm((prev) => ({ ...prev, titleEn: e.target.value }))}
-                    className="flex-1 px-3 py-2 bg-white border border-[#E6EAF0] rounded-lg text-[13.5px] text-[#111827] placeholder:text-slate-400 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 resize-none font-medium transition-colors"
-                    placeholder="Title in English"
-                  />
-                </div>
-              )}
-            </section>
-
-            {/* Картка 3: Текст пункту */}
-            <section className="bg-white rounded-xl border border-[#E6EAF0] p-4 sm:p-5 space-y-3.5">
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#2563EB]" />
-                  <h3 className="text-[13.5px] font-bold text-[#111827]">Текст пункту</h3>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <QuestionsMenu questionsCount={form.questions?.length || 0} onOpenQuestions={openQuestions} />
-                  {!showEnglishBody && (
-                    <button
-                      type="button"
-                      onClick={() => setShowEnglishBody(true)}
-                      className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg border border-[#E6EAF0] bg-white hover:bg-[#EEF4FF] hover:border-[#BFDBFE] text-[12px] font-medium text-slate-600 hover:text-[#1D4ED8] transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>English</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Панель параметрів нумерації, режиму та колонок */}
-              <div className="flex flex-wrap items-center justify-between gap-2.5 p-2 bg-[#F7F9FC] rounded-xl border border-[#E6EAF0] text-[12px]">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="inline-flex items-center bg-white rounded-lg p-0.5 border border-[#E6EAF0]">
-                    <button
-                      type="button"
-                      onClick={() => setTextEditorMode('rich')}
-                      className={`px-2.5 py-1 text-[11.5px] rounded-md transition-colors flex items-center gap-1 cursor-pointer select-none ${
-                        textEditorMode === 'rich'
-                          ? 'bg-[#EEF4FF] text-[#1D4ED8] font-semibold'
-                          : 'text-slate-600 hover:text-[#111827]'
-                      }`}
-                      title="Інтерактивний режим із підсвіткою змінних, умов та автонумерацією"
-                    >
-                      <Sparkles className="w-3 h-3 text-[#2563EB]" />
-                      <span>З підсвіткою</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTextEditorMode('plain')}
-                      className={`px-2.5 py-1 text-[11.5px] rounded-md transition-colors flex items-center gap-1 cursor-pointer select-none ${
-                        textEditorMode === 'plain'
-                          ? 'bg-[#EEF4FF] text-[#1D4ED8] font-semibold'
-                          : 'text-slate-600 hover:text-[#111827]'
-                      }`}
-                      title="Відображення чистого тексту без накладання розмітки"
-                    >
-                      <span>Чистий текст</span>
-                    </button>
-                  </div>
-
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 font-medium select-none">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(form.hideNumber)}
-                      onChange={(e) => setForm((prev) => ({ ...prev, hideNumber: e.target.checked }))}
-                      className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 accent-[#2563EB] h-3.5 w-3.5"
-                    />
-                    <span>Без номера пункту</span>
-                  </label>
-
-                  <label className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 font-medium select-none">
-                    <input
-                      type="checkbox"
-                      checked={!form.noAutoSubnumbers}
-                      onChange={(e) => setForm((prev) => ({ ...prev, noAutoSubnumbers: !e.target.checked }))}
-                      className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/20 accent-[#2563EB] h-3.5 w-3.5"
-                    />
-                    <span>Автонумерація (1.1, 1.2…)</span>
-                  </label>
-                </div>
-
-                {/* Колонки для реквізитів */}
-                <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E6EAF0]">
-                  <span className="text-[11px] font-medium text-slate-500 px-1.5 flex items-center gap-1">
-                    <Split className="w-3 h-3 text-[#2563EB]" />
-                    <span>Колонки:</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={textEditing.switchToOneColumn}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                      !form.isMultiColumn || !form.columnsCount || form.columnsCount === 1
-                        ? 'bg-[#2563EB] text-white'
-                        : 'text-slate-600 hover:bg-[#F7F9FC]'
+                    aria-pressed={Boolean(form.isFavorite)}
+                    aria-label="Вибране"
+                    title={form.isFavorite ? 'Прибрати з вибраного' : 'Додати до вибраного'}
+                    onClick={() => patch({ isFavorite: !form.isFavorite })}
+                    className={`w-9 h-9 shrink-0 flex items-center justify-center rounded-lg border cursor-pointer transition-colors ${
+                      form.isFavorite ? 'bg-[#FFFBEB] border-[#FDE68A]' : 'bg-white border-[#E6EAF0] hover:bg-[#F7F9FC]'
                     }`}
-                    title="1 колонка (звичайний текст)"
                   >
-                    1
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => textEditing.switchToColumns(2)}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer ${
-                      form.isMultiColumn && form.columnsCount === 2
-                        ? 'bg-[#2563EB] text-white'
-                        : 'text-slate-600 hover:bg-[#F7F9FC]'
-                    }`}
-                    title="2 колонки (реквізити та підписи 2 сторін)"
-                  >
-                    <Columns2 className="w-3 h-3" />
-                    <span>2 (Реквізити)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => textEditing.switchToColumns(3)}
-                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1 cursor-pointer ${
-                      form.isMultiColumn && form.columnsCount === 3
-                        ? 'bg-[#2563EB] text-white'
-                        : 'text-slate-600 hover:bg-[#F7F9FC]'
-                    }`}
-                    title="3 колонки (реквізити та підписи 3 сторін)"
-                  >
-                    <Columns3 className="w-3 h-3" />
-                    <span>3 (3 сторони)</span>
+                    <Star className={`w-4 h-4 ${form.isFavorite ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-slate-400'}`} />
                   </button>
                 </div>
               </div>
-
-              <ClauseBodyEditor
-                lang="ru"
-                {...bodyEditorProps('contentRu')}
-                onClear={() => setForm((prev) => ({ ...prev, contentRu: '' }))}
-                required={!form.contentEn}
-                containerClassName="flex items-start gap-2.5"
+              <FolderPicker
+                folders={folders}
+                folderId={form.folderId}
+                category={form.category}
+                onSelectFolder={(folder) => patch(folder ? { category: folder.name, folderId: folder.id } : { folderId: '' })}
+                onSelectCategory={(category) => patch({ category })}
               />
+            </div>
 
-              {showEnglishBody && (
-                <ClauseBodyEditor
-                  lang="en"
-                  {...bodyEditorProps('contentEn')}
-                  onClear={() => {
-                    setShowEnglishBody(false);
-                    setForm((prev) => ({ ...prev, contentEn: '' }));
-                  }}
-                  required={false}
-                  containerClassName="flex items-start gap-2.5 pt-3 border-t border-[#E6EAF0]"
-                />
-              )}
-            </section>
-
-            {/* Картка 4: Властивості, правила та атрибути */}
-            <section className="bg-white rounded-xl border border-[#E6EAF0] p-4 sm:p-5 space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b border-[#F1F5F9]">
-                <SlidersHorizontal className="w-4 h-4 text-[#2563EB]" />
-                <h3 className="text-[13.5px] font-bold text-[#111827]">Властивості та правила</h3>
-              </div>
-
-              <AttributesSection
-                key={formInitKey}
-                isFavorite={Boolean(form.isFavorite)}
-                onToggleFavorite={() => setForm((prev) => ({ ...prev, isFavorite: !prev.isFavorite }))}
-                questionsCount={form.questions?.length || 0}
-                orphanedCount={orphanedQuestions.length}
-                onOpenQuestions={openQuestions}
-                showSaveAlsoToLibrary={targetMode === 'document' && Boolean(onSaveToLibrary)}
-                saveAlsoToLibrary={saveAlsoToLibrary}
-                onSaveAlsoToLibraryChange={setSaveAlsoToLibrary}
-                extractedVariables={extractedVariables}
-                attributes={form.attributes || {}}
-                onAddAttribute={(name, value) =>
-                  setForm((prev) => ({ ...prev, attributes: { ...(prev.attributes || {}), [name]: value } }))
-                }
-                onRemoveAttribute={(name) =>
-                  setForm((prev) => {
-                    const next = { ...(prev.attributes || {}) };
-                    delete next[name];
-                    return { ...prev, attributes: next };
-                  })
-                }
+            <div className={sectionCls}>
+              <FieldQuestions
+                fields={extractedVariables}
+                questions={form.questions || []}
+                orphaned={orphanedQuestions}
+                onChange={(questions) => patch({ questions })}
+                onOpenQuestions={() => setIsQuestionsModalOpen(true)}
               />
+            </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-1">
-                <div className="md:col-span-2">
-                  <label className={labelCls}>Опис призначення</label>
+            <div className={`${sectionCls} space-y-2.5`}>
+              <h3 className="text-[13px] font-bold">Вигляд у договорі</h3>
+              <Checkbox label="Показувати заголовок" checked={form.showTitle !== false} onChange={(showTitle) => patch({ showTitle })} />
+              <Checkbox label="Показувати номер пункту" checked={!form.hideNumber} onChange={(shown) => patch({ hideNumber: !shown })} />
+              <Checkbox label="Нумерувати підпункти (1.1, 1.2…)" checked={!form.noAutoSubnumbers} onChange={(on) => patch({ noAutoSubnumbers: !on })} />
+            </div>
+
+            <div className={sectionCls}>
+              <label htmlFor="clause-condition-input" className="block text-[13px] font-bold mb-1.5">Умова включення</label>
+              <input
+                id="clause-condition-input"
+                type="text"
+                value={form.conditionRule || ''}
+                onChange={(e) => patch({ conditionRule: e.target.value })}
+                placeholder="Напр. [Тип] == 'поставка'"
+                className={inputCls}
+              />
+              <p className="text-[12px] text-slate-500 mt-1.5 leading-relaxed">Якщо порожньо, пункт є в договорі завжди.</p>
+            </div>
+
+            <details className={`${sectionCls} group`}>
+              <summary className="flex items-center gap-1.5 text-[13px] font-bold cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                <ChevronRight className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-90" />
+                Додатково
+                {extraCount > 0 && <span className="font-medium text-slate-500">· заповнено: {extraCount}</span>}
+              </summary>
+              <div className="pt-3 space-y-3">
+                <div>
+                  <label htmlFor="clause-description-input" className={labelCls}>Опис призначення</label>
                   <input
+                    id="clause-description-input"
                     type="text"
                     value={form.description || ''}
-                    onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
-                    placeholder="Короткий опис призначення пункту..."
+                    onChange={(e) => patch({ description: e.target.value })}
+                    placeholder="Для чого цей пункт"
                     className={inputCls}
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Оцінка (Rate)</label>
+                  <label htmlFor="clause-tags-input" className={labelCls}>Теги (через кому)</label>
                   <input
-                    type="text"
-                    value={form.rate || ''}
-                    onChange={(e) => setForm((prev) => ({ ...prev, rate: e.target.value }))}
-                    placeholder="Напр. 5"
-                    className={inputCls}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className={labelCls}>Умова включення</label>
-                <input
-                  type="text"
-                  value={form.conditionRule || ''}
-                  onChange={(e) => setForm((prev) => ({ ...prev, conditionRule: e.target.value }))}
-                  placeholder="Напр. [Тип] == 'поставка'"
-                  className={`${inputCls} font-mono text-[12.5px]`}
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                <div>
-                  <label className={labelCls}>Теги (через кому)</label>
-                  <input
+                    id="clause-tags-input"
                     type="text"
                     value={tagsInput}
                     onChange={(e) => setTagsInput(e.target.value)}
@@ -584,8 +426,9 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className={labelCls}>Ключові слова (через кому)</label>
+                  <label htmlFor="clause-keywords-input" className={labelCls}>Ключові слова (через кому)</label>
                   <input
+                    id="clause-keywords-input"
                     type="text"
                     value={keywordsInput}
                     onChange={(e) => setKeywordsInput(e.target.value)}
@@ -593,57 +436,60 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
                     className={inputCls}
                   />
                 </div>
-              </div>
-
-              <div>
-                <label className={labelCls}>Внутрішні коментарі юриста</label>
-                <textarea
-                  value={form.comments || ''}
-                  onChange={(e) => setForm((prev) => ({ ...prev, comments: e.target.value }))}
-                  placeholder="Нотатки щодо застосування цього пункту..."
-                  rows={2}
-                  className="w-full p-3 bg-white border border-[#E6EAF0] rounded-lg text-[13px] text-[#111827] placeholder:text-slate-400 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 resize-y leading-relaxed transition-colors"
+                <div>
+                  <label htmlFor="clause-comments-input" className={labelCls}>Внутрішні коментарі юриста</label>
+                  <textarea
+                    id="clause-comments-input"
+                    value={form.comments || ''}
+                    onChange={(e) => patch({ comments: e.target.value })}
+                    placeholder="Коли застосовувати, на що звернути увагу"
+                    rows={3}
+                    className={`${fieldCls} py-2 resize-y leading-relaxed`}
+                  />
+                </div>
+                <AttributesSection
+                  key={formInitKey}
+                  attributes={form.attributes || {}}
+                  onAddAttribute={(name, value) =>
+                    setForm((prev) => ({ ...prev, attributes: { ...(prev.attributes || {}), [name]: value } }))
+                  }
+                  onRemoveAttribute={(name) =>
+                    setForm((prev) => {
+                      const next = { ...(prev.attributes || {}) };
+                      delete next[name];
+                      return { ...prev, attributes: next };
+                    })
+                  }
                 />
+                <div>
+                  <label htmlFor="clause-rate-input" className={labelCls}>Оцінка (для обміну XML)</label>
+                  <input
+                    id="clause-rate-input"
+                    type="text"
+                    value={form.rate || ''}
+                    onChange={(e) => patch({ rate: e.target.value })}
+                    placeholder="Напр. 5"
+                    className={inputCls}
+                  />
+                </div>
               </div>
-            </section>
-          </form>
-        </div>
+            </details>
+          </aside>
+        </form>
 
-        {/* Підмодалки */}
-        <ClauseQuestionsModal
-          isOpen={isQuestionsModalOpen}
-          onClose={() => setIsQuestionsModalOpen(false)}
-          questions={form.questions || []}
-          availableVariables={extractedVariables}
-          onSave={(updatedQuestions) => {
-            setForm((prev) => ({ ...prev, questions: updatedQuestions }));
-          }}
-          clauseName={form.name}
-        />
-
-        <DslConditionBuilderModal
-          isOpen={isDslBuilderOpen}
-          onClose={() => setIsDslBuilderOpen(false)}
-          availableVariables={extractedVariables}
-          initialSelectedText={textEditing.selectedTextInActiveEditor()}
-          onInsert={(dslText) => {
-            textEditing.formatText(dslText, '');
-          }}
-        />
-
-        {/* Нижня панель дій */}
-        <div className="bg-white border-t border-[#E6EAF0] px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3 shrink-0">
-          <div className="text-[12px] text-slate-500 hidden sm:block tabular-nums">
-            {extractedVariables.length > 0
-              ? `Знайдено полів у тексті: ${extractedVariables.length}`
-              : 'Використовуйте [Назва] для змінних у тексті'}
+        <div className="bg-white border-t border-[#E6EAF0] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-2.5 shrink-0">
+          <div className="mr-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+            {targetMode === 'document' && onSaveToLibrary && (
+              <Checkbox label="Зберегти також у бібліотеку" checked={saveAlsoToLibrary} onChange={setSaveAlsoToLibrary} />
+            )}
+            {isDirty && <span className="text-[12.5px] text-slate-500">Є незбережені зміни</span>}
           </div>
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               disabled={isSaving}
-              className="h-9 px-4 bg-white hover:bg-[#F7F9FC] text-slate-700 border border-[#E6EAF0] text-[13px] font-semibold rounded-lg transition-colors cursor-pointer"
+              className="h-9 px-4 bg-white hover:bg-[#F7F9FC] text-slate-700 border border-[#D5DCE6] text-[13px] font-semibold rounded-lg transition-colors cursor-pointer"
             >
               Скасувати
             </button>
@@ -651,6 +497,7 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
               type="submit"
               form="clause-form"
               disabled={isSaving}
+              title="Зберегти (Ctrl+S)"
               className="h-9 px-5 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white font-semibold text-[13px] rounded-lg transition-colors cursor-pointer"
             >
               {isSaving ? 'Збереження…' : 'Зберегти'}
@@ -658,6 +505,52 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
           </div>
         </div>
       </div>
+
+      <ClauseQuestionsModal
+        isOpen={isQuestionsModalOpen}
+        onClose={() => setIsQuestionsModalOpen(false)}
+        questions={form.questions || []}
+        availableVariables={extractedVariables}
+        onSave={(questions) => patch({ questions })}
+        clauseName={clauseNameFor(form)}
+      />
+
+      <DslConditionBuilderModal
+        isOpen={isDslBuilderOpen}
+        onClose={() => setIsDslBuilderOpen(false)}
+        availableVariables={extractedVariables}
+        initialSelectedText={textEditing.selectedText()}
+        onInsert={(dslText) => textEditing.formatText(dslText, '')}
+      />
+
+      {confirm === 'close' && (
+        <ConfirmDialog
+          title="Закрити без збереження?"
+          text="Зміни в цьому пункті буде втрачено."
+          confirmLabel="Не зберігати"
+          cancelLabel="Продовжити редагування"
+          onCancel={() => setConfirm(null)}
+          onConfirm={onClose}
+        />
+      )}
+      {confirm === 'removeEnglish' && (
+        <ConfirmDialog
+          title="Прибрати переклад?"
+          text="Англійський заголовок і текст цього пункту буде видалено."
+          confirmLabel="Прибрати"
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => { setConfirm(null); removeEnglish(); }}
+        />
+      )}
+      {(confirm === 2 || confirm === 3) && (
+        <ConfirmDialog
+          title="Замінити текст реквізитами?"
+          text={`Замість поточного тексту буде шаблон реквізитів і підписів на ${confirm} колонки.`}
+          confirmLabel="Замінити"
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => { setConfirm(null); textEditing.setColumns(confirm); }}
+        />
+      )}
     </div>
   );
 };

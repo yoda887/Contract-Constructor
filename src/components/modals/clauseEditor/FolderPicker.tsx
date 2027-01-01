@@ -1,8 +1,9 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Folder, FolderOpen, ChevronRight, ChevronDown, ListTree, Route } from 'lucide-react';
+import { Folder, FolderOpen, ChevronDown } from 'lucide-react';
 import { FolderNode } from '../../../types';
 import { FALLBACK_CATEGORIES, buildFolderTree } from './clauseFormModel';
 import { useClickOutside } from '../../../hooks/ui/useClickOutside';
+import { useEscapeKey } from '../../../hooks/ui/useEscapeKey';
 
 interface FolderPickerProps {
   folders: FolderNode[];
@@ -14,7 +15,7 @@ interface FolderPickerProps {
   onSelectCategory: (category: string) => void;
 }
 
-/** Вибір розташування пункту в бібліотеці: шлях («хлібні крихти») або вбудоване дерево папок. */
+/** Вибір папки пункту в бібліотеці. */
 export const FolderPicker: React.FC<FolderPickerProps> = ({
   folders,
   folderId,
@@ -22,11 +23,11 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
   onSelectFolder,
   onSelectCategory,
 }) => {
-  const [locationMode, setLocationMode] = useState<'path' | 'tree'>('path');
-  const [isTreeDropdownOpen, setIsTreeDropdownOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  useClickOutside(dropdownRef, () => setIsTreeDropdownOpen(false), isTreeDropdownOpen);
+  useClickOutside(dropdownRef, () => setIsOpen(false), isOpen);
+  useEscapeKey(() => setIsOpen(false), isOpen);
 
   const folderTree = useMemo(() => buildFolderTree(folders), [folders]);
 
@@ -44,7 +45,7 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
             type="button"
             onClick={() => {
               onSelectFolder(null);
-              setIsTreeDropdownOpen(false);
+              setIsOpen(false);
             }}
             className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] transition-colors flex items-center gap-2 cursor-pointer ${
               !folderId
@@ -65,7 +66,7 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
               type="button"
               onClick={() => {
                 onSelectFolder(node);
-                setIsTreeDropdownOpen(false);
+                setIsOpen(false);
               }}
               className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] transition-colors flex items-center gap-2 cursor-pointer ${
                 selected
@@ -83,7 +84,7 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
     </ul>
   );
 
-  const renderFallbackCategories = (closeOnPick: boolean) => (
+  const renderFallbackCategories = () => (
     <div className="space-y-0.5">
       {FALLBACK_CATEGORIES.map((cat) => {
         const selected = category === cat;
@@ -93,7 +94,7 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
             type="button"
             onClick={() => {
               onSelectCategory(cat);
-              if (closeOnPick) setIsTreeDropdownOpen(false);
+              setIsOpen(false);
             }}
             className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] flex items-center gap-2 cursor-pointer transition-colors ${
               selected
@@ -110,66 +111,26 @@ export const FolderPicker: React.FC<FolderPickerProps> = ({
   );
 
   return (
-    <div className="space-y-2 min-w-0">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-slate-600">Розташування</span>
-        <div className="inline-flex items-center bg-[#F7F9FC] border border-[#E6EAF0] rounded-lg p-0.5">
-          <button
-            type="button"
-            onClick={() => setLocationMode('path')}
-            className={`px-2 py-0.5 text-[11px] font-medium rounded-md flex items-center gap-1 transition-colors cursor-pointer ${
-              locationMode === 'path'
-                ? 'bg-white text-[#1D4ED8] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                : 'text-slate-500 hover:text-[#111827]'
-            }`}
-          >
-            <Route className="w-3 h-3" />
-            <span>Шлях</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setLocationMode('tree')}
-            className={`px-2 py-0.5 text-[11px] font-medium rounded-md flex items-center gap-1 transition-colors cursor-pointer ${
-              locationMode === 'tree'
-                ? 'bg-white text-[#1D4ED8] shadow-[0_1px_2px_rgba(15,23,42,0.06)]'
-                : 'text-slate-500 hover:text-[#111827]'
-            }`}
-          >
-            <ListTree className="w-3 h-3" />
-            <span>Дерево</span>
-          </button>
-        </div>
-      </div>
-
-      {locationMode === 'path' ? (
-        <div className="relative" ref={dropdownRef}>
-          <div className="h-9 px-2.5 bg-white border border-[#E6EAF0] rounded-lg flex items-center gap-1.5 text-[12.5px] overflow-hidden">
-            <span className="inline-flex items-center gap-1 text-slate-500 shrink-0">
-              <FolderOpen className="w-3.5 h-3.5 text-slate-400" />
-              <span>Договори</span>
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-            <button
-              type="button"
-              onClick={() => setIsTreeDropdownOpen((v) => !v)}
-              className="flex-1 min-w-0 flex items-center justify-between gap-1.5 text-left text-[#1D4ED8] font-semibold hover:text-[#1E40AF] cursor-pointer"
-            >
-              <span className="truncate">{currentFolderName}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            </button>
+    <div className="min-w-0">
+      <span id="clause-folder-label" className="block text-[12px] font-medium text-slate-600 mb-1">Папка</span>
+      <div className="relative" ref={dropdownRef}>
+        <button
+          type="button"
+          aria-labelledby="clause-folder-label clause-folder-value"
+          aria-expanded={isOpen}
+          onClick={() => setIsOpen((v) => !v)}
+          className="w-full h-9 px-2.5 bg-white border border-[#E6EAF0] hover:border-[#BFDBFE] rounded-lg flex items-center gap-2 text-left text-[13px] text-[#111827] cursor-pointer"
+        >
+          <FolderOpen className="w-4 h-4 text-slate-400 shrink-0" />
+          <span id="clause-folder-value" className="flex-1 truncate">{currentFolderName}</span>
+          <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+        </button>
+        {isOpen && (
+          <div className="absolute top-full mt-1 inset-x-0 z-40 bg-white border border-[#E6EAF0] rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.12)] max-h-72 overflow-y-auto p-1.5">
+            {folderTree.length > 0 ? renderFolderTreeNodes(folderTree) : renderFallbackCategories()}
           </div>
-
-          {isTreeDropdownOpen && (
-            <div className="absolute top-full mt-1.5 left-0 right-0 sm:right-auto sm:w-72 z-40 bg-white border border-[#E6EAF0] rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.12)] max-h-60 overflow-y-auto p-1.5">
-              {folderTree.length > 0 ? renderFolderTreeNodes(folderTree) : renderFallbackCategories(true)}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="border border-[#E6EAF0] rounded-xl p-2 bg-[#F7F9FC] max-h-48 overflow-y-auto">
-          {folderTree.length > 0 ? renderFolderTreeNodes(folderTree) : renderFallbackCategories(false)}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
