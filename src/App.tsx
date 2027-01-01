@@ -417,6 +417,7 @@ export default function App() {
           library={
             <ClauseLibrary
               {...libraryProps}
+              wide
               onCreateFolder={handleCreateFolder}
               onRenameFolder={handleRenameFolder}
               onDeleteFolder={handleDeleteFolderCascade}

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowRight,
+  ArrowLeft,
   FileText,
   FileUp,
   Layers,
@@ -43,7 +43,7 @@ interface DashboardViewProps {
 const SECTIONS = [
   { id: 'contracts', label: 'Мої договори', hint: 'Натисніть на договір, щоб відкрити його', icon: FileText },
   { id: 'templates', label: 'Шаблони', hint: 'Натисніть на шаблон, щоб створити за ним договір', icon: Layers },
-  { id: 'library', label: 'Бібліотека пунктів', hint: 'Готові пункти для всіх договорів і шаблонів', icon: FolderOpen },
+  { id: 'library', label: 'Бібліотека пунктів', hint: '', icon: FolderOpen },
 ] as const;
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -145,22 +145,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {navigation}
         </aside>
 
-        <main className="flex-1 min-h-0 min-w-0 overflow-y-auto px-4 sm:px-10 py-6 sm:py-8">
-          <div className={`max-w-[1040px] mx-auto flex flex-col gap-5 ${section === 'library' ? 'h-full' : ''}`}>
-            {openContractTitle && (
-              <button
-                type="button"
-                onClick={onReturnToContract}
-                className="self-start max-w-full inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-[#EEF4FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-[13px] font-semibold cursor-pointer"
-              >
-                <span className="truncate">Повернутися до договору «{openContractTitle}»</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
-              </button>
-            )}
-
+        <main className={`flex-1 min-h-0 min-w-0 overflow-y-auto px-4 sm:px-10 ${section === 'library' ? 'py-4 lg:px-6' : 'py-6 sm:py-8'}`}>
+          <div className={`mx-auto flex flex-col ${section === 'library' ? 'max-w-[1600px] h-full gap-3' : 'max-w-[1040px] gap-5'}`}>
             <div>
-              <h1 className="text-[24px] sm:text-[28px] font-bold tracking-tight">{current.label}</h1>
-              <p className="text-[14px] text-slate-500 mt-1">{current.hint}</p>
+              <div className="flex items-center gap-3">
+                {openContractTitle && (
+                  <button
+                    type="button"
+                    onClick={onReturnToContract}
+                    aria-label={`Повернутися до договору «${openContractTitle}»`}
+                    title={`Повернутися до договору «${openContractTitle}»`}
+                    className="h-9 px-3 inline-flex items-center gap-1.5 rounded-lg bg-[#EEF4FF] hover:bg-[#DBEAFE] text-[#1D4ED8] text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <ArrowLeft className="w-4 h-4 shrink-0" />
+                    <span>До договору</span>
+                  </button>
+                )}
+                <h1 className="min-w-0 text-[20px] sm:text-[24px] leading-tight font-bold tracking-tight">{current.label}</h1>
+              </div>
+              {current.hint && <p className="text-[14px] text-slate-500 mt-1.5">{current.hint}</p>}
             </div>
 
             {section === 'library' ? (

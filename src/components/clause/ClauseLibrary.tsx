@@ -16,6 +16,8 @@ import {
   Pencil,
   Check,
   X,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { Clause, FolderNode } from '../../types';
 import { ClauseCard } from './ClauseCard';
@@ -50,6 +52,26 @@ interface ClauseLibraryProps {
   onOpenNewClauseModal?: () => void;
   onOpenXmlImportModal?: () => void;
   onExportXml?: () => void;
+  /** Full-width page: on a large screen folders take a column of their own, so clauses get the whole height. */
+  wide?: boolean;
+}
+
+/** A yes/no display choice kept in the browser; storage may be unavailable (private mode, embedded page). */
+function readFlag(key: string, fallback: boolean): boolean {
+  try {
+    const saved = localStorage.getItem(key);
+    return saved === null ? fallback : saved === '1';
+  } catch {
+    return fallback;
+  }
+}
+
+function writeFlag(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    // only the choice is not remembered
+  }
 }
 
 export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
@@ -78,10 +100,17 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
   onOpenNewClauseModal,
   onOpenXmlImportModal,
   onExportXml,
+  wide = false,
 }) => {
   const INITIAL_BATCH_SIZE = 20;
   const [visibleCount, setVisibleCount] = useState<number>(INITIAL_BATCH_SIZE);
-  const [isFolderSectionOpen, setIsFolderSectionOpen] = useState<boolean>(true);
+  // Remembered separately for the full page and for the narrow panel in the contract editor
+  const foldersKey = wide ? 'library-folders-open' : 'library-panel-folders-open';
+  const [isFolderSectionOpen, setIsFolderSectionOpen] = useState<boolean>(() => readFlag(foldersKey, !wide || window.innerWidth >= 1024));
+  const toggleFolders = (open: boolean) => {
+    setIsFolderSectionOpen(open);
+    writeFlag(foldersKey, open);
+  };
   // Как в библиотеке Word: где искать, язык текста карточек, развернуть все
   const [scope, setScope] = useState<SearchScope>('all');
   const [lang, setLang] = useState<'ru' | 'en'>('ru');
@@ -254,13 +283,13 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
                 </button>
               </div>
             ) : (
-              <span className="truncate">{node.name}</span>
+              <span className="truncate" title={node.name}>{node.name}</span>
             )}
           </div>
 
           {!isRenaming && (
             <div
-              className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
+              className={`${isConfirmingDelete ? 'flex' : 'hidden group-hover:flex group-focus-within:flex'} items-center gap-0.5 shrink-0`}
               onClick={(e) => e.stopPropagation()}
             >
               {isConfirmingDelete ? (
@@ -375,12 +404,129 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
   // Top-level folders have parentId === "" (or legacy null/undefined)
   const rootFolders = activeFolders.filter((f) => !f.parentId);
 
+  const selectedFolderName = selectedFolderId && (folderById[selectedFolderId]?.name || 'Вибрано папку');
+
+  const folderPanel = (
+    <div className={`bg-[#F8FAFC] rounded-xl p-2.5 border border-[#E5E9F0] flex flex-col gap-1 shrink-0 ${wide ? 'lg:w-[300px] min-h-0' : ''}`}>
+      <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-500 uppercase tracking-wider px-1">
+        <button
+          type="button"
+          onClick={() => toggleFolders(!isFolderSectionOpen)}
+          aria-expanded={isFolderSectionOpen}
+          className="flex items-center space-x-1.5 text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
+          title={isFolderSectionOpen ? 'Згорнути папки' : 'Розгорнути папки'}
+        >
+          {isFolderSectionOpen ? (
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+          ) : (
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          )}
+          <BookOpen className="w-3 h-3 text-blue-600" />
+          <span>Папки рубрикатора</span>
+          {!isFolderSectionOpen && selectedFolderId && (
+            <span className="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 normal-case border border-blue-200/60">
+              {selectedFolderName}
+            </span>
+          )}
+        </button>
+        <div className="flex items-center gap-2">
+          {onCreateFolder && (
+            <button
+              type="button"
+              onClick={() => {
+                toggleFolders(true);
+                setCreatingParentId('');
+                setNewFolderName('');
+              }}
+              className="text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
+              title="Створити нову папку верхнього рівня"
+            >
+              <FolderPlus className="w-3.5 h-3.5" />
+            </button>
+          )}
+          {selectedFolderId !== null && (
+            <button
+              type="button"
+              onClick={() => onSelectFolder(null)}
+              className="text-blue-600 hover:underline capitalize text-[11px] font-semibold cursor-pointer"
+            >
+              Скинути
+            </button>
+          )}
+          {wide && (
+            <button
+              type="button"
+              onClick={() => toggleFolders(false)}
+              className="p-0.5 text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
+              aria-label="Згорнути панель папок"
+              title="Згорнути панель папок"
+            >
+              <PanelLeftClose className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {isFolderSectionOpen && (
+        <div className={`max-h-36 overflow-y-auto space-y-0.5 pr-1 pt-1 scrollbar-thin ${wide ? 'lg:max-h-none lg:flex-1 lg:min-h-0' : ''}`}>
+          {creatingParentId === '' && (
+            <div className="pb-1 flex items-center gap-1">
+              <input
+                type="text"
+                autoFocus
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') submitNewFolder();
+                  if (e.key === 'Escape') setCreatingParentId(null);
+                }}
+                placeholder="Нова коренева папка..."
+                className="flex-1 min-w-0 px-2 py-0.5 text-xs bg-white border border-blue-400 rounded focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={submitNewFolder}
+                className="p-1 bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer"
+                title="Створити"
+              >
+                <Check className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCreatingParentId(null)}
+                className="p-1 text-slate-500 hover:bg-slate-200 rounded cursor-pointer"
+                title="Скасувати"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+          {rootFolders.map((rf) => renderFolderNode(rf))}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="h-full flex flex-col min-h-0 space-y-3 cb-ui">
+    <div className={`h-full flex flex-col min-h-0 gap-3 cb-ui ${wide ? 'lg:flex-row lg:gap-4' : ''}`}>
+      {wide && isFolderSectionOpen && folderPanel}
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col gap-3">
       {/* Fixed Top Controls */}
       <div className="shrink-0 space-y-2.5">
         {/* Top Search & Actions */}
         <div className="flex items-center gap-1.5">
+          {wide && !isFolderSectionOpen && (
+            <button
+              type="button"
+              onClick={() => toggleFolders(true)}
+              aria-expanded={false}
+              title="Розгорнути папки"
+              className="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+            >
+              <PanelLeftOpen className="w-4 h-4 text-blue-600" />
+              <span>Папки</span>
+            </button>
+          )}
           <div className="relative flex-1 min-w-0">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
             <input
@@ -439,97 +585,29 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
           )}
         </div>
 
-        {/* Folder Tree Filter (Collapsible Header) */}
-        <div className="bg-[#F8FAFC] rounded-xl p-2.5 border border-[#E5E9F0] space-y-1">
-          <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-500 uppercase tracking-wider px-1">
-            <button
-              type="button"
-              onClick={() => setIsFolderSectionOpen(!isFolderSectionOpen)}
-              className="flex items-center space-x-1.5 text-slate-700 hover:text-slate-900 transition-colors cursor-pointer"
-              title={isFolderSectionOpen ? 'Згорнути рубрикатор' : 'Розгорнути рубрикатор'}
-            >
-              {isFolderSectionOpen ? (
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              )}
-              <BookOpen className="w-3 h-3 text-blue-600" />
-              <span>Папки рубрикатора</span>
-              {!isFolderSectionOpen && selectedFolderId && (
-                <span className="ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-100 text-blue-800 normal-case border border-blue-200/60">
-                  {activeFolders.find((f) => f.id === selectedFolderId)?.name || 'Вибрано папку'}
-                </span>
-              )}
-            </button>
-            <div className="flex items-center gap-2">
-              {onCreateFolder && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsFolderSectionOpen(true);
-                    setCreatingParentId('');
-                    setNewFolderName('');
-                  }}
-                  className="text-slate-500 hover:text-blue-600 transition-colors cursor-pointer"
-                  title="Створити нову папку верхнього рівня"
-                >
-                  <FolderPlus className="w-3.5 h-3.5" />
-                </button>
-              )}
-              {selectedFolderId !== null && (
-                <button
-                  type="button"
-                  onClick={() => onSelectFolder(null)}
-                  className="text-blue-600 hover:underline capitalize text-[11px] font-semibold cursor-pointer"
-                >
-                  Скинути
-                </button>
-              )}
-            </div>
-          </div>
-
-          {isFolderSectionOpen && (
-            <div className="max-h-36 overflow-y-auto space-y-0.5 pr-1 pt-1 scrollbar-thin">
-              {creatingParentId === '' && (
-                <div className="pb-1 flex items-center gap-1">
-                  <input
-                    type="text"
-                    autoFocus
-                    value={newFolderName}
-                    onChange={(e) => setNewFolderName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') submitNewFolder();
-                      if (e.key === 'Escape') setCreatingParentId(null);
-                    }}
-                    placeholder="Нова коренева папка..."
-                    className="flex-1 min-w-0 px-2 py-0.5 text-xs bg-white border border-blue-400 rounded focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={submitNewFolder}
-                    className="p-1 bg-blue-600 text-white rounded hover:bg-blue-700 cursor-pointer"
-                    title="Створити"
-                  >
-                    <Check className="w-3 h-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCreatingParentId(null)}
-                    className="p-1 text-slate-500 hover:bg-slate-200 rounded cursor-pointer"
-                    title="Скасувати"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              )}
-              {rootFolders.map((rf) => renderFolderNode(rf))}
-            </div>
-          )}
-        </div>
+        {!wide && folderPanel}
 
         {/* Строка под поиском — как в Word: Найдено, где искать, язык, развернуть */}
         <div className="cb-sub flex items-center gap-2 flex-wrap px-1 pt-0.5">
-          <span>Знайдено: {filteredClauses.length}</span>
+          <span>
+            Знайдено: {filteredClauses.length}
+            {displayedClauses.length < filteredClauses.length && `, показано ${displayedClauses.length}`}
+          </span>
+          {wide && !isFolderSectionOpen && selectedFolderName && (
+            <span className="inline-flex items-center gap-1 max-w-full px-2 py-0.5 rounded-md bg-[#EEF4FF] text-[#1D4ED8] font-semibold">
+              <Folder className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{selectedFolderName}</span>
+              <button
+                type="button"
+                onClick={() => onSelectFolder(null)}
+                aria-label="Показати пункти з усіх папок"
+                title="Показати пункти з усіх папок"
+                className="p-0.5 rounded hover:bg-[#DBEAFE] cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+          )}
           <select className="cb-select" value={scope} onChange={(e) => setScope(e.target.value as SearchScope)} title="Де шукати">
             <option value="all">усюди</option>
             <option value="name">у назвах</option>
@@ -543,11 +621,6 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
             <input type="checkbox" checked={expandAll} onChange={(e) => setExpandAll(e.target.checked)} />
             Розгорнути
           </label>
-          {filteredClauses.length > INITIAL_BATCH_SIZE && (
-            <span className="w-full text-[11px] text-slate-400">
-              Показано {displayedClauses.length} з {filteredClauses.length}
-            </span>
-          )}
         </div>
       </div>
 
@@ -619,6 +692,7 @@ export const ClauseLibrary: React.FC<ClauseLibraryProps> = ({
             )}
           </>
         )}
+      </div>
       </div>
     </div>
   );
