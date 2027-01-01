@@ -99,13 +99,17 @@ function renderPreviewLineContent(lineText: string) {
 
 export const LivePreview: React.FC<{ text: string; numbering: ClauseLineNumberingOptions }> = ({ text, numbering }) => (
   <>
-    {numberClauseLines(text, numbering).map(({ raw, number }, idx) => (
+    {numberClauseLines(text, numbering).map(({ raw, number, isClauseLine }, idx) => {
+      // The first line of an untitled clause has the clause's own number, even if it is a list item or a table
+      const shownNumber = number || (isClauseLine ? numbering.clauseNum.replace(/\.$/, '') : '');
+      return (
       <div key={idx} className="preview-line">
-        {number && <span className="preview-number">{number}</span>}
+        {shownNumber && <span className="preview-number">{shownNumber}</span>}
         {raw === '' ? <br /> : /^(={3,}|\|{3,})$/.test(raw.trim()) ? (
           <span style={{ color: '#4f46e5', background: '#e0e7ff' }}>{raw}</span>
         ) : renderPreviewLineContent(raw)}
       </div>
-    ))}
+      );
+    })}
   </>
 );

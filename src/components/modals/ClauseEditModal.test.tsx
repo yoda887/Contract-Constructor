@@ -518,6 +518,20 @@ describe('ClauseEditModal: columns and layout', () => {
     expect(numbers(container)).toEqual([]);
   });
 
+  it.each([
+    ['a dash', '- А\n- Б'],
+    ['a bullet', '• А\n• Б'],
+    ['a table', '| А | Б |\n| 1 | 2 |'],
+  ])('shows the number of an untitled clause that starts with %s', (_, contentRu) => {
+    const first = { ...baseClause, id: 'first' } as Clause;
+    const clause = { ...baseClause, showTitle: false, contentRu } as Clause;
+    const { container } = renderModal({ clause, targetMode: 'document', documentClauses: [first, clause] });
+    const numbers = () => [...container.querySelectorAll('.preview-line')].map((l) => l.querySelector('.preview-number')?.textContent ?? '');
+    expect(numbers()).toEqual(['1.2', '']); // an untitled clause is numbered inside the section above it
+    fireEvent.click(screen.getByLabelText('Показувати номер пункту'));
+    expect(numbers()).toEqual(['', '']);
+  });
+
   it('saves the number and sub-number checkboxes', async () => {
     const { container, onSave } = renderModal();
     fireEvent.click(screen.getByLabelText('Показувати номер пункту'));
