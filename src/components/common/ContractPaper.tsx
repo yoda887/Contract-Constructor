@@ -8,7 +8,7 @@ import { ContractDocument, Clause } from '../../types';
 import { HighlightedClauseText } from '../common/HighlightedClauseText';
 import { EditableVariableSpan } from '../common/EditableVariableSpan';
 import { getHierarchicalNumber, isClauseTitleVisible, getClauseTitle } from '../../utils/numbering';
-import { getExpandedRenderedClauses } from '../../utils/variableResolver';
+import { getExpandedRenderedClauses, getNumberedClauses } from '../../utils/variableResolver';
 
 interface ContractPaperProps {
   document: ContractDocument;
@@ -79,15 +79,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
   const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
 
   const expandedItems = getExpandedRenderedClauses(document, { includeDisabled: !readOnly });
-  const clausesForNumbering = expandedItems.map(item => {
-    const cl = { ...item.clause };
-    if (item.totalInstances > 1) {
-      cl.id = `${item.clause.id}-repeat-${item.instanceIndex}`;
-      cl.titleRu = `${item.clause.titleRu || item.clause.titleEn || item.clause.name} (${item.instanceIndex + 1})`;
-      if (cl.titleEn) cl.titleEn = `${item.clause.titleEn} (${item.instanceIndex + 1})`;
-    }
-    return cl;
-  });
+  const clausesForNumbering = getNumberedClauses(expandedItems);
 
   const handleDragStart = (e: React.DragEvent, index: number) => {
     if (readOnly) return;
@@ -122,15 +114,15 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
   };
 
   return (
-    <div className={`bg-white rounded-xl shadow-[0_6px_28px_rgba(15,23,42,0.06)] border border-[#E6EAF0] px-8 py-10 sm:px-12 sm:py-12 min-h-[860px] contract-paper ${variant === 'formal' ? 'paper-formal' : 'paper-editor'} font-contract-serif text-[#111827] text-[14.5px] leading-[1.65] space-y-6 transition-all duration-200`}>
+    <div className={`bg-white rounded-xl shadow-[0_6px_28px_rgba(15,23,42,0.06)] border border-[#E6EAF0] px-8 py-10 sm:px-12 sm:py-12 min-h-[860px] contract-paper ${variant === 'formal' ? 'paper-formal' : 'paper-editor'} text-[#111827] text-[14.5px] leading-[1.65] space-y-6 transition-all duration-200`}>
 
       {/* HEADER */}
       {document.printTitle !== false && (
-        <div className="text-center space-y-2.5 pb-4 font-contract-serif">
-          <h2 className={`font-bold tracking-tight text-[#111827] text-balance leading-tight ${variant === 'formal' ? 'text-[20px] sm:text-[22px] uppercase' : 'text-[20px] sm:text-[22px]'}`}>
+        <div className="text-center space-y-2.5 pb-4">
+          <h2 className={`font-bold text-[#111827] text-balance leading-tight ${variant === 'formal' ? 'text-[20px] sm:text-[22px] uppercase' : 'text-[20px] sm:text-[22px]'}`}>
             {document.title}
           </h2>
-          <div className="flex justify-between items-center text-[13.5px] text-slate-600 font-medium pt-3 border-b border-[#EEF2F6] pb-4 font-contract-serif">
+          <div className="flex justify-between items-center text-[13.5px] text-slate-600 font-medium pt-3 border-b border-[#EEF2F6] pb-4">
             <span>
               <EditableVariableSpan
                 varKey="Місто"
@@ -151,7 +143,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
 
       {/* PREAMBLE (Only if showSystemPreamble is true) */}
       {document.showSystemPreamble === true && (
-        <div className="text-justify text-[14px] leading-[1.5] text-slate-800 font-contract-serif border-b border-slate-100 pb-4">
+        <div className="text-justify text-[14px] leading-[1.5] text-slate-800 border-b border-slate-100 pb-4">
           <p>
             <strong className="font-bold text-slate-900">{document.partyA.name}</strong> ({document.partyA.role}), в особі{' '}
             <EditableVariableSpan
@@ -172,7 +164,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
       )}
 
       {/* CLAUSES LIST WITH UNIFORM MARGINS & HORIZONTAL DIVIDERS */}
-      <div className="pt-2 font-sans divide-y divide-slate-200/70">
+      <div className="pt-2 divide-y divide-slate-200/70">
         {expandedItems.length === 0 ? (
           <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs">
             <p className="text-slate-500 font-medium">У договорі немає пунктів (або всі пункти приховано за умовами активації).</p>
@@ -318,7 +310,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                       )}
 
                       {isFormatAsTitle ? (
-                        <div className="text-center font-bold text-slate-900 text-[14px] leading-[1.5] tracking-wide uppercase border-b border-slate-100 pb-2">
+                        <div className="text-center font-bold text-slate-900 text-[14px] leading-[1.5] uppercase border-b border-slate-100 pb-2">
                           <HighlightedClauseText
                             text={clause.contentRu || clause.contentEn || clause.contentUk || ''}
                             document={tempDoc}
@@ -335,13 +327,13 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                           {document.bilingual ? (
                             <>
                               {(title || titleEn) ? (
-                                <div className="grid grid-cols-2 gap-4 tracking-wide pb-1">
+                                <div className="grid grid-cols-2 gap-4 pb-1">
                                   <ClauseTitle title={title} num={num} clauseLevel={clauseLevel} />
                                   <ClauseTitle title={titleEn} num={num} clauseLevel={clauseLevel} extraClass="italic" />
                                 </div>
                               ) : null}
 
-                              <div className="grid grid-cols-2 gap-4 text-[14px] leading-[1.5] font-contract-serif pt-0.5">
+                              <div className="grid grid-cols-2 gap-4 text-[14px] leading-[1.5] pt-0.5">
                                 <div className="text-justify border-r border-slate-100 pr-3 leading-[1.5] text-slate-800">
                                   <ClauseBody text={clause.contentRu || clause.contentEn || clause.contentUk || ''} title={title} num={num} clause={clause} document={tempDoc} clauseLevel={clauseLevel} onVariableChange={onVariableChange} />
                                 </div>
@@ -353,10 +345,10 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                           ) : (
                             <>
                               {title ? (
-                                <ClauseTitle title={title} num={num} clauseLevel={clauseLevel} extraClass="tracking-wide" />
+                                <ClauseTitle title={title} num={num} clauseLevel={clauseLevel} />
                               ) : null}
 
-                              <div className="clause-content text-[14px] text-justify leading-[1.5] text-slate-800 font-contract-serif">
+                              <div className="clause-content text-[14px] text-justify leading-[1.5] text-slate-800">
                                 <ClauseBody text={clause.contentRu || clause.contentEn || clause.contentUk || ''} title={title} num={num} clause={clause} document={tempDoc} clauseLevel={clauseLevel} onVariableChange={onVariableChange} />
                               </div>
                             </>
@@ -475,7 +467,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
 
       {/* SIGNATURES & REQUISITES (RENDERED ONLY IF NOT ALREADY PROVIDED AS A CLAUSE IN DOCUMENT) */}
       {!hasRequisitesClause(document) && (
-        <div className="pt-8 border-t border-slate-200 grid grid-cols-2 gap-6 text-[14px] font-contract-serif leading-[1.5] text-slate-800">
+        <div className="pt-8 border-t border-slate-200 grid grid-cols-2 gap-6 text-[14px] leading-[1.5] text-slate-800">
           <div className="space-y-1.5">
             <h4 className="font-bold uppercase text-slate-900 border-b pb-1 border-slate-200">
               {document.partyA.role.toUpperCase()}

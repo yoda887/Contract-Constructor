@@ -1,6 +1,6 @@
 import { hasRequisitesClause } from '../utils/requisites';
 import { ContractDocument } from '../types';
-import { resolveDocumentText } from '../utils/variableResolver';
+import { getExpandedRenderedClauses, getNumberedClauses } from '../utils/variableResolver';
 import { getHierarchicalNumber, getClauseTitle, formatContentWithSubnumbers } from '../utils/numbering';
 import { downloadUrl } from '../utils/download';
 
@@ -17,34 +17,61 @@ export function exportDocumentToJson(doc: ContractDocument) {
   downloadUrl(jsonString, `${doc.title.replace(/\s+/g, '_')}.json`);
 }
 
+/** Removes the markup that only matters on screen: <b>, <i>, <u>, <sup>, and column separators. */
+function toPlainText(text: string): string {
+  return text
+    .replace(/\n?[ \t]*(?:={3,}|\|{3,})[ \t]*\n?/g, '\n\n')
+    .replace(/<\/?(?:b|strong|i|em|u|sup)>/gi, '');
+}
+
+/**
+ * The contract as plain text. It has the same content as the preview and the usual DOCX:
+ * clauses switched off by conditions are left out, repeated ones appear once per participant.
+ */
 export function generateFullText(doc: ContractDocument): string {
-  let text = `${doc.title}\n`;
-  text += `${doc.city}                                              ${doc.date}\n\n`;
-  text += `${doc.partyA.name} (${doc.partyA.role}), в особі ${doc.partyA.directorGenitive || doc.partyA.director}, з однієї сторони, та ${doc.partyB.name} (${doc.partyB.role}), в особі ${doc.partyB.directorGenitive || doc.partyB.director}, з іншої сторони, уклали цей Договір про таке:\n\n`;
+  const blocks: string[] = [];
 
-  doc.clauses.forEach((clause, idx) => {
-    const rawNum = getHierarchicalNumber(doc.clauses, idx, doc.includeTitleInClause);
-    const num = doc.includeNumbering !== false ? rawNum : '';
-    const title = getClauseTitle(clause, doc.includeTitleInClause);
-    const hasTitle = Boolean(title);
-    const rawContent = resolveDocumentText(clause.contentRu || clause.contentEn || clause.contentUk || '', doc);
-    const content = formatContentWithSubnumbers(rawContent, num, hasTitle, clause.noAutoSubnumbers);
+  if (doc.printTitle !== false) {
+    blocks.push(`${doc.title}\n${doc.city}                                              ${doc.date}`);
+  }
 
-    if (title) {
-      text += `${num ? `${num}. ` : ''}${title.toUpperCase()}\n`;
-      text += `${content}\n\n`;
-    } else {
-      text += `${content}\n\n`;
+  if (doc.showSystemPreamble === true) {
+const blank = '___________';
+    const side = (p: ContractDocument['partyA']) => `${p.name || blank} (${p.role}), в особі ${p.directorGenitive || p.director || blank}`;
+    blocks.push(`${side(doc.partyA)}, що діє на підставі Статуту, з однієї сторони, та ${side(doc.partyB)}, з іншої сторони, уклали цей Договір про таке:`);
+  }
+
+  const items = getExpandedRenderedClauses(doc);
+  const numbered = getNumberedClauses(items);
+  items.forEach(({ clause, resolvedTextRu }, idx) => {
+    const text = toPlainText(resolvedTextRu);
+    if (clause.formatAsTitle) {
+      blocks.push(text.toUpperCase());
+      return;
     }
+    const num = doc.includeNumbering !== false ? getHierarchicalNumber(numbered, idx, doc.includeTitleInClause) : '';
+    const title = getClauseTitle(clause, doc.includeTitleInClause);
+    const content = formatContentWithSubnumbers(text, num, Boolean(title), clause.noAutoSubnumbers);
+    blocks.push(title ? `${num ? `${num}. ` : ''}${title.toUpperCase()}\n${content}` : content);
   });
 
   if (!hasRequisitesClause(doc)) {
-    text += `РЕКВІЗИТИ ТА ПІДПИСИ СТОРІН:\n\n`;
-    text += `${doc.partyA.role.toUpperCase()}:\n${doc.partyA.name}\nКод ЄДРПОУ: ${doc.partyA.code}\nАдреса: ${doc.partyA.address}\nДиректор: ${doc.partyA.director}\n\n`;
-    text += `${doc.partyB.role.toUpperCase()}:\n${doc.partyB.name}\nКод ЄДРПОУ: ${doc.partyB.code}\nАдреса: ${doc.partyB.address}\nДиректор: ${doc.partyB.director}\n`;
+    blocks.push('АДРЕСИ, РЕКВІЗИТИ ТА ПІДПИСИ СТОРІН');
+    for (const party of [doc.partyA, doc.partyB]) {
+      blocks.push([
+        party.role.toUpperCase(),
+        party.name,
+        `Код ЄДРПОУ / ІПН: ${party.code || '—'}`,
+        `Адреса: ${party.address || '—'}`,
+        `Банк: ${party.bankName || '—'}`,
+        `Рахунок/IBAN: ${party.bankAccount || '—'}`,
+        `Директор: ${party.director || '—'}`,
+        'М.П. ___________________',
+      ].filter(Boolean).join('\n'));
+    }
   }
 
-  return text;
+  return `${blocks.join('\n\n')}\n`;
 }
 
 export function copyDocumentToClipboard(doc: ContractDocument): Promise<void> {
