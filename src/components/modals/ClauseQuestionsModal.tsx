@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { X, Save, Plus, Trash2, HelpCircle, AlertTriangle } from 'lucide-react';
 import { QuestionnaireAnswer } from '../../types';
 import { findOrphanedQuestions, isQuestionFieldMissing, normalizeVariableRef } from '../../utils/clauseFields';
-import { buildQuestion } from '../../utils/questions';
+import { buildQuestion, parseQuestionOptions, QUESTION_TYPE_LABELS } from '../../utils/questions';
+import { QuestionOptionsInput } from '../common/QuestionOptionsInput';
 import { useEscapeKey } from '../../hooks/ui/useEscapeKey';
 
 interface ClauseQuestionsModalProps {
@@ -23,6 +24,7 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
   clauseName
 }) => {
   const [items, setItems] = useState<QuestionnaireAnswer[]>([]);
+  const [newOptions, setNewOptions] = useState('');
   const [newQuestionForm, setNewQuestionForm] = useState<Partial<QuestionnaireAnswer>>({
     label: '',
     type: 'text',
@@ -43,16 +45,21 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
 
   if (!isOpen) return null;
 
+  const canAdd = Boolean(newQuestionForm.label?.trim())
+    && (newQuestionForm.type !== 'select' || parseQuestionOptions(newOptions).length > 0);
+
   const handleAddQuestion = () => {
-    if (!newQuestionForm.label?.trim()) return;
+    if (!canAdd) return;
     const q = buildQuestion({
       label: newQuestionForm.label,
       type: newQuestionForm.type,
-      affectsVariable: newQuestionForm.affectsVariable
+      affectsVariable: newQuestionForm.affectsVariable,
+      options: newOptions
     });
 
     setItems(prev => [...prev, q]);
     setNewQuestionForm({ label: '', type: 'text', affectsVariable: '' });
+    setNewOptions('');
   };
 
   const handleDeleteQuestion = (qId: string) => {
@@ -66,8 +73,19 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
     );
   };
 
+  const handleTypeChange = (qId: string, type: QuestionnaireAnswer['type']) => {
+    setItems(prev => prev.map(q => (q.id === qId
+      ? buildQuestion({ label: q.label, type, affectsVariable: q.affectsVariable, affectsClauseId: q.affectsClauseId }, q)
+      : q)));
+  };
+
+  // While typing the lines are kept as they are; they are cleaned on save
+  const handleOptionsChange = (qId: string, text: string) => {
+    setItems(prev => prev.map(q => (q.id === qId ? { ...q, options: text.split('\n') } : q)));
+  };
+
   const handleApply = () => {
-    onSave(items);
+    onSave(items.map(q => (q.type === 'select' ? { ...q, options: parseQuestionOptions((q.options || []).join('\n')) } : q)));
     onClose();
   };
 
@@ -140,7 +158,7 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
                 </p>
               </div>
             ) : (
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+              <div className="space-y-2">
                 {items.map((q, idx) => {
                   const isMissing = isQuestionFieldMissing(q, availableVariables);
                   return (
@@ -155,9 +173,14 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
                       <div className="space-y-1.5 min-w-0 flex-1">
                         <p className="font-semibold text-[#111827] text-[13px]">{q.label}</p>
                         <div className="flex items-center flex-wrap gap-1.5 text-[11px] text-slate-500 font-mono">
-                          <span className="bg-white border border-[#E6EAF0] text-slate-600 px-1.5 py-0.5 rounded font-medium text-[10.5px]">
-                            {q.type}
-                          </span>
+                          <select
+                            value={q.type}
+                            onChange={(e) => handleTypeChange(q.id, e.target.value as QuestionnaireAnswer['type'])}
+                            aria-label={`Тип відповіді: ${q.label}`}
+                            className="h-7 px-1.5 bg-white border border-[#E6EAF0] rounded-md font-ui-sans text-[12px] text-slate-700 cursor-pointer focus:outline-none focus:border-[#2563EB]"
+                          >
+                            {Object.entries(QUESTION_TYPE_LABELS).map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+                          </select>
                           {q.affectsVariable && (
                             <span>
                               → Поле:{' '}
@@ -167,6 +190,18 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
                             </span>
                           )}
                         </div>
+                        {q.type === 'select' && (
+                          <>
+                            <QuestionOptionsInput
+                              id={`question-options-${q.id}`}
+                              value={(q.options || []).join('\n')}
+                              onChange={(text) => handleOptionsChange(q.id, text)}
+                            />
+                            {parseQuestionOptions((q.options || []).join('\n')).length === 0 && (
+                              <p className="text-[11.5px] font-medium text-amber-800">Додайте хоча б один варіант, інакше список в анкеті буде порожнім.</p>
+                            )}
+                          </>
+                        )}
                         {isMissing && (
                           <div className="space-y-1.5 pt-0.5">
                             <div className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-800 bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-md">
@@ -249,13 +284,14 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
                     onChange={(e) => setNewQuestionForm(prev => ({ ...prev, type: e.target.value as any }))}
                     className="w-full bg-white border border-[#E6EAF0] rounded-lg px-3 py-2 text-[13px] font-medium text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/15 cursor-pointer"
                   >
-                    <option value="text">Текст (text)</option>
-                    <option value="number">Число (number)</option>
-                    <option value="boolean">Так / Ні (boolean)</option>
-                    <option value="select">Вибір зі списку</option>
+                    {Object.entries(QUESTION_TYPE_LABELS).map(([type, label]) => <option key={type} value={type}>{label}</option>)}
                   </select>
                 </div>
               </div>
+
+              {newQuestionForm.type === 'select' && (
+                <QuestionOptionsInput id="clause-new-question-options" value={newOptions} onChange={setNewOptions} />
+              )}
 
               {availableVariables.length > 0 && (
                 <div className="space-y-1.5">
@@ -284,7 +320,8 @@ export const ClauseQuestionsModal: React.FC<ClauseQuestionsModalProps> = ({
               <button
                 type="button"
                 onClick={handleAddQuestion}
-                className="w-full h-9 bg-[#EEF4FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] font-semibold text-[13px] rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                disabled={!canAdd}
+                className="w-full h-9 disabled:opacity-50 disabled:cursor-default bg-[#EEF4FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] font-semibold text-[13px] rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Додати питання до списку</span>

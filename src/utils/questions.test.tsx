@@ -20,8 +20,8 @@ describe('buildQuestion', () => {
   });
   it('gives text questions an empty answer and parses select options', () => {
     expect(buildQuestion({ label: 'Сумма', affectsVariable: '' })).toMatchObject({ type: 'text', value: '', affectsVariable: undefined });
-    expect(buildQuestion({ label: 'Доля', type: 'select', options: '10%, ,30% ' }).options).toEqual(['10%', '30%']);
-    expect(buildQuestion({ label: 'Доля', type: 'text', options: 'a,b' }).options).toBeUndefined();
+    expect(buildQuestion({ label: 'Доля', type: 'select', options: '0,5%\n \n30% \n30%' }).options).toEqual(['0,5%', '30%']);
+    expect(buildQuestion({ label: 'Доля', type: 'text', options: 'a\nb' }).options).toBeUndefined();
     expect(parseQuestionOptions(undefined)).toEqual([]);
   });
   it('keeps the id and the answer when editing, unless the type changes', () => {
@@ -46,12 +46,37 @@ describe('ClauseQuestionsModal', () => {
     render(<ClauseQuestionsModal isOpen onClose={() => {}} questions={[]} availableVariables={['Аванс']} onSave={onSave} />);
     fireEvent.change(screen.getByPlaceholderText(/розмір неустойки/), { target: { value: 'Есть аванс?' } });
     fireEvent.change(screen.getByPlaceholderText('наприклад: 0,5'), { target: { value: '[Аванс]' } });
-    fireEvent.change(document.querySelector('select')!, { target: { value: 'boolean' } });
+    fireEvent.change(screen.getByDisplayValue('Текст'), { target: { value: 'boolean' } });
     fireEvent.click(screen.getByText('Додати питання до списку'));
     fireEvent.click(screen.getByText(/Зберегти|Застосувати/));
     const [saved] = onSave.mock.calls[0][0];
     expect(saved).toMatchObject({ label: 'Есть аванс?', type: 'boolean', affectsVariable: 'Аванс' });
     expect(saved.value).toBeUndefined();
+  });
+
+  it('a new choice question needs options, one per line', () => {
+    const onSave = vi.fn();
+    render(<ClauseQuestionsModal isOpen onClose={() => {}} questions={[]} onSave={onSave} />);
+    fireEvent.change(screen.getByPlaceholderText(/розмір неустойки/), { target: { value: 'Пеня?' } });
+    fireEvent.change(screen.getByDisplayValue('Текст'), { target: { value: 'select' } });
+    const add = screen.getByText('Додати питання до списку').closest('button')!;
+    expect(add.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText(/Варіанти відповіді/), { target: { value: '0,5%\n1%\n' } });
+    fireEvent.click(add);
+    fireEvent.click(screen.getByText('Зберегти питання'));
+    expect(onSave.mock.calls[0][0]).toMatchObject([{ label: 'Пеня?', type: 'select', value: '', options: ['0,5%', '1%'] }]);
+  });
+
+  it('turns an existing question into a choice and edits its options', () => {
+    const onSave = vi.fn();
+    const question = { id: 'q1', label: 'Пеня?', type: 'text', value: '1%', affectsVariable: 'Пеня', affectsClauseId: 'c9' } as QuestionnaireAnswer;
+    render(<ClauseQuestionsModal isOpen onClose={() => {}} questions={[question]} availableVariables={['Пеня']} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText('Тип відповіді: Пеня?'), { target: { value: 'select' } });
+    expect(screen.getByText(/Додайте хоча б один варіант/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Варіанти відповіді/), { target: { value: '0,5%\n\n1%' } });
+    expect(screen.queryByText(/Додайте хоча б один варіант/)).toBeNull();
+    fireEvent.click(screen.getByText('Зберегти питання'));
+    expect(onSave.mock.calls[0][0]).toEqual([{ ...question, type: 'select', value: '', options: ['0,5%', '1%'] }]);
   });
 });
 

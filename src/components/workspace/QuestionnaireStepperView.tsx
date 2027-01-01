@@ -287,6 +287,11 @@ export const QuestionnaireStepperView: React.FC<QuestionnaireStepperViewProps> =
                                 onChange={(e) => onAnswerChange(q.id, e.target.value)}
                                 className="w-full h-10 bg-white border border-[#D5DCE6] rounded-lg px-3.5 text-[13.5px] text-[#111827] focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12"
                               >
+                                <option value="">Оберіть варіант</option>
+                                {/* an answer that is not in the list any more stays visible */}
+                                {qaAnswers[q.id] && !q.options?.includes(String(qaAnswers[q.id])) && (
+                                  <option value={qaAnswers[q.id]}>{qaAnswers[q.id]}</option>
+                                )}
                                 {q.options?.map((opt, i) => (
                                   <option key={i} value={opt}>{opt}</option>
                                 ))}

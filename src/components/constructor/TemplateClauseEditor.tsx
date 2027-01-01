@@ -8,7 +8,8 @@ import {
 import { ContractDocument, Clause, QuestionnaireAnswer } from '../../types';
 import { alignPartyVariablesWithPreamble } from '../../utils/variableResolver';
 import { extractClauseVariablesFromClause, extractClauseVariablesFromText, normalizeVariableRef } from '../../utils/clauseFields';
-import { buildQuestion } from '../../utils/questions';
+import { QUESTION_TYPE_LABELS, buildQuestion } from '../../utils/questions';
+import { QuestionOptionsInput } from '../common/QuestionOptionsInput';
 import { escapeRegExp } from '../../utils/regex';
 import { PartyForm } from '../common/PartyForm';
 
@@ -479,7 +480,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     setEditQType(item.question.type);
     setEditQVar(item.question.affectsVariable || '');
     setEditQTargetClauseId(item.clauseId || item.question.affectsClauseId || '');
-    setEditQOptions((item.question.options || []).join(', '));
+    setEditQOptions((item.question.options || []).join('\n'));
   };
 
   // Save edited question
@@ -1024,18 +1025,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             </div>
 
             {newQType === 'select' && (
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                  Варіанти відповіді (через кому):
-                </label>
-                <input
-                  type="text"
-                  value={newQOptions}
-                  onChange={(e) => setNewQOptions(e.target.value)}
-                  placeholder="10%, 30%, 50%, 100%"
-                  className="w-full text-xs p-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
-                />
-              </div>
+              <QuestionOptionsInput id="new-question-options" value={newQOptions} onChange={setNewQOptions} />
             )}
 
             <div>
@@ -1140,18 +1130,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                     </div>
 
                     {editQType === 'select' && (
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                          Варіанти відповіді (через кому):
-                        </label>
-                        <input
-                          type="text"
-                          value={editQOptions}
-                          onChange={(e) => setEditQOptions(e.target.value)}
-                          placeholder="Варіант 1, Варіант 2"
-                          className="w-full text-xs p-2 bg-white border border-slate-200 rounded-lg text-slate-800"
-                        />
-                      </div>
+                      <QuestionOptionsInput id="edit-question-options" value={editQOptions} onChange={setEditQOptions} />
                     )}
 
                     <div>
@@ -1196,7 +1175,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                       <p className="font-bold text-slate-900 truncate">{question.label}</p>
                       <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                         <span className="px-1.5 py-0.2 rounded bg-slate-100 font-mono text-slate-600 border border-slate-200">
-                          {question.type}
+                          {QUESTION_TYPE_LABELS[question.type]}
                         </span>
                         {question.affectsVariable && (
                           <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 font-mono border border-emerald-200 font-bold">
@@ -1205,7 +1184,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                         )}
                         {question.options && question.options.length > 0 && (
                           <span className="px-1.5 py-0.2 rounded bg-slate-50 text-slate-500 border border-slate-200">
-                            Варіанти: {question.options.join(', ')}
+                            Варіанти: {question.options.join('; ')}
                           </span>
                         )}
                         {clauseTitle && (
