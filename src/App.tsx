@@ -1,5 +1,5 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
-import { AlertTriangle, Plus } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useContractManager } from './hooks/useContractManager';
 import { Header, WorkspaceTab } from './components/common/Header';
 import { ToastContainer } from './components/common/ToastContainer';
@@ -16,6 +16,7 @@ import { TemplateManagerModal } from './components/modals/TemplateManagerModal';
 import { InsertClauseModal, InsertClauseSettings } from './components/modals/InsertClauseModal';
 import { ConflictModal } from './components/modals/ConflictModal';
 import { ContractsModal } from './components/modals/ContractsModal';
+import { CreateClauseButton } from './components/common/CreateClauseButton';
 import { ContractConflictBanner } from './components/common/ContractConflictBanner';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { useAuth } from './contexts/AuthContext';
@@ -345,9 +346,9 @@ export default function App() {
       clauses: newClauses,
       clauseIds: newClauses.map(c => c.id)
     };
-    handleSaveTemplate(templateWithClauses);
-    handleApplyTemplate(templateWithClauses);
-    showToast(`Шаблон "${template.name}" успешно создан`);
+    // Each step reports its own result: a final "created" toast would hide a failed save
+    void handleSaveTemplate(templateWithClauses);
+    void handleApplyTemplate(templateWithClauses);
   };
 
   const handleImportApplyToDocument = (
@@ -390,12 +391,7 @@ export default function App() {
           onOpenContract={(contractId) => openWorkspaceIf(handleOpenContract(contractId))}
           onNewContract={() => openWorkspaceIf(handleNewContract())}
           onDeleteContract={handleDeleteContract}
-          onApplyTemplate={(tpl) => {
-            handleApplyTemplate(tpl);
-            setWorkspaceTab('constructor');
-            setActiveMainMode('drafting');
-            setAppScreen('workspace');
-          }}
+          onApplyTemplate={(tpl) => openWorkspaceIf(handleApplyTemplate(tpl))}
           onOpenTemplatesModal={() => {
             setTemplateModalMode('select');
             setShowTemplateModal(true);
@@ -491,7 +487,7 @@ export default function App() {
                   selectedClauseId={selectedClauseId}
                   onSelectClause={setSelectedClauseId}
                   onRemoveClause={handleRemoveClauseFromDocument}
-                  onAddClause={() => handleStartCreateClause('end')}
+                  onAddClause={handleStartCreateClause}
                 />
               </aside>
 
@@ -548,18 +544,6 @@ export default function App() {
                         setShowEditModal(true);
                       }}
                       onVariableChange={handleVariableChange}
-                      onAddClauseAbove={(clauseId) => {
-                        setSelectedClauseId(clauseId);
-                        setClauseToEdit(null);
-                        setEditModalTarget('document');
-                        setShowEditModal(true);
-                      }}
-                      onAddClauseBelow={(clauseId) => {
-                        setSelectedClauseId(clauseId);
-                        setClauseToEdit(null);
-                        setEditModalTarget('document');
-                        setShowEditModal(true);
-                      }}
                       onOpenLibraryForClause={(clauseId) => {
                         setSelectedClauseId(clauseId);
                         setDraftingTab('library');
@@ -646,18 +630,6 @@ export default function App() {
                       onUpdateDocument={setDocument}
                       selectedClauseId={selectedClauseId}
                       onSelectClause={setSelectedClauseId}
-                      onAddClauseAbove={(clauseId) => {
-                        setSelectedClauseId(clauseId);
-                        setClauseToEdit(null);
-                        setEditModalTarget('document');
-                        setShowEditModal(true);
-                      }}
-                      onAddClauseBelow={(clauseId) => {
-                        setSelectedClauseId(clauseId);
-                        setClauseToEdit(null);
-                        setEditModalTarget('document');
-                        setShowEditModal(true);
-                      }}
                       onEditClause={(clause) => {
                         setClauseToEdit(clause);
                         setEditModalTarget('document');
@@ -670,14 +642,13 @@ export default function App() {
                 </div>
 
                 <div className="p-3 border-t border-[#E6EAF0] bg-white shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => handleStartCreateClause('end')}
-                    className="w-full h-9 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    <Plus className="w-4 h-4 shrink-0" />
-                    <span>Создать пункт</span>
-                  </button>
+                  <CreateClauseButton
+                    label="Создать пункт"
+                    hasClauses={document.clauses.length > 0}
+                    selectedClauseId={selectedClauseInDoc?.id}
+                    selectedClauseNumber={selectedClauseNumber}
+                    onCreate={handleStartCreateClause}
+                  />
                 </div>
               </aside>
             </main>
@@ -738,7 +709,7 @@ export default function App() {
         availableClauses={clauses}
         onSelectTemplate={(tplId) => {
           const tpl = templates.find(t => t.id === tplId);
-          if (tpl) handleApplyTemplate(tpl);
+          if (tpl) void handleApplyTemplate(tpl);
         }}
         onSaveTemplate={handleSaveTemplate}
         onDeleteTemplate={handleDeleteTemplate}

@@ -124,7 +124,7 @@ describe('useContractManager: contract autosave', () => {
     await advance(2000);
     const firstId = saved[0].id;
 
-    act(() => result.current.handleApplyTemplate(tpl2 as any));
+    await act(async () => { await result.current.handleApplyTemplate(tpl2 as any); });
     await advance(3000);
     expect(saved).toHaveLength(1);
     expect(result.current.document.id).not.toBe(firstId);

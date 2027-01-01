@@ -210,6 +210,89 @@ describe('App: redesigned screens', () => {
     expect(document.querySelector('.paper-formal')!.textContent).toContain('2. Расчеты');
   });
 
+  describe('switching to a template', () => {
+    const editPriceAndLeave = async () => {
+      await start();
+      await click(screen.getByText('Анкетирование'));
+      await click(screen.getByText('Поля и переменные'));
+      fireEvent.change(screen.getAllByPlaceholderText('Введите значение...')[0], { target: { value: '100 грн' } });
+      await advance(200); // less than the autosave delay
+      await click(screen.getByText('Назад', { selector: 'header span' }));
+    };
+
+    it('saves the last edit of the open contract first', async () => {
+      await editPriceAndLeave();
+      expect(h.contractSaves).toHaveLength(0);
+      await click(row('Поставка'));
+      await advance(5000);
+      expect(h.contractSaves).toHaveLength(1);
+      expect(h.contractSaves[0].customVariables['Цена']).toBe('100 грн');
+      expect(headerTitle()).toBeTruthy(); // the new contract is open in the editor
+    });
+
+    it('keeps the open contract when the edit cannot be saved', async () => {
+      h.saveContract = async () => { throw new Error('offline'); };
+      await editPriceAndLeave();
+      await click(row('Поставка'));
+      expect(screen.getByText(/переключение отменено/)).toBeTruthy();
+      expect(row('Поставка')).toBeTruthy(); // still on the dashboard
+      h.saveContract = null;
+      await advance(5000);
+      expect(h.contractSaves.at(-1).customVariables['Цена']).toBe('100 грн');
+    });
+
+    it('waits for an autosave that is already running', async () => {
+      const finish: Array<(v: any) => void> = [];
+      h.saveContract = () => new Promise((resolve) => { finish.push(resolve); });
+      await editPriceAndLeave();
+      await advance(2000); // autosave started
+      await click(row('Поставка'));
+      expect(screen.queryByText(/переключение отменено/)).toBeNull();
+      expect(row('Поставка')).toBeTruthy();
+      finish[0]({ status: 'saved', rev: 1 });
+      await advance();
+      expect(headerTitle()).toBeTruthy();
+      expect(h.contractSaves).toHaveLength(1);
+    });
+
+    it('does not store the empty placeholder when nothing was loaded yet', async () => {
+      render(<App />);
+      await advance();
+      act(() => { h.cb.clauses([]); h.cb.folders([]); h.cb.templates([template]); h.cb.contracts([]); });
+      await advance();
+      await click(row('Поставка'));
+      expect(h.contractSaves).toHaveLength(0);
+    });
+  });
+
+  describe('position of a new clause', () => {
+    // Panel button → menu item → save in the clause editor; returns clause ids in contract order
+    const createClause = async (button: string, menuItem: RegExp) => {
+      vi.useRealTimers(); // the editor is a lazily loaded chunk
+      await act(async () => { await import('./components/modals/ClauseEditModal'); });
+      vi.useFakeTimers();
+      await start();
+      await click(screen.getByText('Библиотека клауз'));
+      await click(document.getElementById('doc-clause-c2')!);
+      await click(screen.getByText(button));
+      await click(screen.getByText(menuItem));
+      await advance(50);
+      await click(screen.getByText('Зберегти'));
+      await advance(3000);
+      return h.contractSaves.at(-1).clauses.map((c: any) => (/^c\d$/.test(c.id) ? c.id : 'new'));
+    };
+
+    it.each([
+      ['Создать пункт', /^Выше пункта/, ['c1', 'new', 'c2', 'c3']],
+      ['Создать пункт', /^Ниже пункта/, ['c1', 'c2', 'new', 'c3']],
+      ['Создать пункт', /^В начало/, ['new', 'c1', 'c2', 'c3']],
+      ['Добавить раздел', /^Выше пункта/, ['c1', 'new', 'c2', 'c3']],
+      ['Добавить раздел', /^В конец/, ['c1', 'c2', 'c3', 'new']],
+    ])('%s, %s', async (button, item, expected) => {
+      expect(await createClause(button, item)).toEqual(expected);
+    });
+  });
+
   it('runs the audit from the header menu', async () => {
     await start();
     await click(screen.getByText('Библиотека клауз'));

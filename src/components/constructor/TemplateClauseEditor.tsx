@@ -19,8 +19,6 @@ interface TemplateClauseEditorProps {
   onSwitchToLibrary: () => void;
   selectedClauseId?: string | null;
   onSelectClause?: (clauseId: string | null) => void;
-  onAddClauseAbove?: (clauseId: string) => void;
-  onAddClauseBelow?: (clauseId: string) => void;
   showToast?: (msg: string) => void;
 }
 
@@ -31,8 +29,6 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
   onSwitchToLibrary,
   selectedClauseId,
   onSelectClause,
-  onAddClauseAbove,
-  onAddClauseBelow,
   showToast
 }) => {
   // Sub-tab selection: 'rules' | 'questions' | 'variables' | 'document'

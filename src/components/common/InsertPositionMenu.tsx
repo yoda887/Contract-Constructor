@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 
 export type InsertPosition = 'above' | 'below' | 'start' | 'end';
 
-/** Look of the menu: next to a library card, or under the "Создать пункт" toolbar button. */
+/** Look of the menu: next to a library card, under a toolbar button, or above a button at the bottom of a panel. */
 const VARIANTS = {
   card: {
     container: 'absolute top-4 left-0 z-50 w-56 bg-white rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.12)] border border-[#E6EAF0] p-1.5 text-xs text-[#111827] font-ui-sans',
@@ -15,6 +15,13 @@ const VARIANTS = {
   },
   toolbar: {
     container: 'absolute top-full left-0 mt-1.5 z-50 w-56 bg-white rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.12)] border border-[#E6EAF0] p-1.5 text-xs text-[#111827] font-ui-sans',
+    header: 'px-2.5 py-1.5',
+    selectedTint: 'bg-[#EEF4FF]',
+    relative: 'w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EEF4FF] hover:text-[#1D4ED8] flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs whitespace-nowrap',
+    edge: 'w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#F7F9FC] hover:text-[#111827] flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs',
+  },
+  panel: {
+    container: 'absolute bottom-full left-0 right-0 mb-1.5 z-50 bg-white rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.12)] border border-[#E6EAF0] p-1.5 text-xs text-[#111827] font-ui-sans',
     header: 'px-2.5 py-1.5',
     selectedTint: 'bg-[#EEF4FF]',
     relative: 'w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-[#EEF4FF] hover:text-[#1D4ED8] flex items-center space-x-2 font-medium cursor-pointer transition-colors text-xs whitespace-nowrap',

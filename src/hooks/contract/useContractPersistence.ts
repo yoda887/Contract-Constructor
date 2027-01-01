@@ -200,12 +200,19 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
       showToast('Сначала разрешите конфликт версий текущего договора');
       return false;
     }
+    // An autosave may be running: let it finish, then save what it did not include.
+    await saveInFlightRef.current;
     if (!canWrite || latestJsonRef.current === lastSavedJsonRef.current) return true;
-    const ok = await performSave();
-    if (!ok) {
-      showToast('Не удалось сохранить текущий договор — переключение отменено');
+    // The empty placeholder shown before any contract or template was loaded is not a contract.
+    if (!isContractHydrated && latestContractRef.current.clauses.length === 0) return true;
+    // Repeat if something was typed while the previous write was running.
+    while (latestJsonRef.current !== lastSavedJsonRef.current) {
+      if (!(await performSave())) {
+        showToast('Не удалось сохранить текущий договор — переключение отменено');
+        return false;
+      }
     }
-    return ok;
+    return true;
   };
 
   /** Returns true when the requested contract is in the editor. */
@@ -384,6 +391,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     lastSavedAt,
     contractConflict,
     markFreshContract,
+    flushBeforeSwitch,
     handleOpenContract,
     handleNewContract,
     handleDeleteContract,

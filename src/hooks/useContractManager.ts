@@ -149,17 +149,26 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [templates, clauses, isDbLoaded, selectedTemplateId, restoreState]);
 
-  // Apply Template: starts a NEW contract (new id), so the previously filled
-  // contract stays intact in Firestore instead of being overwritten.
-  const handleApplyTemplate = (tpl: SampleTemplate) => {
+  // Starts a NEW contract (new id) from a template. Replaces the editor content without saving it.
+  const startContractFromTemplate = (tpl: SampleTemplate) => {
     fillDocumentFromTemplate(tpl, true);
     setQaStepIndex(0);
     showToast(`Загружен шаблон "${tpl.name}" из базы данных`);
   };
 
+  /**
+   * Apply Template: saves pending edits of the open contract first, so they are not lost with
+   * the editor content. Returns false when that failed and the open contract was kept.
+   */
+  const handleApplyTemplate = async (tpl: SampleTemplate): Promise<boolean> => {
+    if (!(await persistence.flushBeforeSwitch())) return false;
+    startContractFromTemplate(tpl);
+    return true;
+  };
+
   // "New contract" / contract deleted: fill the blank contract from the active template
   onStartFreshContractRef.current = () => {
-    if (activeTemplate) handleApplyTemplate(activeTemplate);
+    if (activeTemplate) startContractFromTemplate(activeTemplate);
     else setQaAnswers({});
   };
 
