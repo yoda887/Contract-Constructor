@@ -1,5 +1,6 @@
 import React from 'react';
 import { ClauseLineNumberingOptions, numberClauseLines } from '../../../utils/numbering';
+import { isTableLine } from '../../../utils/clauseSyntax';
 
 /**
  * Highlighted overlay shown under the body textarea: [variables], {IF}/{ELSE}/{ENDIF},
@@ -8,7 +9,7 @@ import { ClauseLineNumberingOptions, numberClauseLines } from '../../../utils/nu
  */
 // Helper to parse line text into formatted JSX elements (yellow highlight for variables & HTML tags)
 // Ensures exact 1:1 font metrics and zero horizontal padding so that the overlay aligns pixel-for-pixel with the textarea
-function renderPreviewLineContent(lineText: string) {
+function renderPreviewLineContent(lineText: string, isTable = false) {
   // Regex splits variables [...], DSL condition tags {...}, and formatting tags <b>, <i>, <u>, <sup>, etc.
   const parts = lineText.split(/(\{[^}]+\}|\[[^\]]+\]|<\/?b>|<\/?i>|<\/?u>|<\/?sup>|<\/?del>|<\/?s>)/gi);
 
@@ -93,6 +94,11 @@ function renderPreviewLineContent(lineText: string) {
       );
     }
 
+    if (isTable) {
+      return part.split(/(\|)/).map((piece, i) => (
+        <span key={`cell-${index}-${i}`} style={piece === '|' ? { color: '#2563eb' } : undefined}>{piece}</span>
+      ));
+    }
     return <span key={`txt-${index}`}>{part}</span>;
   });
 }
@@ -103,11 +109,11 @@ export const LivePreview: React.FC<{ text: string; numbering: ClauseLineNumberin
       // The first line of an untitled clause has the clause's own number, even if it is a list item or a table
       const shownNumber = number || (isClauseLine ? numbering.clauseNum.replace(/\.$/, '') : '');
       return (
-      <div key={idx} className="preview-line">
+      <div key={idx} className={`preview-line ${isTableLine(raw) ? 'is-table' : ''}`}>
         {shownNumber && <span className="preview-number">{shownNumber}</span>}
         {raw === '' ? <br /> : /^(={3,}|\|{3,})$/.test(raw.trim()) ? (
           <span style={{ color: '#4f46e5', background: '#e0e7ff' }}>{raw}</span>
-        ) : renderPreviewLineContent(raw)}
+        ) : renderPreviewLineContent(raw, isTableLine(raw))}
       </div>
       );
     })}

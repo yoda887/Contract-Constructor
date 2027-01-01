@@ -11,6 +11,7 @@ import {
   toggleLinePrefix as toggleLinePrefixText,
   wrapSelection,
 } from './clauseFormModel';
+import { editTable, insertTable, moveInTable, tableAt } from './tableEditing';
 import type { BodyEditorActions } from './EditorToolbar';
 
 type SetForm = React.Dispatch<React.SetStateAction<ClauseForm>>;
@@ -90,17 +91,34 @@ export function useClauseTextEditing(form: ClauseForm, setForm: SetForm) {
     changeIndent: (direction) => { applyEdit(activeEditor, (text, start, end) => indentLines(text, start, end, direction)); },
     format: formatText,
     insertColumnSeparator,
+    isInTable: () => {
+      const ta = refFor(activeEditor).current;
+      return Boolean(ta && visited.current.has(activeEditor) && tableAt(ta.value, ta.selectionStart));
+    },
+    insertTable: (rows, cols) => { applyEdit(activeEditor, (text, _start, end) => insertTable(text, end, rows, cols)); },
+    editTable: (command) => { applyEdit(activeEditor, (text, start) => editTable(text, start, command)); },
     undo: () => undoOrRedo('undo'),
     redo: () => undoOrRedo('redo'),
   };
 
-  /** Tab / Shift+Tab indent, Word-like Backspace at the start of a line. */
+  /** Tab / Shift+Tab indent or move between table cells, Word-like Backspace at the start of a line. */
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, field: BodyField) => {
     const target = e.currentTarget;
     const start = target.selectionStart;
     const end = target.selectionEnd;
     const val = target.value;
     const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+
+    // In a table Tab goes to the next cell and Enter to the cell below: a line break would tear the row
+    const isInsideRow = start > lineStart && val[start] !== undefined && val[start] !== '\n';
+    const tableMove = e.key === 'Tab'
+      ? moveInTable(val, start, e.shiftKey ? 'previous' : 'next')
+      : e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && isInsideRow ? moveInTable(val, start, 'down') : null;
+    if (tableMove) {
+      e.preventDefault();
+      replaceText(field, tableMove);
+      return;
+    }
 
     if (e.key === 'Tab') {
       e.preventDefault();

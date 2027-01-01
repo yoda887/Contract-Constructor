@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
 import {
-  Braces, ChevronDown, Columns2, GitBranch, Highlighter, Indent, Link2, List, Outdent, Redo2, Undo2,
+  Braces, ChevronDown, Columns2, GitBranch, Highlighter, Indent, Link2, List, Outdent, Redo2, Table, Undo2,
 } from 'lucide-react';
 import { Clause } from '../../../types';
 import { extractClauseSubItems, getHierarchicalNumber, isClauseTitleVisible } from '../../../utils/numbering';
 import { useClickOutside } from '../../../hooks/ui/useClickOutside';
 import { useEscapeKey } from '../../../hooks/ui/useEscapeKey';
+import type { TableCommand } from './tableEditing';
 
 /** Дії панелі форматування; діють на виділений текст у полі, де був курсор. */
 export interface BodyEditorActions {
@@ -14,6 +15,9 @@ export interface BodyEditorActions {
   format: (startTag: string, endTag: string) => void;
   insertColumnSeparator: () => void;
   setColumns: (columns: 1 | 2 | 3) => void;
+  isInTable: () => boolean;
+  insertTable: (rows: number, cols: number) => void;
+  editTable: (command: TableCommand) => void;
   undo: () => void;
   redo: () => void;
   openDslBuilder: () => void;
@@ -40,6 +44,9 @@ const ToolButton: React.FC<{ title: string; onClick: () => void; className?: str
 const labelledBtn =
   'h-8 px-2 rounded-md flex items-center gap-1.5 text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap';
 
+/** Ширина меню на планшеті та комп'ютері (sm:w-[310px]). */
+const MENU_WIDTH = 310;
+
 const ToolMenu: React.FC<{
   label: string;
   title: string;
@@ -47,8 +54,15 @@ const ToolMenu: React.FC<{
   children: (close: () => void) => React.ReactNode;
 }> = ({ label, title, icon, children }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [opensLeft, setOpensLeft] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const close = () => setIsOpen(false);
+  const toggle = () => {
+    // Меню, якому бракує місця праворуч, відкривається ліворуч
+    const toolbar = ref.current?.closest('[role=toolbar]')?.getBoundingClientRect();
+    if (ref.current && toolbar) setOpensLeft(ref.current.getBoundingClientRect().left + MENU_WIDTH > toolbar.right);
+    setIsOpen((v) => !v);
+  };
   useClickOutside(ref, close, isOpen);
   useEscapeKey(close, isOpen);
 
@@ -60,7 +74,7 @@ const ToolMenu: React.FC<{
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onMouseDown={keepFocus}
-        onClick={() => setIsOpen((v) => !v)}
+        onClick={toggle}
         className={`${labelledBtn} ${isOpen ? 'bg-[#EEF4FF] text-[#1D4ED8]' : 'text-slate-700 hover:bg-[#EEF4FF] hover:text-[#1D4ED8]'}`}
       >
         {icon}
@@ -70,7 +84,7 @@ const ToolMenu: React.FC<{
       {isOpen && (
         <div
           role="menu"
-          className="absolute top-full mt-1 left-1 right-1 sm:left-0 sm:right-auto sm:w-[310px] max-h-72 overflow-y-auto z-30 p-1 bg-white border border-[#E6EAF0] rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)]"
+          className={`absolute top-full mt-1 left-1 right-1 ${opensLeft ? 'sm:left-auto sm:right-0' : 'sm:left-0 sm:right-auto'} sm:w-[310px] max-h-80 overflow-y-auto z-30 p-1 bg-white border border-[#E6EAF0] rounded-xl shadow-[0_12px_32px_rgba(15,23,42,0.14)]`}
         >
           {children(close)}
         </div>
@@ -93,6 +107,50 @@ const MenuItem: React.FC<{ onClick: () => void; hint?: string; className?: strin
     {hint && <span className="block text-[11.5px] text-slate-500 truncate">{hint}</span>}
   </button>
 );
+
+const MAX_TABLE_ROWS = 6;
+const MAX_TABLE_COLS = 8;
+
+/** Вибір розміру нової таблиці на сітці, як у Word. */
+const TableSizePicker: React.FC<{ onPick: (rows: number, cols: number) => void }> = ({ onPick }) => {
+  const [size, setSize] = useState({ rows: 0, cols: 0 });
+  return (
+    <div className="p-2">
+      <p className="text-[12.5px] font-medium text-[#111827] mb-2">
+        {size.rows ? `Рядків: ${size.rows}, стовпців: ${size.cols}` : 'Виберіть розмір таблиці'}
+      </p>
+      <div className="grid gap-1 w-max" style={{ gridTemplateColumns: `repeat(${MAX_TABLE_COLS}, 28px)` }}>
+        {Array.from({ length: MAX_TABLE_ROWS * MAX_TABLE_COLS }, (_, i) => {
+          const rows = Math.floor(i / MAX_TABLE_COLS) + 1;
+          const cols = (i % MAX_TABLE_COLS) + 1;
+          const isIncluded = rows <= size.rows && cols <= size.cols;
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Рядків: ${rows}, стовпців: ${cols}`}
+              onMouseDown={keepFocus}
+              onMouseEnter={() => setSize({ rows, cols })}
+              onFocus={() => setSize({ rows, cols })}
+              onClick={() => onPick(rows, cols)}
+              className={`h-7 rounded border cursor-pointer ${isIncluded ? 'bg-[#DBEAFE] border-[#2563EB]' : 'bg-white border-[#D5DCE6]'}`}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+const TABLE_COMMANDS: Array<[TableCommand, string]> = [
+  ['rowAbove', 'Додати рядок вище'],
+  ['rowBelow', 'Додати рядок нижче'],
+  ['colLeft', 'Додати стовпець ліворуч'],
+  ['colRight', 'Додати стовпець праворуч'],
+  ['deleteRow', 'Видалити рядок'],
+  ['deleteCol', 'Видалити стовпець'],
+  ['deleteTable', 'Видалити таблицю'],
+];
 
 const Divider = () => <span className="w-px h-5 bg-[#E6EAF0] mx-1 hidden sm:block" />;
 
@@ -183,6 +241,25 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
             </>
           );
         }}
+      </ToolMenu>
+
+      <ToolMenu label="Таблиця" title="Вставити таблицю або змінити ту, де стоїть курсор" icon={<Table className="w-3.5 h-3.5 hidden sm:block" />}>
+        {(close) => (actions.isInTable() ? (
+          <>
+            {TABLE_COMMANDS.map(([command, label]) => (
+              <MenuItem
+                key={command}
+                onClick={() => { actions.editTable(command); close(); }}
+                className={command.startsWith('delete') ? 'text-rose-700' : ''}
+              >
+                {label}
+              </MenuItem>
+            ))}
+            <p className="px-2.5 py-1.5 text-[11.5px] text-slate-500">Tab — наступна клітинка, Enter — клітинка нижче</p>
+          </>
+        ) : (
+          <TableSizePicker onPick={(rows, cols) => { actions.insertTable(rows, cols); close(); }} />
+        ))}
       </ToolMenu>
 
       <ToolMenu label="Колонки" title="Реквізити та підписи у 2–3 колонки" icon={<Columns2 className="w-3.5 h-3.5 hidden sm:block" />}>

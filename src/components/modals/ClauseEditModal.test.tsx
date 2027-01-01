@@ -451,6 +451,29 @@ describe('ClauseEditModal: formatting toolbar', () => {
     expect(ruBody().value).toBe('См. [ref:other1]');
   });
 
+  it('inserts a table of the chosen size and edits it', () => {
+    renderModal();
+    focusWithSelection('Ціни:', 5, 5);
+    fireEvent.click(screen.getByText('Таблиця'));
+    fireEvent.click(screen.getByLabelText('Рядків: 2, стовпців: 2'));
+    expect(ruBody().value).toBe('Ціни:\n|   |   |\n|   |   |');
+    ruBody().setSelectionRange(8, 8);
+    fireEvent.click(screen.getByText('Таблиця'));
+    fireEvent.click(screen.getByText('Додати стовпець праворуч'));
+    expect(ruBody().value).toBe('Ціни:\n|   |   |   |\n|   |   |   |');
+  });
+
+  it('Tab and Enter in a table do not break its rows', () => {
+    renderModal();
+    const ta = focusWithSelection('| а | б |', 3, 3);
+    fireEvent.keyDown(ta, { key: 'Enter' });
+    expect(ruBody().value).toBe('| а | б |\n|   |   |');
+    ta.setSelectionRange(0, 0);
+    expect(fireEvent.keyDown(ta, { key: 'Enter' })).toBe(true); // at the start of the line: a usual new line
+    fireEvent.keyDown(ta, { key: 'Tab' });
+    expect(ruBody().value.startsWith('|')).toBe(true);
+  });
+
   it('inserts the DSL built in the condition builder', () => {
     renderModal();
     focusWithSelection('Текст', 5, 5);
