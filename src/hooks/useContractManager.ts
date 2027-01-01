@@ -548,7 +548,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
   const handleSaveTemplate = templatesApi.handleSaveTemplate;
   const {
     contracts, contractConflict, saveStatus, saveError, lastSavedAt,
-    handleOpenContract, handleNewContract, handleDeleteContract, handleRetrySave,
+    handleOpenContract, handleNewContract, handleDeleteContract, handleSaveContractNow, handleRetrySave,
     handleContractConflictTakeRemote, handleContractConflictOverwrite, handleContractConflictSaveCopy,
   } = persistence;
 
@@ -642,6 +642,7 @@ export function useContractManager(isAuthorized: boolean = false, canWrite: bool
     handleOpenContract,
     handleNewContract,
     handleDeleteContract,
+    handleSaveContractNow,
     handleRetrySave
   };
 }

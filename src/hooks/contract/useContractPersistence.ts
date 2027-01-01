@@ -62,7 +62,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
   const [saveTick, setSaveTick] = useState(0); // bumps after each save to re-check for newer edits
   const lastSavedJsonRef = useRef<string | null>(null);
   const baselinePendingRef = useRef(false); // next payload becomes the baseline instead of being saved
-  const saveInFlightRef = useRef(false);
+  const saveInFlightRef = useRef<Promise<boolean> | null>(null); // the running write, if any
   // rev of the Firestore version the editor is based on (0 = never saved)
   const baseRevRef = useRef(0);
   const [contractConflict, setContractConflict] = useState<ContractConflict | null>(null);
@@ -125,30 +125,33 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     const json = latestJsonRef.current;
     if (json === lastSavedJsonRef.current) return true;
 
-    saveInFlightRef.current = true;
-    setSaveStatus('saving');
-    try {
-      const result = await saveContractToDb(snapshot, baseRevRef.current);
-      if (result.status === 'conflict') {
-        setContractConflict({ remote: result.remote });
-        setSaveStatus('conflict');
+    const write = async (): Promise<boolean> => {
+      setSaveStatus('saving');
+      try {
+        const result = await saveContractToDb(snapshot, baseRevRef.current);
+        if (result.status === 'conflict') {
+          setContractConflict({ remote: result.remote });
+          setSaveStatus('conflict');
+          return false;
+        }
+        baseRevRef.current = result.rev;
+        lastSavedJsonRef.current = json;
+        setLastSavedAt(Date.now());
+        setSaveError(null);
+        setSaveStatus(latestJsonRef.current === json ? 'saved' : 'dirty');
+        writeLastContractId(snapshot.id);
+        return true;
+      } catch (err) {
+        setSaveError(errorMessage(err));
+        setSaveStatus('error');
         return false;
+      } finally {
+        saveInFlightRef.current = null;
+        setSaveTick((t) => t + 1);
       }
-      baseRevRef.current = result.rev;
-      lastSavedJsonRef.current = json;
-      setLastSavedAt(Date.now());
-      setSaveError(null);
-      setSaveStatus(latestJsonRef.current === json ? 'saved' : 'dirty');
-      writeLastContractId(snapshot.id);
-      return true;
-    } catch (err) {
-      setSaveError(errorMessage(err));
-      setSaveStatus('error');
-      return false;
-    } finally {
-      saveInFlightRef.current = false;
-      setSaveTick((t) => t + 1);
-    }
+    };
+    saveInFlightRef.current = write();
+    return saveInFlightRef.current;
   }, []);
 
   // Debounced autosave
@@ -205,20 +208,23 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     return ok;
   };
 
-  const handleOpenContract = async (contractId: string) => {
-    if (contractId === document.id) return;
-    if (!(await flushBeforeSwitch())) return;
+  /** Returns true when the requested contract is in the editor. */
+  const handleOpenContract = async (contractId: string): Promise<boolean> => {
+    if (contractId === document.id) return true;
+    if (!(await flushBeforeSwitch())) return false;
     try {
       const loaded = await getContractFromDb(contractId);
       if (!loaded || loaded.deleted) {
         showToast('Договор не найден — возможно, он был удалён');
-        return;
+        return false;
       }
       loadContractIntoState(loaded);
       setSaveStatus(canWrite ? 'saved' : 'readonly');
       showToast(`Открыт договор «${loaded.title}»`);
+      return true;
     } catch (err) {
       showToast(`Ошибка загрузки договора: ${errorMessage(err)}`);
+      return false;
     }
   };
 
@@ -233,10 +239,33 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     }
   };
 
-  const handleNewContract = async () => {
-    if (!(await flushBeforeSwitch())) return;
+  /** Returns false when the current contract could not be saved and stays open. */
+  const handleNewContract = async (): Promise<boolean> => {
+    if (!(await flushBeforeSwitch())) return false;
     startFreshContract();
     showToast('Создан новый договор');
+    return true;
+  };
+
+  /**
+   * Explicit save ("Создать договор"): writes the contract now, including a fresh one
+   * that was not edited yet. Returns true only when the current content is stored.
+   */
+  const handleSaveContractNow = async (): Promise<boolean> => {
+    if (!canWrite) {
+      showToast('Недостаточно прав для сохранения договора');
+      return false;
+    }
+    if (contractConflict) {
+      showToast('Сначала разрешите конфликт версий текущего договора');
+      return false;
+    }
+    // An autosave may be running: wait for it, then save whatever it did not include.
+    await saveInFlightRef.current;
+    if (baseRevRef.current === 0) lastSavedJsonRef.current = null; // never stored yet
+    const ok = await performSave();
+    if (!ok) showToast('Не удалось сохранить договор');
+    return ok;
   };
 
   /** Moves a contract to the trash (it can be restored for 30 days). */
@@ -358,6 +387,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     handleOpenContract,
     handleNewContract,
     handleDeleteContract,
+    handleSaveContractNow,
     handleRetrySave,
     handleContractConflictTakeRemote,
     handleContractConflictOverwrite,

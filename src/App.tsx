@@ -45,6 +45,7 @@ export default function App() {
   const {
     setActiveMainMode,
     templates,
+    selectedTemplateId,
     selectedClauseId,
     setSelectedClauseId,
     document,
@@ -81,6 +82,7 @@ export default function App() {
     showAuditModal,
     setShowAuditModal,
     auditResult,
+    handleRunAudit,
     handleApplyTemplate,
     handleQaAnswerChange,
     handleVariableChange,
@@ -111,6 +113,7 @@ export default function App() {
     handleOpenContract,
     handleNewContract,
     handleDeleteContract,
+    handleSaveContractNow,
     handleRetrySave,
     deletedContracts,
     deletedTemplates,
@@ -141,6 +144,19 @@ export default function App() {
   const handleTabChange = (tab: WorkspaceTab) => {
     setWorkspaceTab(tab);
     setActiveMainMode(tab === 'qa' ? 'qa' : 'drafting');
+  };
+
+  /** Switches to the editor only if the contract was really opened (otherwise a toast explains why). */
+  const openWorkspaceIf = async (opened: Promise<boolean>) => {
+    if (!(await opened)) return;
+    handleTabChange('constructor');
+    setAppScreen('workspace');
+  };
+
+  /** "Создать договор": saves the contract itself (never the template) and confirms only a real save. */
+  const handleCreateContract = async () => {
+    if (!(await handleSaveContractNow())) return;
+    setAppScreen((screen) => (screen === 'workspace' ? 'success' : screen));
   };
 
   const handleDownloadDocx = async (opts?: {
@@ -371,18 +387,8 @@ export default function App() {
           isOwnerAdmin={isOwnerAdmin}
           canWrite={canWrite}
           trashCount={trashCount}
-          onOpenContract={(contract) => {
-            handleOpenContract(contract);
-            setWorkspaceTab('constructor');
-            setActiveMainMode('drafting');
-            setAppScreen('workspace');
-          }}
-          onNewContract={() => {
-            handleNewContract();
-            setWorkspaceTab('constructor');
-            setActiveMainMode('drafting');
-            setAppScreen('workspace');
-          }}
+          onOpenContract={(contractId) => openWorkspaceIf(handleOpenContract(contractId))}
+          onNewContract={() => openWorkspaceIf(handleNewContract())}
           onDeleteContract={handleDeleteContract}
           onApplyTemplate={(tpl) => {
             handleApplyTemplate(tpl);
@@ -413,11 +419,7 @@ export default function App() {
           onDownloadDocx={() => {
             void handleDownloadDocx({ includeDisabled: false });
           }}
-          onCreateAnother={() => {
-            handleNewContract();
-            handleTabChange('constructor');
-            setAppScreen('workspace');
-          }}
+          onCreateAnother={() => openWorkspaceIf(handleNewContract())}
           onBackToDashboard={() => setAppScreen('dashboard')}
         />
       ) : (
@@ -427,7 +429,10 @@ export default function App() {
             onTabChange={handleTabChange}
             onBackToDashboard={() => setAppScreen('dashboard')}
             document={document}
-            onSaveTemplate={handleSaveCurrentDocToActiveTemplate}
+            // Only for a contract that has its template: the handler would otherwise fall back to the first one
+            onSaveTemplate={
+              templates.some((t) => t.id === selectedTemplateId) ? handleSaveCurrentDocToActiveTemplate : undefined
+            }
             onOpenTemplateModal={() => {
               setTemplateModalMode('select');
               setShowTemplateModal(true);
@@ -440,6 +445,7 @@ export default function App() {
               void handleCopyText();
             }}
             onPrint={printDocument}
+            onRunAudit={handleRunAudit}
             onOpenSettings={() => {
               setDraftingTab('structure');
               handleTabChange('constructor');
@@ -513,9 +519,9 @@ export default function App() {
                     <label className="inline-flex items-center gap-1.5 cursor-pointer select-none whitespace-nowrap">
                       <input
                         type="checkbox"
-                        checked={Boolean(document.isBilingual)}
+                        checked={Boolean(document.bilingual)}
                         onChange={(e) =>
-                          setDocument((prev) => ({ ...prev, isBilingual: e.target.checked }))
+                          setDocument((prev) => ({ ...prev, bilingual: e.target.checked }))
                         }
                         className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]/30"
                       />
@@ -698,9 +704,9 @@ export default function App() {
                   includeDisabled: false,
                 });
               }}
+              canWrite={canWrite}
               onCreateContract={() => {
-                handleSaveCurrentDocToActiveTemplate();
-                setAppScreen('success');
+                void handleCreateContract();
               }}
               onGoToStep={() => handleTabChange('qa')}
             />
@@ -746,7 +752,6 @@ export default function App() {
             onClose={() => setShowDocxImportModal(false)}
             onSaveAsTemplate={handleImportSaveAsTemplate}
             onApplyToDocument={handleImportApplyToDocument}
-            folders={folders}
             showToast={showToast}
           />
         </Suspense>

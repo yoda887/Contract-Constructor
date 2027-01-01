@@ -9,6 +9,7 @@ interface DocumentPreviewViewProps {
   onVariableChange?: (varKey: string, newValue: string) => void;
   onDownloadDocx: (opts?: { exportAsContentControls?: boolean; includeQuestionnairePage?: boolean }) => void;
   onCreateContract: () => void;
+  canWrite: boolean;
   onGoToStep: () => void;
 }
 
@@ -25,6 +26,7 @@ export const DocumentPreviewView: React.FC<DocumentPreviewViewProps> = ({
   onVariableChange,
   onDownloadDocx,
   onCreateContract,
+  canWrite,
   onGoToStep,
 }) => {
   const [zoom, setZoom] = useState(100);
@@ -132,7 +134,9 @@ export const DocumentPreviewView: React.FC<DocumentPreviewViewProps> = ({
             <button
               type="button"
               onClick={onCreateContract}
-              className="h-9 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[13px] font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
+              disabled={!canWrite}
+              title={canWrite ? 'Сохранить договор' : 'Недостаточно прав для сохранения договора'}
+              className="h-9 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-50 text-white rounded-lg text-[13px] font-semibold shadow-2xs transition-colors cursor-pointer whitespace-nowrap"
             >
               Создать договор
             </button>
@@ -187,7 +191,7 @@ export const DocumentPreviewView: React.FC<DocumentPreviewViewProps> = ({
 
         {/* Right document structure outline */}
         <aside className="hidden lg:flex w-[268px] shrink-0 border-l border-[#E6EAF0] bg-white">
-          <DocumentOutlineSidebar document={document} title="Структура документа" className="w-full" />
+          <DocumentOutlineSidebar document={document} title="Структура документа" includeDisabled={false} className="w-full" />
         </aside>
       </div>
     </div>

@@ -13,19 +13,20 @@ import {
   KeyRound,
   ArrowUpDown,
 } from 'lucide-react';
-import { ContractDocument, SampleTemplate } from '../../types';
+import { ContractSummary, SampleTemplate } from '../../types';
 import { BrandLogoMark } from '../common/Header';
 import { formatDateTimeRu } from '../../utils/dates';
+import { toMillis } from '../../services/firebaseService';
 
 interface DashboardViewProps {
-  contracts: ContractDocument[];
+  contracts: ContractSummary[];
   templates: SampleTemplate[];
   currentContractId: string;
   userEmail?: string | null;
   isOwnerAdmin: boolean;
   canWrite: boolean;
   trashCount: number;
-  onOpenContract: (contract: ContractDocument) => void;
+  onOpenContract: (contractId: string) => void;
   onNewContract: () => void;
   onDeleteContract: (contractId: string) => void;
   onApplyTemplate: (template: SampleTemplate) => void;
@@ -85,7 +86,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       status: string;
       updatedAt: number;
       clauseCount: number;
-      rawContract?: ContractDocument;
+      contractId?: string;
       rawTemplate?: SampleTemplate;
     };
 
@@ -93,30 +94,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     if (filter === 'all' || filter === 'contracts') {
       contracts.forEach((c) => {
-        const ts = typeof c.updatedAt === 'number' ? c.updatedAt : 0;
         list.push({
           id: `c-${c.id}`,
           kind: 'contract',
           title: c.title || 'Без названия',
           subtitle: 'Договор',
           status: c.id === currentContractId ? 'Открыт' : 'Черновик',
-          updatedAt: ts,
-          clauseCount: c.clauses?.length || 0,
-          rawContract: c,
+          updatedAt: c.updatedAtMs ?? 0,
+          clauseCount: c.clauseCount,
+          contractId: c.id,
         });
       });
     }
 
     if (filter === 'all' || filter === 'templates') {
       templates.forEach((t) => {
-        const ts = typeof t.updatedAt === 'number' ? t.updatedAt : 0;
         list.push({
           id: `t-${t.id}`,
           kind: 'template',
           title: t.name || 'Шаблон',
           subtitle: t.category || 'Шаблон',
           status: 'Шаблон',
-          updatedAt: ts,
+          updatedAt: toMillis(t.updatedAt) ?? 0,
           clauseCount: t.clauses?.length || t.clauseIds?.length || 0,
           rawTemplate: t,
         });
@@ -366,7 +365,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <tr
                           key={row.id}
                           onClick={() => {
-                            if (row.rawContract) onOpenContract(row.rawContract);
+                            if (row.contractId) onOpenContract(row.contractId);
                             else if (row.rawTemplate) onApplyTemplate(row.rawTemplate);
                           }}
                           className="group hover:bg-[#F8FAFF] transition-colors cursor-pointer"
@@ -399,10 +398,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             {row.updatedAt ? formatDateTimeRu(row.updatedAt).split(',')[0] : '—'}
                           </td>
                           <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                            {row.rawContract && canWrite && (
+                            {row.contractId && canWrite && (
                               <button
                                 type="button"
-                                onClick={() => onDeleteContract(row.rawContract!.id)}
+                                onClick={() => onDeleteContract(row.contractId!)}
                                 title="Удалить в корзину"
                                 className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-md opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
                               >
