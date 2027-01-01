@@ -347,6 +347,10 @@ body {
   min-height: 1.65em;
 }
 
+.preview-line.is-table {
+  background: #f1f5fb;
+}
+
 .preview-number {
   position: absolute;
   right: 100%;
