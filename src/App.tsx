@@ -484,6 +484,7 @@ export default function App() {
               <aside className="hidden xl:flex w-[248px] shrink-0 border-r border-[#E6EAF0] bg-white overflow-hidden">
                 <DocumentOutlineSidebar
                   document={document}
+                  className="w-full min-w-0"
                   selectedClauseId={selectedClauseId}
                   onSelectClause={setSelectedClauseId}
                   onRemoveClause={handleRemoveClauseFromDocument}
