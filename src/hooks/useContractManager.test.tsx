@@ -64,6 +64,7 @@ vi.mock('../services/firebaseService', () => ({
 }));
 vi.mock('../services/auditService', () => ({ runDocumentAudit: vi.fn() }));
 
+import { generateFullText } from '../services/documentTextService';
 import { useContractManager } from './useContractManager';
 
 const LAST_ID_KEY = 'contract-constructor:lastContractId';
@@ -133,6 +134,26 @@ describe('useContractManager: contract autosave', () => {
     await advance(3000);
     expect(result.current.document.partyA.name).toBe('ООО Ромашка');
     expect(saved).toHaveLength(1); // opening is not a save
+  });
+
+  it('a preset answer of a template is in the text of the new contract at once', async () => {
+    const { result } = renderHook(() => useContractManager(true, true));
+    await advance();
+    loadLibrary();
+    await advance(100);
+    const works = { id: 'works', label: 'Які роботи?', type: 'text', value: 'Монтаж', affectsVariable: 'Вид робіт' };
+    await act(async () => {
+      await result.current.handleApplyTemplate({
+        ...tpl2, questionnaire: [works], clauseIds: [],
+        clauses: [{ id: 'w', name: 'Роботи', titleRu: 'Роботи', contentRu: 'Виконати: [Вид робіт].', contentEn: '' }],
+      } as any);
+    });
+    expect(result.current.qaAnswers).toEqual({ works: 'Монтаж' });
+    expect(generateFullText(result.current.document)).toContain('Виконати: Монтаж.');
+
+    // changing the text still changes the answer
+    act(() => result.current.handleVariableChange('Вид робіт', 'Фарбування'));
+    expect(result.current.qaAnswers).toEqual({ works: 'Фарбування' });
   });
 
   it('an imported contract is saved as a new one, without a template', async () => {

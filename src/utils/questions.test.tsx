@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import React from 'react';
 import { render, fireEvent, cleanup, screen } from '@testing-library/react';
-import { buildQuestion, parseQuestionOptions } from './questions';
+import { answerFromText, buildQuestion, parseQuestionOptions } from './questions';
 import { escapeRegExp } from './regex';
 import { ClauseQuestionsModal } from '../components/modals/ClauseQuestionsModal';
 import { TemplateClauseEditor } from '../components/constructor/TemplateClauseEditor';
@@ -98,5 +98,17 @@ describe('TemplateClauseEditor', () => {
     expect(doc.clauses[0].contentRu).toBe('Аванс [Предоплата] и [Предоплата].');
     expect(doc.clauses[0].questions![0].affectsVariable).toBe('Предоплата');
     expect(doc.customVariables).toEqual({ 'Предоплата': '10' });
+  });
+});
+
+describe('answerFromText', () => {
+  const as = (type: string, text: string) => answerFromText({ id: 'q', label: '', type } as any, text);
+  it('converts a field value to the type of the question', () => {
+    expect(as('number', '0,5')).toBe(0.5);
+    expect(as('number', '1 500')).toBe(1500);
+    expect(as('number', 'за домовленістю')).toBe('');
+    expect(as('boolean', 'Так')).toBe(true);
+    expect(as('boolean', 'ні')).toBe(false);
+    expect(as('text', '0,5')).toBe('0,5');
   });
 });
