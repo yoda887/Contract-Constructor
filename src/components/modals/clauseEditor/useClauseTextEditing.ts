@@ -6,13 +6,12 @@ import {
   hasColumnSeparators,
   indentLines,
   insertColumnSeparator as insertSeparatorText,
-  isNumberingOn,
   removeColumnSeparators,
   requisitesTemplate,
   toggleLinePrefix as toggleLinePrefixText,
   wrapSelection,
 } from './clauseFormModel';
-import type { BodyEditorActions } from './ClauseBodyEditor';
+import type { BodyEditorActions } from './EditorToolbar';
 
 type SetForm = React.Dispatch<React.SetStateAction<ClauseForm>>;
 
@@ -24,53 +23,76 @@ type SetForm = React.Dispatch<React.SetStateAction<ClauseForm>>;
 export function useClauseTextEditing(form: ClauseForm, setForm: SetForm) {
   const contentRuRef = useRef<HTMLTextAreaElement>(null);
   const contentEnRef = useRef<HTMLTextAreaElement>(null);
-  // The textarea that has focus (the formatting toolbar is shown only for it)
-  const [activeEditor, setActiveEditor] = useState<BodyField | null>(null);
+  // The language the toolbar works on: the textarea that had the cursor last
+  const [activeEditor, setActiveEditor] = useState<BodyField>('contentRu');
+  // A textarea that never had the cursor is edited at its end, not at its start
+  const visited = useRef(new Set<BodyField>());
 
   const refFor = (field: BodyField) => (field === 'contentRu' ? contentRuRef : contentEnRef);
-  const currentField = (): BodyField => activeEditor || 'contentRu';
 
-  /** Applies a text edit to a field and restores focus and selection after React re-renders. */
-  const applyEdit = (field: BodyField, edit: (text: string, start: number, end: number) => TextEdit, extra: Partial<ClauseForm> = {}) => {
-    const ta = refFor(field).current;
-    if (!ta) return;
-    const result = edit(form[field] || '', ta.selectionStart, ta.selectionEnd);
-    setForm(prev => ({ ...prev, [field]: result.text, ...extra }));
-    setTimeout(() => {
-      ta.focus();
-      ta.selectionStart = result.selectionStart;
-      ta.selectionEnd = result.selectionEnd;
-    }, 0);
+  const handleFocus = (field: BodyField) => {
+    visited.current.add(field);
+    setActiveEditor(field);
   };
 
-  /** Turns numbering of the clause on/off (like the numbering button in Word). */
-  const toggleNumbering = () => {
-    if (isNumberingOn(form)) {
-      setForm(prev => ({ ...prev, hideNumber: true, noAutoSubnumbers: true }));
-    } else {
-      setForm(prev => ({ ...prev, hideNumber: false, noAutoSubnumbers: false }));
+  /**
+   * Puts the new text into a textarea as if it was typed, so Ctrl+Z can undo it,
+   * and sets the selection. Only the changed part of the text is replaced.
+   */
+  const replaceText = (field: BodyField, { text, selectionStart, selectionEnd }: TextEdit) => {
+    const ta = refFor(field).current;
+    if (!ta) return;
+    const old = ta.value;
+    let from = 0;
+    while (from < old.length && from < text.length && old[from] === text[from]) from++;
+    let tail = 0;
+    while (tail < old.length - from && tail < text.length - from && old[old.length - 1 - tail] === text[text.length - 1 - tail]) tail++;
+
+    ta.focus({ preventScroll: true });
+    ta.setSelectionRange(from, old.length - tail);
+    const inserted = text.slice(from, text.length - tail);
+    const typed = old === text || (typeof window.document.execCommand === 'function'
+      && window.document.execCommand(inserted ? 'insertText' : 'delete', false, inserted));
+    if (typed && ta.value === text) {
+      ta.setSelectionRange(selectionStart, selectionEnd);
+      return;
     }
+    setForm(prev => ({ ...prev, [field]: text }));
+    setTimeout(() => ta.setSelectionRange(selectionStart, selectionEnd), 0);
   };
 
-  const formatText = (startTag: string, endTag: string, field: BodyField = currentField()) =>
-    applyEdit(field, (text, start, end) => wrapSelection(text, start, end, startTag, endTag));
-
-  const insertColumnSeparator = (field: BodyField = currentField()) => {
+  const applyEdit = <T extends TextEdit>(field: BodyField, edit: (text: string, start: number, end: number) => T): T | undefined => {
     const ta = refFor(field).current;
-    if (!ta) return;
-    const result = insertSeparatorText(form[field] || '', ta.selectionStart, ta.selectionEnd);
-    applyEdit(field, () => result, { isMultiColumn: true, columnsCount: result.columnsCount, noAutoSubnumbers: true });
+    if (!ta) return undefined;
+    const end = ta.value.length;
+    const result = visited.current.has(field)
+      ? edit(ta.value, ta.selectionStart, ta.selectionEnd)
+      : edit(ta.value, end, end);
+    replaceText(field, result);
+    return result;
   };
 
-  /** Toolbar actions bound to one textarea. */
-  const actionsFor = (field: BodyField, openDslBuilder: () => void): BodyEditorActions => ({
-    toggleNumbering,
-    toggleLinePrefix: (prefix) => applyEdit(field, (text, start, end) => toggleLinePrefixText(text, start, end, prefix)),
-    changeIndent: (direction) => applyEdit(field, (text, start, end) => indentLines(text, start, end, direction)),
-    format: (startTag, endTag) => formatText(startTag, endTag, field),
-    insertColumnSeparator: () => insertColumnSeparator(field),
-    openDslBuilder,
-  });
+  const formatText = (startTag: string, endTag: string) =>
+    applyEdit(activeEditor, (text, start, end) => wrapSelection(text, start, end, startTag, endTag));
+
+  const insertColumnSeparator = () => {
+    const result = applyEdit(activeEditor, insertSeparatorText);
+    if (result) setForm(prev => ({ ...prev, isMultiColumn: true, columnsCount: result.columnsCount, noAutoSubnumbers: true }));
+  };
+
+  const undoOrRedo = (command: 'undo' | 'redo') => {
+    refFor(activeEditor).current?.focus({ preventScroll: true });
+    window.document.execCommand?.(command);
+  };
+
+  const actions: Omit<BodyEditorActions, 'openDslBuilder' | 'setColumns'> = {
+    toggleLinePrefix: (prefix) => { applyEdit(activeEditor, (text, start, end) => toggleLinePrefixText(text, start, end, prefix)); },
+    changeIndent: (direction) => { applyEdit(activeEditor, (text, start, end) => indentLines(text, start, end, direction)); },
+    format: formatText,
+    insertColumnSeparator,
+    undo: () => undoOrRedo('undo'),
+    redo: () => undoOrRedo('redo'),
+  };
 
   /** Tab / Shift+Tab indent, Word-like Backspace at the start of a line. */
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>, field: BodyField) => {
@@ -86,18 +108,13 @@ export function useClauseTextEditing(form: ClauseForm, setForm: SetForm) {
       if (!e.shiftKey) {
         // Add tab
         const newVal = val.substring(0, lineStart) + '\t' + val.substring(lineStart);
-        setForm(prev => ({ ...prev, [field]: newVal }));
-        setTimeout(() => {
-          target.selectionStart = target.selectionEnd = start + 1;
-        }, 0);
+        replaceText(field, { text: newVal, selectionStart: start + 1, selectionEnd: start + 1 });
       } else {
         // Remove tab if exists
         if (val.substring(lineStart, lineStart + 1) === '\t') {
           const newVal = val.substring(0, lineStart) + val.substring(lineStart + 1);
-          setForm(prev => ({ ...prev, [field]: newVal }));
-          setTimeout(() => {
-            target.selectionStart = target.selectionEnd = Math.max(lineStart, start - 1);
-          }, 0);
+          const pos = Math.max(lineStart, start - 1);
+          replaceText(field, { text: newVal, selectionStart: pos, selectionEnd: pos });
         }
       }
     } else if (e.key === 'Backspace' && start === end) {
@@ -113,10 +130,7 @@ export function useClauseTextEditing(form: ClauseForm, setForm: SetForm) {
           e.preventDefault();
           const cleanLine = lineText.replace(/^([•\-—])\s*/, '');
           const newVal = val.substring(0, lineStart) + cleanLine;
-          setForm(prev => ({ ...prev, [field]: newVal }));
-          setTimeout(() => {
-            target.selectionStart = target.selectionEnd = lineStart;
-          }, 0);
+          replaceText(field, { text: newVal, selectionStart: lineStart, selectionEnd: lineStart });
           return;
         }
 
@@ -130,62 +144,58 @@ export function useClauseTextEditing(form: ClauseForm, setForm: SetForm) {
         // Cursor is after tabs at the beginning of content - remove one tab
         e.preventDefault();
         const newVal = val.substring(0, start - 1) + val.substring(start);
-        setForm(prev => ({ ...prev, [field]: newVal }));
-        setTimeout(() => {
-          target.selectionStart = target.selectionEnd = start - 1;
-        }, 0);
+        replaceText(field, { text: newVal, selectionStart: start - 1, selectionEnd: start - 1 });
       }
     }
   };
 
   // ---- Columns ----------------------------------------------------------------
 
-  /** Pre-fills requisites and signatures for 2 or 3 parties. */
-  const applyRequisitesTemplate = (cols: 2 | 3) => {
-    const field = currentField();
-    setForm(prev => ({
-      ...prev,
-      [field]: requisitesTemplate(cols),
-      titleRu: prev.titleRu || (cols === 2 ? 'Адреси, банківські реквізити та підписи Сторін' : 'Адреси, реквізити та підписи Сторін'),
-      category: 'Реквізити',
-      columnsCount: cols,
-      isMultiColumn: true,
-      noAutoSubnumbers: true
-    }));
-  };
+  /** True if choosing 2 or 3 columns would put the requisites template in place of the text. */
+  const columnsReplaceText = () =>
+    !hasColumnSeparators(form.contentRu) && Boolean((form[activeEditor] || '').trim());
 
-  /** One column: removes the separators from both languages. */
-  const switchToOneColumn = () => {
-    const cleanRu = removeColumnSeparators(form.contentRu || '');
-    const cleanEn = form.contentEn ? removeColumnSeparators(form.contentEn) : '';
-    setForm(prev => ({ ...prev, contentRu: cleanRu, contentEn: cleanEn, isMultiColumn: false, columnsCount: 1 }));
-  };
-
-  /** 2 or 3 columns: applies the requisites template if there are no separators yet. */
-  const switchToColumns = (cols: 2 | 3) => {
-    if (!hasColumnSeparators(form.contentRu)) {
-      applyRequisitesTemplate(cols);
+  const setColumns = (columns: 1 | 2 | 3) => {
+    if (columns === 1) {
+      // Removes the separators from both languages
+      setForm(prev => ({
+        ...prev,
+        contentRu: removeColumnSeparators(prev.contentRu || ''),
+        contentEn: prev.contentEn ? removeColumnSeparators(prev.contentEn) : '',
+        isMultiColumn: false,
+        columnsCount: 1
+      }));
+    } else if (hasColumnSeparators(form.contentRu)) {
+      setForm(prev => ({ ...prev, isMultiColumn: true, columnsCount: columns, noAutoSubnumbers: true }));
     } else {
-      setForm(prev => ({ ...prev, isMultiColumn: true, columnsCount: cols, noAutoSubnumbers: true }));
+      // Pre-fills requisites and signatures for 2 or 3 parties
+      const text = requisitesTemplate(columns);
+      replaceText(activeEditor, { text, selectionStart: 0, selectionEnd: 0 });
+      setForm(prev => ({
+        ...prev,
+        titleRu: prev.titleRu || (columns === 2 ? 'Адреси, банківські реквізити та підписи Сторін' : 'Адреси, реквізити та підписи Сторін'),
+        category: 'Реквізити',
+        columnsCount: columns,
+        isMultiColumn: true,
+        noAutoSubnumbers: true
+      }));
     }
   };
 
-  /** Text currently selected in the active textarea (for the DSL condition builder). */
-  const selectedTextInActiveEditor = () => {
-    const ta = (activeEditor === 'contentEn' ? contentEnRef : contentRuRef).current;
+  /** Text currently selected in the active textarea (for the condition builder). */
+  const selectedText = () => {
+    const ta = refFor(activeEditor).current;
     return ta?.value.substring(ta.selectionStart, ta.selectionEnd) || '';
   };
 
+  /** Forgets the cursor of the previous clause. */
+  const reset = () => {
+    visited.current.clear();
+    setActiveEditor('contentRu');
+  };
+
   return {
-    contentRuRef,
-    contentEnRef,
-    activeEditor,
-    setActiveEditor,
-    actionsFor,
-    formatText,
-    handleKeyDown,
-    switchToOneColumn,
-    switchToColumns,
-    selectedTextInActiveEditor,
+    contentRuRef, contentEnRef, actions, handleFocus, handleKeyDown,
+    formatText, setColumns, columnsReplaceText, selectedText, reset,
   };
 }

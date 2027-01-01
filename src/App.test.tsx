@@ -299,6 +299,7 @@ describe('App: redesigned screens', () => {
       await click(screen.getByText('Додати пункт'));
       await click(screen.getByText(menuItem));
       await advance(50);
+      fireEvent.change(screen.getByPlaceholderText(/^Введіть текст пункту\./), { target: { value: 'Новий пункт.' } });
       await click(screen.getByText('Зберегти'));
       await advance(3000);
       return h.contractSaves.at(-1).clauses.map((c: any) => (/^c\d$/.test(c.id) ? c.id : 'new'));

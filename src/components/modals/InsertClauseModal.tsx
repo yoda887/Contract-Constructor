@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useEscapeKey } from '../../hooks/ui/useEscapeKey';
 import { ArrowLeft, Check, ListOrdered, List, Link2, Trash2, SlidersHorizontal, FileText } from 'lucide-react';
 import { Clause, ContractDocument } from '../../types';
 import { fieldsOf, parseOptions, placeholderLabel, FieldOption } from '../../utils/clauseSyntax';
@@ -101,7 +102,6 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         confirmRef.current();
@@ -109,7 +109,8 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [isOpen, onClose]);
+  }, [isOpen]);
+  useEscapeKey(onClose, isOpen);
 
   if (!isOpen || !clause) return null;
 

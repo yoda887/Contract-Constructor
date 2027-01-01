@@ -1,9 +1,10 @@
 import React from 'react';
+import { ClauseLineNumberingOptions, numberClauseLines } from '../../../utils/numbering';
 
 /**
- * Highlighted overlay shown under the body textarea in the "С подсветкой" mode:
- * [variables], {IF}/{ELSE}/{ENDIF}, formatting tags and column separators are coloured,
- * and tab-indented lines get outline levels. It must align with the textarea line for line.
+ * Highlighted overlay shown under the body textarea: [variables], {IF}/{ELSE}/{ENDIF},
+ * formatting tags and column separators are coloured, and each line has the number it gets
+ * in the contract. It must align with the textarea line for line; it also sets its height.
  */
 // Helper to parse line text into formatted JSX elements (yellow highlight for variables & HTML tags)
 // Ensures exact 1:1 font metrics and zero horizontal padding so that the overlay aligns pixel-for-pixel with the textarea
@@ -96,64 +97,15 @@ function renderPreviewLineContent(lineText: string) {
   });
 }
 
-// Render the entire Live Preview overlay layer with auto outline levels matching textarea line-for-line
-function renderLivePreview(textValue: string) {
-  if (!textValue) {
-    return <div className="preview-line level-1"><br /></div>;
-  }
-
-  const lines = textValue.split('\n');
-
-  return lines.map((rawLine, idx) => {
-    if (rawLine.replace(/^\s+|\s+$/g, '') === '') {
-      return (
-        <div key={idx} className="preview-line level-1">
-          <br />
-        </div>
-      );
-    }
-
-    const trimmed = rawLine.trim();
-    const isDelimiter = trimmed === '===' || trimmed === '|||' || /^={3,}$/.test(trimmed) || /^\|{3,}$/.test(trimmed);
-
-    if (isDelimiter) {
-      return (
-        <div key={idx} className="preview-line level-1">
-          <span
-            style={{
-              color: '#4f46e5',
-              background: '#e0e7ff',
-              fontWeight: 'inherit',
-              fontFamily: 'inherit',
-              fontSize: 'inherit',
-              lineHeight: 'inherit',
-              padding: 0,
-              margin: 0,
-              border: 'none',
-              borderRadius: 0,
-              display: 'inline'
-            }}
-          >
-            {rawLine}
-          </span>
-        </div>
-      );
-    }
-
-    let lvl = 1;
-    let textToCount = rawLine;
-    while (textToCount.startsWith('\t')) {
-      lvl++;
-      textToCount = textToCount.substring(1);
-    }
-    if (lvl > 4) lvl = 4;
-
-    return (
-      <div key={idx} className={`preview-line level-${lvl}`}>
-        {renderPreviewLineContent(rawLine)}
+export const LivePreview: React.FC<{ text: string; numbering: ClauseLineNumberingOptions }> = ({ text, numbering }) => (
+  <>
+    {numberClauseLines(text, numbering).map(({ raw, number }, idx) => (
+      <div key={idx} className="preview-line">
+        {number && <span className="preview-number">{number}</span>}
+        {raw === '' ? <br /> : /^(={3,}|\|{3,})$/.test(raw.trim()) ? (
+          <span style={{ color: '#4f46e5', background: '#e0e7ff' }}>{raw}</span>
+        ) : renderPreviewLineContent(raw)}
       </div>
-    );
-  });
-}
-
-export const LivePreview: React.FC<{ text: string }> = ({ text }) => <>{renderLivePreview(text)}</>;
+    ))}
+  </>
+);

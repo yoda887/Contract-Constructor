@@ -1,4 +1,5 @@
 import { fieldsOf } from './clauseSyntax';
+import { stemsMatch } from './variableResolver';
 import { Clause, QuestionnaireAnswer } from '../types';
 
 export interface OrphanedQuestionInfo {
@@ -59,6 +60,22 @@ export function extractClauseVariablesFromClause(clause?: Partial<Clause> | null
   return result;
 }
 
+/** True if both names mean one field: letter case and case endings do not matter ("Товар" and "Товару"). */
+export function isSameField(a: string, b: string): boolean {
+  return a.toLowerCase() === b.toLowerCase() || stemsMatch(a, b);
+}
+
+/** Puts the forms of one field together: [["Товар", "Товару"], ["Ціна"]]. */
+export function groupFields(fields: string[]): string[][] {
+  const groups: string[][] = [];
+  fields.forEach((field) => {
+    const group = groups.find((g) => isSameField(g[0], field));
+    if (group) group.push(field);
+    else groups.push([field]);
+  });
+  return groups;
+}
+
 /**
  * Checks whether a single question references a variable field that no longer exists
  * in the clause (or document) text. Safe against malformed or missing data.
@@ -71,14 +88,7 @@ export function isQuestionFieldMissing(
   const target = normalizeVariableRef(question.affectsVariable);
   if (!target) return false;
 
-  const lowerFields = new Set(
-    (availableFields || [])
-      .filter((f): f is string => typeof f === 'string')
-      .map((f) => normalizeVariableRef(f).toLowerCase())
-      .filter(Boolean)
-  );
-
-  return !lowerFields.has(target.toLowerCase());
+  return !(availableFields || []).some((f) => typeof f === 'string' && isSameField(target, normalizeVariableRef(f)));
 }
 
 /**
@@ -91,22 +101,7 @@ export function findOrphanedQuestions(
 ): OrphanedQuestionInfo[] {
   if (!Array.isArray(questions) || questions.length === 0) return [];
 
-  const lowerFields = new Set(
-    (availableFields || [])
-      .filter((f): f is string => typeof f === 'string')
-      .map((f) => normalizeVariableRef(f).toLowerCase())
-      .filter(Boolean)
-  );
-
-  const orphaned: OrphanedQuestionInfo[] = [];
-  for (const q of questions) {
-    if (!q || typeof q !== 'object' || typeof q.affectsVariable !== 'string') continue;
-    const target = normalizeVariableRef(q.affectsVariable);
-    if (!target) continue;
-    if (!lowerFields.has(target.toLowerCase())) {
-      orphaned.push({ question: q, missingField: target });
-    }
-  }
-
-  return orphaned;
+  return questions
+    .filter((q) => isQuestionFieldMissing(q, availableFields))
+    .map((q) => ({ question: q, missingField: normalizeVariableRef(q.affectsVariable) }));
 }

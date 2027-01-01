@@ -1,19 +1,17 @@
-import React, { useEffect } from 'react';
+import React from 'react';
+import { useEscapeKey } from '../../hooks/ui/useEscapeKey';
 
 interface ConfirmDialogProps {
   title: string;
   text: string;
   confirmLabel: string;
+  cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ title, text, confirmLabel, onConfirm, onCancel }) => {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
+export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ title, text, confirmLabel, cancelLabel = 'Скасувати', onConfirm, onCancel }) => {
+  useEscapeKey(onCancel);
 
   return (
     <div className="fixed inset-0 z-50 bg-[#0F172A]/35 font-ui-sans flex items-center justify-center p-4">
@@ -27,7 +25,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({ title, text, confi
             onClick={onCancel}
             className="h-9 px-4 border border-[#D5DCE6] hover:bg-[#F8FAFC] text-slate-700 rounded-lg text-[13px] font-semibold cursor-pointer"
           >
-            Скасувати
+            {cancelLabel}
           </button>
           <button
             type="button"

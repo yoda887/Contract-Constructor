@@ -42,48 +42,21 @@ export function formFromClause(clause: Clause): ClauseForm {
   };
 }
 
-/** Draft of a brand-new clause: an ad hoc clause in a contract, or a library clause. */
+/** Draft of a brand-new clause: an ad hoc clause in a contract, or a library clause. The texts are empty. */
 export function createNewClauseDraft(targetMode: TargetMode, folders: FolderNode[]): ClauseForm {
-  if (targetMode === 'document') {
-    return {
-      id: `adhoc-${Date.now()}`,
-      name: 'Індивідуальний пункт (Ad hoc)',
-      titleRu: 'Особливі умови',
-      titleEn: '',
-      contentRu: 'Сторони домовилися, що [Умова_1]. За порушення умов застосовується [Санкція].',
-      contentEn: '',
-      category: 'Загальні умови',
-      folderId: '3',
-      isFavorite: false,
-      questions: [],
-      conditionRule: '',
-      rate: '',
-      description: '',
-      tags: [],
-      keywords: [],
-      attributes: {},
-      comments: ''
-    };
-  }
-  return {
-    id: generateRandomDocId(16),
-    name: 'Новий пункт бібліотеки',
-    titleRu: 'Відповідальність сторін',
-    titleEn: '',
-    contentRu: 'У разі порушення [Постачальником] строків поставки [Продукції] [Постачальник] сплачує [Покупцю] неустойку в розмірі 0,5% за кожен день прострочення.',
-    contentEn: '',
-    category: 'Поставка',
-    folderId: folders[0]?.id || '',
-    isFavorite: false,
-    questions: [],
-    conditionRule: '',
-    rate: '',
-    description: '',
-    tags: [],
-    keywords: [],
-    attributes: {},
-    comments: ''
-  };
+  const folder = folders.find((f) => !f.deleted);
+  return targetMode === 'document'
+    ? { ...EMPTY_CLAUSE_FORM, id: `adhoc-${Date.now()}`, category: 'Загальні умови' }
+    : { ...EMPTY_CLAUSE_FORM, id: generateRandomDocId(16), category: folder?.name || 'Загальні умови', folderId: folder?.id || '' };
+}
+
+/** Library name of a clause: as typed, or the title, or the beginning of the text. */
+export function clauseNameFor(form: ClauseForm): string {
+  if (form.name?.trim()) return form.name;
+  const title = form.titleRu?.trim() || form.titleEn?.trim();
+  if (title) return title.replace(/\s+/g, ' ');
+  const text = (form.contentRu?.trim() || form.contentEn?.trim() || '').split('\n')[0].replace(/<[^>]+>/g, '');
+  return text.length > 60 ? `${text.slice(0, 60).trimEnd()}…` : text;
 }
 
 /** Splits "a, b; c" into ['a', 'b', 'c']. */
@@ -128,7 +101,7 @@ export function buildClauseForSave(params: {
   const fullClause: Clause = {
     ...form,
     id: form.id || (targetMode === 'document' ? generateUniqueClauseId('adhoc') : generateRandomDocId(16)),
-    name: form.name ?? '',
+    name: clauseNameFor(form),
     titleRu,
     titleEn,
     contentRu,
@@ -183,22 +156,9 @@ export function buildFolderTree(folders: FolderNode[]): FolderNode[] {
   return buildNodes('');
 }
 
-/** True if numbering is shown for the clause (neither the number nor sub-numbers are hidden). */
-export function isNumberingOn(form: ClauseForm): boolean {
-  return !form.hideNumber && !form.noAutoSubnumbers;
-}
-
-/** True if the body is rendered without auto-numbering in the live preview. */
-export function isPreviewUnnumbered(form: ClauseForm, field: BodyField): boolean {
-  const text = form[field];
-  return Boolean(
-    form.hideNumber ||
-    form.noAutoSubnumbers ||
-    form.isMultiColumn ||
-    (form.columnsCount && form.columnsCount >= 2) ||
-    text?.includes('===') ||
-    text?.includes('|||')
-  );
+/** True if the text is shown in columns (requisites), where lines have no numbers. */
+export function isInColumns(form: ClauseForm, field: BodyField): boolean {
+  return Boolean(form.isMultiColumn || (form.columnsCount && form.columnsCount >= 2) || hasColumnSeparators(form[field]));
 }
 
 // ---------------------------------------------------------------------------
@@ -278,12 +238,14 @@ export function toggleLinePrefix(text: string, start: number, end: number, prefi
   };
 }
 
+const NEW_FIELD_NAME = 'Назва поля';
+
 /**
  * What to insert for a toolbar action. Special tags: "[" + "]" with no selection inserts
- * a [Переменная] placeholder; "{IF}" / "{IF_ELSE}" insert condition templates.
+ * a placeholder field; "{IF}" / "{IF_ELSE}" insert condition templates.
  */
 export function buildInsertion(startTag: string, endTag: string, selectedText: string): string {
-  if (startTag === '[' && endTag === ']' && !selectedText) return '[Змінна]';
+  if (startTag === '[' && endTag === ']' && !selectedText) return `[${NEW_FIELD_NAME}]`;
   if (startTag === '{IF}' && !selectedText) return "{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} Текст {ENDIF}";
   if (startTag === '{IF_ELSE}' && !selectedText) return "{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} Основний текст {ELSE} Альтернативний текст {ENDIF}";
   if (startTag === '{IF}' && selectedText) return `{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} ${selectedText} {ENDIF}`;
@@ -291,11 +253,16 @@ export function buildInsertion(startTag: string, endTag: string, selectedText: s
   return startTag + selectedText + endTag;
 }
 
-/** Wraps the selection (or inserts at the cursor); the cursor goes after the inserted text. */
+/**
+ * Wraps the selection, or inserts at the cursor. The cursor goes after the inserted text;
+ * with nothing selected it goes between the tags, and the name of a new field is selected.
+ */
 export function wrapSelection(text: string, start: number, end: number, startTag: string, endTag: string): TextEdit {
   const inserted = buildInsertion(startTag, endTag, text.substring(start, end));
-  const pos = start + inserted.length;
-  return { text: text.substring(0, start) + inserted + text.substring(end), selectionStart: pos, selectionEnd: pos };
+  const result = text.substring(0, start) + inserted + text.substring(end);
+  const after = start + inserted.length;
+  if (start !== end || !endTag) return { text: result, selectionStart: after, selectionEnd: after };
+  return { text: result, selectionStart: start + startTag.length, selectionEnd: after - endTag.length };
 }
 
 const COLUMN_SEPARATOR = '\n===\n';
