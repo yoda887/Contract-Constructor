@@ -53,7 +53,34 @@ describe('contractFields', () => {
 
   it('copies preamble data into standard variables', () => {
     expect(alignPartyVariablesWithPreamble(makeDoc())).toMatchObject({
-      'Сторона А': 'Альфа', 'Сторона Б': 'Бета', 'Номер договора': '7', 'Дата договора': '2026-12-01', 'Город': 'Киев',
+      'Сторона А': 'Альфа', 'Сторона Б': 'Бета', 'Номер договору': '7', 'Дата договору': '2026-12-01', 'Місто': 'Киев',
     });
+  });
+
+  it('also refreshes the Russian names an older contract already uses', () => {
+    const doc = { ...makeDoc(), customVariables: { 'Город': 'Старый' } };
+    const vars = alignPartyVariablesWithPreamble(doc);
+    expect(vars['Город']).toBe('Киев');
+    expect('Номер договора' in vars).toBe(false);
+  });
+
+  it('knows the fields by their Ukrainian and Russian names', () => {
+    const pairs = [
+      ['Місто', 'Город'], ['Номер договору', 'Номер договора'], ['Код_Сторони_А', 'Код_Стороны_А'],
+      ['Адреса Сторони Б', 'Адрес Стороны Б'], ['Рахунок_Сторони_А', 'Счет_Стороны_А'],
+      ['Директор сторони А (род. відмінок)', 'Директор стороны А (род. падеж)'],
+    ];
+    for (const [uk, ru] of pairs) {
+      expect(findContractField(uk), uk).not.toBeNull();
+      expect(findContractField(uk), uk).toEqual(findContractField(ru));
+    }
+  });
+
+  it('shows party roles as written in any Ukrainian case', () => {
+    for (const role of ['Постачальником', 'Покупця', 'Покупцем', 'Покупцеві', 'Замовнику', 'Виконавцю', 'Орендарем']) {
+      expect(resolveVariableValue(role, {}, makeDoc()), role).toBe(role);
+    }
+    expect(resolveVariableValue('Об’єм', { 'Об’єму': '5' }, makeDoc())).toBe('5');
+    expect(resolveVariableValue('Ціна', { 'Строк': '5' }, makeDoc())).toBeUndefined();
   });
 });

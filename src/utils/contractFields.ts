@@ -5,6 +5,7 @@
  * It is used both for reading ([Город] in a clause shows doc.city) and for writing
  * (editing [Город] right in the contract text updates doc.city), so the two can no
  * longer drift apart. Aliases are matched case-insensitively.
+ * Names are Ukrainian; the Russian ones stay for clauses and contracts written with them.
  */
 import type { ContractDocument, ContractParty } from '../types';
 
@@ -26,23 +27,23 @@ interface FieldDefinition {
 function partyFields(party: PartyKey, letter: 'а' | 'б', digit: '1' | '2'): FieldDefinition[] {
   const p = (key: PartyFieldKey, aliases: string[]): FieldDefinition => ({ field: { kind: 'party', party, key }, aliases });
   return [
-    p('name', [`наименование стороны ${letter}`]),
+    p('name', [`наименование стороны ${letter}`, `найменування сторони ${letter}`, `назва сторони ${letter}`]),
     p('displayName', [`сторона ${letter}`, `сторона${digit}`, `сторона ${digit}`, `сторона_${letter}`, `сторона_${digit}`]),
-    p('directorGenitive', [`директор стороны ${letter} (род. падеж)`, `руководитель стороны ${letter} (род. падеж)`]),
-    p('director', [`директор стороны ${letter}`, `руководитель стороны ${letter}`, `директор_стороны_${letter}`]),
-    p('address', [`адрес стороны ${letter}`, `адрес_стороны_${letter}`, `местонахождение стороны ${letter}`]),
-    p('code', [`код стороны ${letter}`, `код_стороны_${letter}`, `код егрпоу стороны ${letter}`, `инн стороны ${letter}`]),
-    p('bankName', [`банк стороны ${letter}`, `банк_стороны_${letter}`, `наименование банка стороны ${letter}`]),
-    p('bankAccount', [`счет стороны ${letter}`, `счет_стороны_${letter}`, `расчетный счет стороны ${letter}`, `iban стороны ${letter}`]),
-    p('role', [`роль стороны ${letter}`, `роль_стороны_${letter}`]),
+    p('directorGenitive', [`директор стороны ${letter} (род. падеж)`, `руководитель стороны ${letter} (род. падеж)`, `директор сторони ${letter} (род. відмінок)`, `керівник сторони ${letter} (род. відмінок)`]),
+    p('director', [`директор стороны ${letter}`, `руководитель стороны ${letter}`, `директор_стороны_${letter}`, `директор сторони ${letter}`, `керівник сторони ${letter}`, `директор_сторони_${letter}`]),
+    p('address', [`адрес стороны ${letter}`, `адрес_стороны_${letter}`, `местонахождение стороны ${letter}`, `адреса сторони ${letter}`, `адреса_сторони_${letter}`, `місцезнаходження сторони ${letter}`]),
+    p('code', [`код стороны ${letter}`, `код_стороны_${letter}`, `код егрпоу стороны ${letter}`, `инн стороны ${letter}`, `код сторони ${letter}`, `код_сторони_${letter}`, `код єдрпоу сторони ${letter}`, `іпн сторони ${letter}`]),
+    p('bankName', [`банк стороны ${letter}`, `банк_стороны_${letter}`, `наименование банка стороны ${letter}`, `банк сторони ${letter}`, `банк_сторони_${letter}`, `найменування банку сторони ${letter}`]),
+    p('bankAccount', [`счет стороны ${letter}`, `счет_стороны_${letter}`, `расчетный счет стороны ${letter}`, `iban стороны ${letter}`, `рахунок сторони ${letter}`, `рахунок_сторони_${letter}`, `розрахунковий рахунок сторони ${letter}`, `iban сторони ${letter}`]),
+    p('role', [`роль стороны ${letter}`, `роль_стороны_${letter}`, `роль сторони ${letter}`, `роль_сторони_${letter}`]),
   ];
 }
 
 const FIELD_DEFINITIONS: FieldDefinition[] = [
-  { field: { kind: 'doc', key: 'number' }, aliases: ['номер договора', 'номер', '№ договора', '№'] },
-  { field: { kind: 'doc', key: 'date' }, aliases: ['дата договора', 'дата'] },
-  { field: { kind: 'doc', key: 'city' }, aliases: ['город', 'место составления', 'город договора'] },
-  { field: { kind: 'doc', key: 'title' }, aliases: ['название договора', 'наименование договора'] },
+  { field: { kind: 'doc', key: 'number' }, aliases: ['номер договора', 'номер', '№ договора', '№', 'номер договору', '№ договору'] },
+  { field: { kind: 'doc', key: 'date' }, aliases: ['дата договора', 'дата', 'дата договору'] },
+  { field: { kind: 'doc', key: 'city' }, aliases: ['город', 'место составления', 'город договора', 'місто', 'місце складання', 'місце укладення', 'місто договору'] },
+  { field: { kind: 'doc', key: 'title' }, aliases: ['название договора', 'наименование договора', 'назва договору', 'найменування договору'] },
   ...partyFields('partyA', 'а', '1'),
   ...partyFields('partyB', 'б', '2'),
 ];

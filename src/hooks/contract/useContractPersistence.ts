@@ -69,13 +69,15 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
 
   /**
    * Marks the editor content as a brand-new, not yet saved contract
-   * (after applying a template). Nothing is written until the user edits something.
+   * (after applying a template). Nothing is written until the user edits something,
+   * unless `save` is set: the content itself is the user's work (e.g. an imported file).
    */
-  const markFreshContract = () => {
+  const markFreshContract = ({ save = false } = {}) => {
     setLastSavedAt(null);
     baseRevRef.current = 0;
     setContractConflict(null);
-    baselinePendingRef.current = true;
+    baselinePendingRef.current = !save;
+    if (save) lastSavedJsonRef.current = null;
   };
 
   /** Puts a contract loaded from Firestore into the editor without triggering a save. */
@@ -197,15 +199,22 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
   /** Saves pending edits of the current contract before switching to another one. */
   const flushBeforeSwitch = async (): Promise<boolean> => {
     if (contractConflict) {
-      showToast('Сначала разрешите конфликт версий текущего договора');
+      showToast('Спочатку розв’яжіть конфлікт версій поточного договору');
       return false;
     }
+    // An autosave may be running: let it finish, then save what it did not include.
+    await saveInFlightRef.current;
     if (!canWrite || latestJsonRef.current === lastSavedJsonRef.current) return true;
-    const ok = await performSave();
-    if (!ok) {
-      showToast('Не удалось сохранить текущий договор — переключение отменено');
+    // The empty placeholder shown before any contract or template was loaded is not a contract.
+    if (!isContractHydrated && latestContractRef.current.clauses.length === 0) return true;
+    // Repeat if something was typed while the previous write was running.
+    while (latestJsonRef.current !== lastSavedJsonRef.current) {
+      if (!(await performSave())) {
+        showToast('Не вдалося зберегти поточний договір — перехід скасовано');
+        return false;
+      }
     }
-    return ok;
+    return true;
   };
 
   /** Returns true when the requested contract is in the editor. */
@@ -215,15 +224,15 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     try {
       const loaded = await getContractFromDb(contractId);
       if (!loaded || loaded.deleted) {
-        showToast('Договор не найден — возможно, он был удалён');
+        showToast('Договір не знайдено — можливо, його видалено');
         return false;
       }
       loadContractIntoState(loaded);
       setSaveStatus(canWrite ? 'saved' : 'readonly');
-      showToast(`Открыт договор «${loaded.title}»`);
+      showToast(`Відкрито договір «${loaded.title}»`);
       return true;
     } catch (err) {
-      showToast(`Ошибка загрузки договора: ${errorMessage(err)}`);
+      showToast(`Помилка завантаження договору: ${errorMessage(err)}`);
       return false;
     }
   };
@@ -243,7 +252,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
   const handleNewContract = async (): Promise<boolean> => {
     if (!(await flushBeforeSwitch())) return false;
     startFreshContract();
-    showToast('Создан новый договор');
+    showToast('Створено новий договір');
     return true;
   };
 
@@ -253,18 +262,18 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
    */
   const handleSaveContractNow = async (): Promise<boolean> => {
     if (!canWrite) {
-      showToast('Недостаточно прав для сохранения договора');
+      showToast('Недостатньо прав для збереження договору');
       return false;
     }
     if (contractConflict) {
-      showToast('Сначала разрешите конфликт версий текущего договора');
+      showToast('Спочатку розв’яжіть конфлікт версій поточного договору');
       return false;
     }
     // An autosave may be running: wait for it, then save whatever it did not include.
     await saveInFlightRef.current;
     if (baseRevRef.current === 0) lastSavedJsonRef.current = null; // never stored yet
     const ok = await performSave();
-    if (!ok) showToast('Не удалось сохранить договор');
+    if (!ok) showToast('Не вдалося зберегти договір');
     return ok;
   };
 
@@ -277,9 +286,9 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
         lastSavedJsonRef.current = null;
         startFreshContract();
       }
-      showToast('Договор перемещён в корзину');
+      showToast('Договір переміщено в кошик');
     } catch (err) {
-      showToast(`Не удалось удалить договор: ${errorMessage(err)}`);
+      showToast(`Не вдалося видалити договір: ${errorMessage(err)}`);
     }
   };
 
@@ -296,11 +305,11 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     if (conflict.remote) {
       loadContractIntoState(conflict.remote);
       setSaveStatus('saved');
-      showToast('Загружена актуальная версия договора');
+      showToast('Завантажено актуальну версію договору');
     } else {
       writeLastContractId(null);
       startFreshContract();
-      showToast('Договор был удалён другим пользователем — открыт новый договор');
+      showToast('Договір видалив інший користувач — відкрито новий договір');
     }
   };
 
@@ -318,12 +327,12 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
         setLastSavedAt(Date.now());
         setSaveError(null);
         setSaveStatus('saved');
-        showToast('Ваша версия договора сохранена');
+        showToast('Вашу версію договору збережено');
       }
     } catch (err) {
       setSaveError(errorMessage(err));
       setSaveStatus('conflict');
-      showToast(`Не удалось перезаписать договор: ${errorMessage(err)}`);
+      showToast(`Не вдалося перезаписати договір: ${errorMessage(err)}`);
     }
   };
 
@@ -336,9 +345,9 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     setDocument((prev) => ({
       ...prev,
       id: generateContractId(),
-      title: `${prev.title} (копия)`.slice(0, 1000),
+      title: `${prev.title} (копія)`.slice(0, 1000),
     }));
-    showToast('Ваша версия будет сохранена как новый договор');
+    showToast('Вашу версію буде збережено як новий договір');
   };
 
   useEffect(() => {
@@ -384,6 +393,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     lastSavedAt,
     contractConflict,
     markFreshContract,
+    flushBeforeSwitch,
     handleOpenContract,
     handleNewContract,
     handleDeleteContract,

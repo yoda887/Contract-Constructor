@@ -20,9 +20,9 @@ export function runDocumentAudit(document: ContractDocument): AuditResult {
   if (unfilledVariables.length > 0) {
     risks.push({
       level: 'HIGH',
-      title: 'Незаполненные переменные в договоре',
-      description: `Найдены незаполненные поля: ${unfilledVariables.map(v => `[${v}]`).join(', ')}. Данные условия могут быть признаны несогласованными.`,
-      suggestion: 'Заполните значение переменных через анкету Q&A или добавьте значения по умолчанию.'
+      title: 'Незаповнені змінні в договорі',
+      description: `Знайдено незаповнені поля: ${unfilledVariables.map(v => `[${v}]`).join(', ')}. Ці умови можуть бути визнані неузгодженими.`,
+      suggestion: 'Заповніть значення змінних через анкету або додайте значення за замовчуванням.'
     });
   }
 
@@ -36,7 +36,7 @@ export function runDocumentAudit(document: ContractDocument): AuditResult {
         const res = resolveClauseReference(target, document);
         if (!res.found) {
           const clauseLabel = cl.titleRu || cl.name || cl.id;
-          const descriptor = `[ref:${target}] в пункте «${clauseLabel}»`;
+          const descriptor = `[ref:${target}] у пункті «${clauseLabel}»`;
           if (!brokenReferences.includes(descriptor)) {
             brokenReferences.push(descriptor);
           }
@@ -48,31 +48,31 @@ export function runDocumentAudit(document: ContractDocument): AuditResult {
   if (brokenReferences.length > 0) {
     risks.push({
       level: 'HIGH',
-      title: 'Битые кросс-ссылки на отсутствующие или удаленные пункты',
-      description: `В тексте обнаружены недействительные ссылки: ${brokenReferences.join('; ')}. В готовом документе эти ссылки отобразятся как [п. ?].`,
-      suggestion: 'Отредактируйте указанные пункты и привяжите ссылки к существующим пунктам через меню ref, либо удалите неактуальные ссылки.'
+      title: 'Биті перехресні посилання на відсутні або видалені пункти',
+      description: `У тексті виявлено недійсні посилання: ${brokenReferences.join('; ')}. У готовому документі ці посилання відобразяться як [п. ?].`,
+      suggestion: 'Відредагуйте вказані пункти та прив’яжіть посилання до наявних пунктів через меню ref або видаліть неактуальні посилання.'
     });
   }
 
   // 3. Check for critical clauses (e.g., Liability, Dispute Resolution, Term)
-  const categories = document.clauses.map(c => c.category);
-  if (!categories.some(c => c.toLowerCase().includes('ответственность'))) {
-    missingSections.push('Ответственность сторон');
+  const topics = document.clauses.map((c) => `${c.category || ''} ${c.name || ''} ${c.titleRu || ''}`);
+  if (!topics.some((t) => /відповідальн|ответственност/i.test(t))) {
+    missingSections.push('Відповідальність сторін');
     risks.push({
       level: 'MEDIUM',
-      title: 'Отсутствует раздел ответственности сторон',
-      description: 'Договор не содержит условий о неустойке, штрафах и ответственности за нарушение сроков.',
-      suggestion: 'Добавьте из библиотеки пункт "Неустойка за несвоевременную поставку".'
+      title: 'Немає розділу про відповідальність сторін',
+      description: 'Договір не містить умов про неустойку, штрафи та відповідальність за порушення строків.',
+      suggestion: 'Додайте з бібліотеки пункт про неустойку за несвоєчасне виконання.'
     });
   }
 
-  if (!categories.some(c => c.toLowerCase().includes('форс-мажор'))) {
+  if (!topics.some((t) => /форс-мажор|непереборн/i.test(t))) {
     missingSections.push('Форс-мажор');
     risks.push({
       level: 'LOW',
-      title: 'Отсутствует оговорка про Форс-Мажор',
-      description: 'Нет условий об освобождении от ответственности при форс-мажоре или военных действиях.',
-      suggestion: 'Добавьте пункт "Форс-мажорные обстоятельства".'
+      title: 'Немає застереження про форс-мажор',
+      description: 'Немає умов про звільнення від відповідальності за форс-мажору або воєнних дій.',
+      suggestion: 'Додайте пункт «Форс-мажорні обставини».'
     });
   }
 
@@ -85,11 +85,11 @@ export function runDocumentAudit(document: ContractDocument): AuditResult {
   score -= risks.filter(r => r.level === 'LOW').length * 5;
   if (score < 0) score = 0;
 
-  let summary = 'Договор соответствует юридическим стандартам.';
+  let summary = 'Автоматична перевірка зауважень не знайшла.';
   if (score < 60) {
-    summary = 'Договор содержит критические риски и требует доработки перед подписанием.';
+    summary = 'Договір містить критичні ризики й потребує доопрацювання перед підписанням.';
   } else if (score < 85) {
-    summary = 'Договор составлен корректно, но есть замечания по полноте условий.';
+    summary = 'Критичних зауважень немає, але є зауваження щодо повноти умов.';
   }
 
   return {

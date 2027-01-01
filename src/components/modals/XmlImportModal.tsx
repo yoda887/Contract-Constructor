@@ -37,7 +37,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
 
   const handleProcessFile = (file: File) => {
     if (!file.name.toLowerCase().endsWith('.xml') && file.type !== 'text/xml' && file.type !== 'application/xml') {
-      setError('Пожалуйста, выберите файл в формате .xml');
+      setError('Виберіть файл у форматі .xml');
       return;
     }
 
@@ -50,25 +50,25 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
       try {
         const text = e.target?.result as string;
         if (!text) {
-          throw new Error('Файл пуст');
+          throw new Error('Файл порожній');
         }
 
         const parsed = parseClausesXml(text);
         if (parsed.clauses.length === 0 && parsed.folders.length === 0) {
-          throw new Error('В XML файле не найдены папки или клаузы (<folder>, <clause>). Проверьте структуру файла.');
+          throw new Error('В XML-файлі не знайдено папок або пунктів (<folder>, <clause>). Перевірте структуру файлу.');
         }
 
         setParseResult(parsed);
         setIsLoading(false);
       } catch (err: any) {
         console.error('XML Parse Error:', err);
-        setError(err?.message || 'Ошибка разбора структуры XML');
+        setError(err?.message || 'Помилка розбору структури XML');
         setIsLoading(false);
       }
     };
 
     reader.onerror = () => {
-      setError('Не удалось прочитать файл');
+      setError('Не вдалося прочитати файл');
       setIsLoading(false);
     };
 
@@ -92,7 +92,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
       );
 
       if (showToast) {
-        showToast(`Успешно импортировано: ${result.importedClauses} клауз и ${result.importedFolders} папок`);
+        showToast(`Успішно імпортовано: пунктів ${result.importedClauses}, папок ${result.importedFolders} `);
       }
 
       if (onImportSuccess) {
@@ -102,7 +102,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
       onClose();
     } catch (err: any) {
       console.error('Batch Import to Firebase Error:', err);
-      setError(err?.message || 'Ошибка при сохранении данных в базу Firestore');
+      setError(err?.message || 'Помилка під час збереження даних у базу Firestore');
     } finally {
       setIsImporting(false);
     }
@@ -129,10 +129,10 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-black text-[#111827] leading-tight">
-                Импорт клауз и папок из XML
+                Імпорт пунктів і папок з XML
               </h2>
               <p className="text-xs text-slate-500 font-medium">
-                Загрузка иерархии папок и базы типовых клауз в Firestore
+                Завантаження ієрархії папок і бази типових пунктів у Firestore
               </p>
             </div>
           </div>
@@ -179,7 +179,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
               {isLoading ? (
                 <div className="flex flex-col items-center space-y-2 py-4">
                   <Loader2 className="w-9 h-9 text-[#2563EB] animate-spin" />
-                  <span className="text-xs font-bold text-slate-700">Обработка и разбор XML...</span>
+                  <span className="text-xs font-bold text-slate-700">Обробка та розбір XML...</span>
                 </div>
               ) : (
                 <>
@@ -188,14 +188,14 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
                   </div>
                   <div>
                     <p className="text-sm font-bold text-slate-800">
-                      Перетащите XML файл сюда или нажмите для выбора
+                      Перетягніть XML-файл сюди або натисніть, щоб вибрати
                     </p>
                     <p className="text-xs text-slate-500 mt-1">
-                      Поддерживается clauses.xml: &lt;folder-1/2/3&gt;, &lt;clause&gt;, &lt;title&gt;, &lt;content&gt;, &lt;favorite&gt;, &lt;description&gt;, &lt;keywords&gt;, &lt;attributes&gt;
+                      Підтримується clauses.xml: &lt;folder-1/2/3&gt;, &lt;clause&gt;, &lt;title&gt;, &lt;content&gt;, &lt;favorite&gt;, &lt;description&gt;, &lt;keywords&gt;, &lt;attributes&gt;
                     </p>
                   </div>
                   <div className="inline-flex items-center space-x-1.5 px-3 py-1 bg-slate-200/80 text-slate-700 rounded-lg text-xs font-bold">
-                    <span>Выбрать .xml файл</span>
+                    <span>Вибрати .xml файл</span>
                   </div>
                 </>
               )}
@@ -210,12 +210,12 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
                   <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                   <div>
                     <span className="text-xs font-bold text-emerald-950 block">
-                      Файл успешно разобран: {fileName}
+                      Файл успішно розібрано: {fileName}
                       {parseResult.rootName ? ` (${parseResult.rootName})` : ''}
                     </span>
                     <span className="text-[11px] text-emerald-700">
-                      Готов к импорту в базу данных Firestore
-                      {parseResult.attributeDefs.length > 0 ? ` • определений атрибутов: ${parseResult.attributeDefs.length}` : ''}
+                      Готовий до імпорту в базу даних Firestore
+                      {parseResult.attributeDefs.length > 0 ? ` • визначень атрибутів: ${parseResult.attributeDefs.length}` : ''}
                     </span>
                   </div>
                 </div>
@@ -225,7 +225,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
                   disabled={isImporting}
                   className="text-xs text-emerald-800 hover:text-emerald-950 underline font-bold cursor-pointer"
                 >
-                  Выбрать другой
+                  Вибрати інший
                 </button>
               </div>
 
@@ -234,7 +234,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
                 <div className="p-3 bg-[#F7F9FC] rounded-xl border border-[#E6EAF0]">
                   <div className="flex items-center space-x-1.5 text-[#2563EB] mb-1">
                     <BookOpen className="w-4 h-4" />
-                    <span className="text-xs font-bold text-slate-600">Клауз</span>
+                    <span className="text-xs font-bold text-slate-600">Пунктів</span>
                   </div>
                   <span className="text-xl font-extrabold text-[#111827]">{parseResult.stats.totalClauses}</span>
                 </div>
@@ -250,7 +250,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
                 <div className="p-3 bg-[#F7F9FC] rounded-xl border border-[#E6EAF0]">
                   <div className="flex items-center space-x-1.5 text-amber-500 mb-1">
                     <Tag className="w-4 h-4" />
-                    <span className="text-xs font-bold text-slate-600">Избранных</span>
+                    <span className="text-xs font-bold text-slate-600">Вибраних</span>
                   </div>
                   <span className="text-xl font-extrabold text-[#111827]">{parseResult.stats.favoritesCount}</span>
                 </div>
@@ -258,10 +258,10 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
                 <div className="p-3 bg-[#F7F9FC] rounded-xl border border-[#E6EAF0]">
                   <div className="flex items-center space-x-1.5 text-[#2563EB] mb-1">
                     <Globe2 className="w-4 h-4" />
-                    <span className="text-xs font-bold text-slate-600">Языки</span>
+                    <span className="text-xs font-bold text-slate-600">Мови</span>
                   </div>
                   <div className="flex items-center space-x-1.5 text-xs font-bold text-slate-800 pt-0.5">
-                    <span className="px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded">RU/UK</span>
+                    <span className="px-1.5 py-0.5 bg-blue-100 text-blue-800 rounded">UA</span>
                     {parseResult.stats.hasEnglish && <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded">EN</span>}
                   </div>
                 </div>
@@ -270,7 +270,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
               {/* Sample Clauses Preview List */}
               <div className="space-y-2">
                 <span className="text-xs font-extrabold text-slate-700 uppercase tracking-wider block">
-                  Предпросмотр структуры ({parseResult.clauses.length} клауз):
+                  Перегляд структури ({parseResult.clauses.length} пунктів):
                 </span>
                 <div className="max-h-48 overflow-y-auto border border-[#E6EAF0] rounded-xl divide-y divide-[#E6EAF0] bg-[#F7F9FC]">
                   {parseResult.clauses.slice(0, 10).map((c, idx) => (
@@ -291,13 +291,13 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
                         </div>
                       </div>
                       <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
-                        {c.contentRu || c.contentEn || '(нет текста)'}
+                        {c.contentRu || c.contentEn || '(немає тексту)'}
                       </p>
                     </div>
                   ))}
                   {parseResult.clauses.length > 10 && (
                     <div className="p-2 text-center text-xs text-slate-500 font-medium bg-slate-100/60">
-                      и еще {parseResult.clauses.length - 10} клауз...
+                      і ще {parseResult.clauses.length - 10} пунктів...
                     </div>
                   )}
                 </div>
@@ -307,7 +307,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
               {isImporting && (
                 <div className="space-y-1.5 p-3.5 bg-[#EEF4FF] border border-[#BFDBFE] rounded-xl">
                   <div className="flex justify-between text-xs font-bold text-blue-900">
-                    <span>Сохранение в базу данных Firestore...</span>
+                    <span>Збереження в базу даних Firestore...</span>
                     <span>{importProgress.current} / {importProgress.total}</span>
                   </div>
                   <div className="w-full bg-blue-200 rounded-full h-2 overflow-hidden">
@@ -334,7 +334,7 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
             disabled={isImporting}
             className="px-4 py-2 text-xs font-bold text-slate-600 hover:text-slate-800 hover:bg-slate-200/60 rounded-xl transition-colors cursor-pointer"
           >
-            Отмена
+            Скасувати
           </button>
 
           {parseResult && (
@@ -347,12 +347,12 @@ export const XmlImportModal: React.FC<XmlImportModalProps> = ({
               {isImporting ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Импорт...</span>
+                  <span>Імпорт...</span>
                 </>
               ) : (
                 <>
                   <Database className="w-4 h-4" />
-                  <span>Импортировать в базу Firestore</span>
+                  <span>Імпортувати в базу Firestore</span>
                 </>
               )}
             </button>

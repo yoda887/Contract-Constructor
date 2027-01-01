@@ -4,8 +4,8 @@ import { saveTemplateToDb, softDeleteDocument, subscribeToTemplates } from '../.
 import { applyLibraryClauseToTemplate, errorMessage } from './contractHelpers';
 
 export const templateConflictMessage = (name: string) =>
-  `Шаблон «${name}» уже изменил другой пользователь. Ваши изменения не сохранены: ` +
-  'откройте шаблон заново и повторите.';
+  `Шаблон «${name}» уже змінив інший користувач. Ваші зміни не збережено: ` +
+  'відкрийте шаблон заново та повторіть.';
 
 /**
  * Contract templates: live list from Firestore (active + trash), versioned saves,
@@ -43,13 +43,13 @@ export function useTemplates(isAuthorized: boolean, showToast: (msg: string) => 
       showToast(successMessage);
       return true;
     } catch (err) {
-      showToast(`Не удалось сохранить шаблон «${tpl.name}»: ${errorMessage(err)}`);
+      showToast(`Не вдалося зберегти шаблон «${tpl.name}»: ${errorMessage(err)}`);
       return false;
     }
   };
 
   const handleSaveTemplate = async (tpl: SampleTemplate) => {
-    await saveTemplateVersioned(tpl, `Шаблон "${tpl.name}" сохранен`);
+    await saveTemplateVersioned(tpl, `Шаблон "${tpl.name}" збережено`);
   };
 
   /** Moves a template to the trash (restorable for 30 days). Returns false on error. */
@@ -57,11 +57,11 @@ export function useTemplates(isAuthorized: boolean, showToast: (msg: string) => 
     try {
       await softDeleteDocument('templates', templateId);
     } catch (err) {
-      showToast(`Не удалось удалить шаблон: ${errorMessage(err)}`);
+      showToast(`Не вдалося видалити шаблон: ${errorMessage(err)}`);
       return false;
     }
     setTemplates((prev) => prev.map((t) => (t.id === templateId ? { ...t, deleted: true } : t)));
-    showToast('Шаблон перемещён в корзину');
+    showToast('Шаблон переміщено в кошик');
     return true;
   };
 
@@ -90,7 +90,7 @@ export function useTemplates(isAuthorized: boolean, showToast: (msg: string) => 
             showToast(templateConflictMessage(updatedTpl.name));
           }
         } catch (err) {
-          showToast(`Не удалось синхронизировать шаблон "${updatedTpl.name}": ${errorMessage(err)}`);
+          showToast(`Не вдалося синхронізувати шаблон "${updatedTpl.name}": ${errorMessage(err)}`);
         }
       });
     }

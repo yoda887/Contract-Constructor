@@ -1,3 +1,4 @@
+import { hasRequisitesClause } from '../utils/requisites';
 import { ContractDocument } from '../types';
 import { resolveDocumentText, getExpandedRenderedClauses, resolveVariableValue, evaluateInlineConditions, formatListsWithAndOr } from '../utils/variableResolver';
 import { getHierarchicalNumber, getClauseTitle, formatContentWithSubnumbers, isClauseTitleVisible } from '../utils/numbering';
@@ -452,7 +453,7 @@ export async function exportDocumentToDocx(
         spacing: { before: 80, after: 120 },
         children: [
           new TextRun({
-            text: 'ОПРОСНИК / ПАРАМЕТРЫ ДОГОВОРА',
+            text: 'ОПИТУВАЛЬНИК / ПАРАМЕТРИ ДОГОВОРУ',
             bold: true,
             size: 26, // 13pt
             font: 'Times New Roman'
@@ -464,7 +465,7 @@ export async function exportDocumentToDocx(
         spacing: { before: 40, after: 140 },
         children: [
           new TextRun({
-            text: 'Инструкция: Заполните или измените значения в правой колонке таблицы ниже. Благодаря встроенной привязке (XML DataBinding) все измененные данные автоматически обновятся в соответствующих пунктах договора на следующих страницах.',
+            text: 'Інструкція: заповніть або змініть значення в правій колонці таблиці нижче. Завдяки вбудованій прив’язці (XML DataBinding) усі змінені дані автоматично оновляться у відповідних пунктах договору на наступних сторінках.',
             italics: true,
             size: 20, // 10pt
             font: 'Times New Roman',
@@ -487,7 +488,7 @@ export async function exportDocumentToDocx(
                 spacing: { before: 80, after: 80 },
                 children: [
                   new TextRun({
-                    text: 'Параметр / Переменная',
+                    text: 'Параметр / Змінна',
                     bold: true,
                     size: 20,
                     font: 'Times New Roman'
@@ -505,7 +506,7 @@ export async function exportDocumentToDocx(
                 spacing: { before: 80, after: 80 },
                 children: [
                   new TextRun({
-                    text: 'Значение (поле ввода Content Control)',
+                    text: 'Значення (поле введення Content Control)',
                     bold: true,
                     size: 20,
                     font: 'Times New Roman'
@@ -528,7 +529,7 @@ export async function exportDocumentToDocx(
               children: [
                 new Paragraph({
                   spacing: { before: 60, after: 60 },
-                  children: [new TextRun({ text: 'Переменные не обнаружены', size: 20, font: 'Times New Roman' })]
+                  children: [new TextRun({ text: 'Змінних не виявлено', size: 20, font: 'Times New Roman' })]
                 })
               ]
             }),
@@ -613,7 +614,7 @@ export async function exportDocumentToDocx(
         spacing: { before: 100, after: 160 },
         children: [
           new TextRun({
-            text: (doc.title || 'ДОГОВОР').toUpperCase(),
+            text: (doc.title || 'ДОГОВІР').toUpperCase(),
             bold: true,
             size: 28, // 14pt
             font: 'Times New Roman'
@@ -637,7 +638,7 @@ export async function exportDocumentToDocx(
                   new Paragraph({
                     children: [
                       new TextRun({
-                        text: doc.city || 'г. Москва',
+                        text: doc.city || 'м. Київ',
                         bold: true,
                         size: 24, // 12pt
                         font: 'Times New Roman'
@@ -654,7 +655,7 @@ export async function exportDocumentToDocx(
                     alignment: AlignmentType.RIGHT,
                     children: [
                       new TextRun({
-                        text: doc.date || '«___» ________ 20__ г.',
+                        text: doc.date || '«___» ________ 20__ р.',
                         bold: true,
                         size: 24,
                         font: 'Times New Roman'
@@ -688,13 +689,13 @@ export async function exportDocumentToDocx(
         spacing: { before: 100, after: 200, line: 276 },
         children: [
           new TextRun({ text: doc.partyA.name, bold: true, size: 24, font: 'Times New Roman' }),
-          new TextRun({ text: ` (${doc.partyA.role}), в лице `, size: 24, font: 'Times New Roman' }),
+          new TextRun({ text: ` (${doc.partyA.role}), в особі `, size: 24, font: 'Times New Roman' }),
           new TextRun({ text: directorA, size: 24, font: 'Times New Roman' }),
-          new TextRun({ text: ', действующего на основании Устава, с одной стороны, и ', size: 24, font: 'Times New Roman' }),
+          new TextRun({ text: ', що діє на підставі Статуту, з однієї сторони, та ', size: 24, font: 'Times New Roman' }),
           new TextRun({ text: doc.partyB.name, bold: true, size: 24, font: 'Times New Roman' }),
-          new TextRun({ text: ` (${doc.partyB.role}), в лице `, size: 24, font: 'Times New Roman' }),
+          new TextRun({ text: ` (${doc.partyB.role}), в особі `, size: 24, font: 'Times New Roman' }),
           new TextRun({ text: directorB, size: 24, font: 'Times New Roman' }),
-          new TextRun({ text: ', с другой стороны, заключили настоящий Договор о нижеследующем:', size: 24, font: 'Times New Roman' })
+          new TextRun({ text: ', з іншої сторони, уклали цей Договір про таке:', size: 24, font: 'Times New Roman' })
         ]
       })
     );
@@ -1029,21 +1030,13 @@ export async function exportDocumentToDocx(
   });
 
   // 4. REQUISITES AND SIGNATURES (RENDERED ONLY IF NOT ALREADY PROVIDED AS A CLAUSE IN DOCUMENT)
-  const hasCustomRequisitesClause = doc.clauses.some(c => 
-    c.isMultiColumn || 
-    (c.columnsCount !== undefined && c.columnsCount > 1) ||
-    c.contentRu?.includes('===') ||
-    c.contentRu?.includes('|||') ||
-    (c.category === 'Реквизиты' || (c.titleRu && (c.titleRu.toLowerCase().includes('реквизит') || c.titleRu.toLowerCase().includes('подпис'))))
-  );
-
-  if (!hasCustomRequisitesClause) {
+  if (!hasRequisitesClause(doc)) {
     childrenElements.push(
       new Paragraph({
         spacing: { before: 360, after: 140 },
         children: [
           new TextRun({
-            text: 'АДРЕСА, РЕКВИЗИТЫ И ПОДПИСИ СТОРОН',
+            text: 'АДРЕСИ, РЕКВІЗИТИ ТА ПІДПИСИ СТОРІН',
             bold: true,
             size: 24,
             font: 'Times New Roman'
@@ -1063,11 +1056,11 @@ export async function exportDocumentToDocx(
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
-        children: [new TextRun({ text: `Код ЕГРПОУ / ИНН: ${doc.partyA.code || '—'}`, size: 20, font: 'Times New Roman' })]
+        children: [new TextRun({ text: `Код ЄДРПОУ / ІПН: ${doc.partyA.code || '—'}`, size: 20, font: 'Times New Roman' })]
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
-        children: [new TextRun({ text: `Адрес: ${doc.partyA.address || '—'}`, size: 20, font: 'Times New Roman' })]
+        children: [new TextRun({ text: `Адреса: ${doc.partyA.address || '—'}`, size: 20, font: 'Times New Roman' })]
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
@@ -1075,7 +1068,7 @@ export async function exportDocumentToDocx(
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
-        children: [new TextRun({ text: `Счёт/IBAN: ${doc.partyA.bankAccount || '—'}`, size: 20, font: 'Times New Roman' })]
+        children: [new TextRun({ text: `Рахунок/IBAN: ${doc.partyA.bankAccount || '—'}`, size: 20, font: 'Times New Roman' })]
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
@@ -1098,11 +1091,11 @@ export async function exportDocumentToDocx(
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
-        children: [new TextRun({ text: `Код ЕГРПОУ / ИНН: ${doc.partyB.code || '—'}`, size: 20, font: 'Times New Roman' })]
+        children: [new TextRun({ text: `Код ЄДРПОУ / ІПН: ${doc.partyB.code || '—'}`, size: 20, font: 'Times New Roman' })]
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
-        children: [new TextRun({ text: `Адрес: ${doc.partyB.address || '—'}`, size: 20, font: 'Times New Roman' })]
+        children: [new TextRun({ text: `Адреса: ${doc.partyB.address || '—'}`, size: 20, font: 'Times New Roman' })]
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
@@ -1110,7 +1103,7 @@ export async function exportDocumentToDocx(
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
-        children: [new TextRun({ text: `Счёт/IBAN: ${doc.partyB.bankAccount || '—'}`, size: 20, font: 'Times New Roman' })]
+        children: [new TextRun({ text: `Рахунок/IBAN: ${doc.partyB.bankAccount || '—'}`, size: 20, font: 'Times New Roman' })]
       }),
       new Paragraph({
         spacing: { before: 40, after: 40 },
@@ -1255,6 +1248,6 @@ export async function exportDocumentToDocx(
     blob = await Packer.toBlob(wordDoc);
   }
 
-  const sanitizedTitle = (doc.title || 'Договор').replace(/[/\\?%*:|"<>]/g, '_').trim();
+  const sanitizedTitle = (doc.title || 'Договір').replace(/[/\\?%*:|"<>]/g, '_').trim();
   downloadBlob(blob, `${sanitizedTitle}.docx`);
 }

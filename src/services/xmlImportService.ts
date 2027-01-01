@@ -308,7 +308,7 @@ export function parseClausesXml(xmlContent: string): XmlParseResult {
 
   const parseError = xmlDoc.getElementsByTagName('parsererror');
   if (parseError && parseError.length > 0) {
-    throw new Error(`Ошибка разбора XML: ${parseError[0].textContent || 'Некорректный синтаксис XML'}`);
+    throw new Error(`Помилка розбору XML: ${parseError[0].textContent || 'Некоректний синтаксис XML'}`);
   }
 
   const folders: FolderNode[] = [];
@@ -500,7 +500,7 @@ export function parseClausesXml(xmlContent: string): XmlParseResult {
         clauses.push({
           id: rawId,
           name: clauseName,
-          category: currentCategoryName || 'Общие положения',
+          category: currentCategoryName || 'Загальні положення',
           folderId: parentFolderId,
           order: nextClauseIdx * 1000,
           titleRu,
@@ -539,7 +539,7 @@ export function parseClausesXml(xmlContent: string): XmlParseResult {
   const rootElement = xmlDoc.documentElement;
   const rootName = rootElement?.getAttribute('name') || undefined;
   if (rootElement) {
-    traverseNode(rootElement, '', 'Общие положения', 1);
+    traverseNode(rootElement, '', 'Загальні положення', 1);
   }
 
   const categoriesSet = new Set<string>();

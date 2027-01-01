@@ -185,7 +185,7 @@ describe('ClauseEditModal: saving', () => {
     const { container, onSave } = renderModal({ clause: null });
     await submit(container);
     const saved = savedClause(onSave);
-    expect(saved.name).toBe('Новый пункт библиотеки');
+    expect(saved.name).toBe('Новий пункт бібліотеки');
     expect(saved.folderId).toBe('f1');
     expect(saved.id).toMatch(/^[a-z0-9]{16}$/);
     expect(saved.showTitle).toBe(true);
@@ -201,7 +201,7 @@ describe('ClauseEditModal: saving', () => {
     const saved = savedClause(onSave);
     expect(saved.id).toMatch(/^adhoc-/);
     expect(saved.isAdHoc).toBe(true);
-    expect(saved.name).toBe('Индивидуальный пункт (Ad hoc)');
+    expect(saved.name).toBe('Індивідуальний пункт (Ad hoc)');
   });
 
   it('can also save a document clause to the library, first', async () => {
@@ -330,11 +330,11 @@ describe('ClauseEditModal: formatting toolbar', () => {
     expect(ruBody().value).toBe('один <b>два</b> три');
   });
 
-  it('inserts a [Переменная] placeholder when nothing is selected', () => {
+  it('inserts a [Змінна] placeholder when nothing is selected', () => {
     renderModal();
     focusWithSelection('Текст ', 6, 6);
     fireEvent.mouseDown(screen.getByTitle('Обрамити дужками або вставити [Змінна]'));
-    expect(ruBody().value).toBe('Текст [Переменная]');
+    expect(ruBody().value).toBe('Текст [Змінна]');
   });
 
   it('toggles bullets on the selected lines', () => {
@@ -352,7 +352,7 @@ describe('ClauseEditModal: formatting toolbar', () => {
     focusWithSelection('Скидка', 0, 6);
     fireEvent.mouseDown(screen.getByTitle('Умови та розгалуження DSL'));
     fireEvent.mouseDown(screen.getByText('Проста умова'));
-    expect(ruBody().value).toBe("{IF [ПЕРЕМЕННАЯ] == 'ЗНАЧЕНИЕ'} Скидка {ENDIF}");
+    expect(ruBody().value).toBe("{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} Скидка {ENDIF}");
   });
 
   it('inserts a reference to another clause of the contract', () => {
@@ -388,11 +388,11 @@ describe('ClauseEditModal: columns and layout', () => {
   it('applies the 2-party requisites template and goes back to one column', async () => {
     const { container, onSave } = renderModal();
     fireEvent.click(screen.getByText('2 (Реквізити)'));
-    expect(ruBody().value).toContain('<b>[ПОКУПАТЕЛЬ]:</b>');
+    expect(ruBody().value).toContain('<b>[ПОКУПЕЦЬ]:</b>');
     expect(ruBody().value).toContain('\n===\n');
     await submit(container);
     expect(savedClause(onSave)).toMatchObject({
-      isMultiColumn: true, columnsCount: 2, noAutoSubnumbers: true, category: 'Реквизиты', titleRu: 'Ответственность',
+      isMultiColumn: true, columnsCount: 2, noAutoSubnumbers: true, category: 'Реквізити', titleRu: 'Ответственность',
     });
 
     fireEvent.click(screen.getByTitle('1 колонка (звичайний текст)'));

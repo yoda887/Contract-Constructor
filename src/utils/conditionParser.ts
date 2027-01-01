@@ -48,7 +48,7 @@ export interface ConditionContext {
 
 export class ConditionSyntaxError extends Error {
   constructor(message: string, public readonly position: number) {
-    super(`${message} (позиция ${position + 1})`);
+    super(`${message} (позиція ${position + 1})`);
     this.name = 'ConditionSyntaxError';
   }
 }
@@ -67,7 +67,7 @@ class Parser {
     if (this.i < this.s.length) {
       const ch = this.s[this.i];
       throw new ConditionSyntaxError(
-        ch === ')' ? 'Лишняя закрывающая скобка' : `Неожиданный текст «${this.s.slice(this.i, this.i + 20)}»`,
+        ch === ')' ? 'Зайва закривальна дужка' : `Неочікуваний текст «${this.s.slice(this.i, this.i + 20)}»`,
         this.i
       );
     }
@@ -84,7 +84,7 @@ class Parser {
 
   private enter() {
     if (++this.depth > MAX_DEPTH) {
-      throw new ConditionSyntaxError('Слишком глубокая вложенность условия', this.i);
+      throw new ConditionSyntaxError('Надто глибока вкладеність умови', this.i);
     }
   }
 
@@ -125,7 +125,7 @@ class Parser {
   private parsePrimary(): ConditionNode {
     this.skipWs();
     if (this.i >= this.s.length) {
-      throw new ConditionSyntaxError('Ожидалось условие', this.i);
+      throw new ConditionSyntaxError('Очікувалася умова', this.i);
     }
 
     if (this.startsWith('(')) {
@@ -136,7 +136,7 @@ class Parser {
       this.depth--;
       this.skipWs();
       if (!this.startsWith(')')) {
-        throw new ConditionSyntaxError('Не закрыта скобка', openAt);
+        throw new ConditionSyntaxError('Не закрито дужку', openAt);
       }
       this.i++;
       return expr;
@@ -187,14 +187,14 @@ class Parser {
 
     if (ch === '[') {
       const end = this.s.indexOf(']', this.i + 1);
-      if (end < 0) throw new ConditionSyntaxError('Не закрыта квадратная скобка «[»', start);
+      if (end < 0) throw new ConditionSyntaxError('Не закрито квадратну дужку «[»', start);
       this.i = end + 1;
       return { kind: 'var', name: this.s.slice(start + 1, end) };
     }
 
     if (ch === "'" || ch === '"') {
       const end = this.s.indexOf(ch, this.i + 1);
-      if (end < 0) throw new ConditionSyntaxError('Не закрыта кавычка', start);
+      if (end < 0) throw new ConditionSyntaxError('Не закрито лапку', start);
       this.i = end + 1;
       return { kind: 'literal', value: this.s.slice(start + 1, end) };
     }
@@ -212,7 +212,7 @@ class Parser {
     }
     const name = this.s.slice(start, this.i).trim();
     if (!name) {
-      throw new ConditionSyntaxError('Ожидалась переменная, например [Переменная]', start);
+      throw new ConditionSyntaxError('Очікувалася змінна, наприклад [Змінна]', start);
     }
     return { kind: 'var', name };
   }
@@ -236,7 +236,7 @@ class Parser {
     }
     const value = this.s.slice(start, this.i).trim();
     if (!value) {
-      throw new ConditionSyntaxError('Ожидалось значение для сравнения', start);
+      throw new ConditionSyntaxError('Очікувалося значення для порівняння', start);
     }
     return { kind: 'literal', value };
   }
@@ -261,9 +261,9 @@ export function validateCondition(source: string): string | null {
 // Evaluation
 // ---------------------------------------------------------------------------
 
-const BOOL_TRUE = ['true', 'да', '1', 'yes'];
-const BOOL_FALSE = ['false', 'нет', '0', 'no', ''];
-const FALSY_VALUES = ['', 'false', 'нет', '0'];
+const BOOL_TRUE = ['true', 'так', 'да', '1', 'yes'];
+const BOOL_FALSE = ['false', 'ні', 'нет', '0', 'no', ''];
+const FALSY_VALUES = ['', 'false', 'ні', 'нет', '0'];
 
 function operandValue(operand: ConditionOperand, ctx: ConditionContext): string {
   if (operand.kind === 'literal') return operand.value;
@@ -291,7 +291,7 @@ export function compareValues(leftRaw: string, op: CompareOp, rightRaw: string):
   const left = String(leftRaw).trim().toLowerCase();
   const right = String(rightRaw).trim().toLowerCase();
 
-  // Boolean-like values ("да"/"нет", "true"/"false", "1"/"0", empty) compare as booleans.
+  // Boolean-like values ("так"/"ні", "да"/"нет", "true"/"false", "1"/"0", empty) compare as booleans.
   // Kept exactly as in the previous evaluator: ordering operators behave like "!=" here.
   const isBool = (s: string) => BOOL_TRUE.includes(s) || BOOL_FALSE.includes(s);
   if (isBool(left) && isBool(right)) {
@@ -342,7 +342,7 @@ export function evaluateConditionString(source: string, ctx: ConditionContext): 
   } catch (err) {
     if (!reportedSyntaxErrors.has(source)) {
       reportedSyntaxErrors.add(source);
-      console.warn(`Некорректное условие «${source}»:`, err instanceof Error ? err.message : err);
+      console.warn(`Некоректна умова «${source}»:`, err instanceof Error ? err.message : err);
     }
     return false;
   }

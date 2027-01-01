@@ -70,20 +70,20 @@ describe('TemplateClauseEditor', () => {
 
   it('adds a question with the variable as typed and no preset answer', () => {
     const onUpdate = renderEditor(makeDoc());
-    fireEvent.click(screen.getByText('Вопросы'));
-    fireEvent.change(screen.getByPlaceholderText(/предварительной оплаты/), { target: { value: 'Сумма аванса?' } });
-    fireEvent.change(screen.getByPlaceholderText('АВАНС_СУММА'), { target: { value: 'Сумма аванса' } });
-    fireEvent.click(screen.getByText('Добавить вопрос в шаблон'));
+    fireEvent.click(screen.getByText('Питання'));
+    fireEvent.change(screen.getByPlaceholderText(/попередньої оплати/), { target: { value: 'Сумма аванса?' } });
+    fireEvent.change(screen.getByPlaceholderText('АВАНС_СУМА'), { target: { value: 'Сумма аванса' } });
+    fireEvent.click(screen.getByText('Додати питання до шаблону'));
     const doc = onUpdate.mock.calls[0][0] as ContractDocument;
     expect(doc.questionnaire.at(-1)).toMatchObject({ label: 'Сумма аванса?', type: 'text', value: '', affectsVariable: 'Сумма аванса' });
   });
 
   it('keeps the answer when a question is edited', () => {
     const onUpdate = renderEditor(makeDoc());
-    fireEvent.click(screen.getByText('Вопросы'));
-    const editButtons = Array.from(document.querySelectorAll('button')).filter((b) => b.title === 'Редактировать вопрос' || b.title === 'Редактировать');
+    fireEvent.click(screen.getByText('Питання'));
+    const editButtons = Array.from(document.querySelectorAll('button')).filter((b) => b.title === 'Редагувати питання');
     fireEvent.click(editButtons.at(-1)!);
-    fireEvent.click(screen.getByText('Сохранить'));
+    fireEvent.click(screen.getByText('Зберегти'));
     const doc = onUpdate.mock.calls[0][0] as ContractDocument;
     expect(doc.clauses[0].questions![0]).toMatchObject({ id: 'q_1', value: true });
   });
@@ -91,9 +91,9 @@ describe('TemplateClauseEditor', () => {
   it('renames a variable everywhere regardless of case', () => {
     const onUpdate = renderEditor(makeDoc());
     fireEvent.click(screen.getByText('Поля'));
-    fireEvent.click(screen.getAllByText('Унифицировать / Изменить')[0]);
-    fireEvent.change(screen.getByPlaceholderText('ПРЕДОПЛАТА_СУММА'), { target: { value: 'Предоплата' } });
-    fireEvent.click(screen.getByText('Применить ко всему шаблону'));
+    fireEvent.click(screen.getAllByText('Уніфікувати / Змінити')[0]);
+    fireEvent.change(screen.getByPlaceholderText('ПЕРЕДОПЛАТА_СУМА'), { target: { value: 'Предоплата' } });
+    fireEvent.click(screen.getByText('Застосувати до всього шаблону'));
     const doc = onUpdate.mock.calls[0][0] as ContractDocument;
     expect(doc.clauses[0].contentRu).toBe('Аванс [Предоплата] и [Предоплата].');
     expect(doc.clauses[0].questions![0].affectsVariable).toBe('Предоплата');

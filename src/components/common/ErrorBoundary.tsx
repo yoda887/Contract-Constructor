@@ -24,7 +24,7 @@ export class ErrorBoundary extends React.Component<
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
-      message: error?.message || 'Непредвиденная ошибка приложения',
+      message: error?.message || 'Непередбачена помилка застосунку',
     };
   }
 
@@ -38,7 +38,7 @@ export class ErrorBoundary extends React.Component<
       try {
         const parsed = JSON.parse(this.state.message);
         if (parsed && parsed.error && parsed.operationType) {
-          friendlyMessage = `Ошибка доступа к базе данных (${parsed.operationType} ${parsed.path || ''}): ${parsed.error}`;
+          friendlyMessage = `Помилка доступу до бази даних (${parsed.operationType} ${parsed.path || ''}): ${parsed.error}`;
         }
       } catch {
         // Keep original message
@@ -52,8 +52,8 @@ export class ErrorBoundary extends React.Component<
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-[15px] font-bold text-[#111827]">Ошибка работы с данными</h2>
-                <p className="text-[12.5px] text-slate-500">Проверьте права доступа или подключение к сети</p>
+                <h2 className="text-[15px] font-bold text-[#111827]">Помилка роботи з даними</h2>
+                <p className="text-[12.5px] text-slate-500">Перевірте права доступу або підключення до мережі</p>
               </div>
             </div>
             <div className="p-3 rounded-lg bg-[#F7F9FC] border border-[#E6EAF0] text-xs text-slate-700 font-mono break-words">
@@ -65,7 +65,7 @@ export class ErrorBoundary extends React.Component<
               className="w-full h-10 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-[13px] font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              <span>Перезагрузить приложение</span>
+              <span>Перезавантажити застосунок</span>
             </button>
           </div>
         </div>

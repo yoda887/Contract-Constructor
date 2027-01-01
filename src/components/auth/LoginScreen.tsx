@@ -19,7 +19,7 @@ export const LoginScreen: React.FC = () => {
       <div className="min-h-screen bg-[#F7F9FC] flex items-center justify-center p-6 font-ui-sans">
         <div className="flex flex-col items-center space-y-3 text-slate-600">
           <Loader2 className="w-8 h-8 animate-spin text-[#2563EB]" />
-          <p className="text-sm font-medium">Проверка авторизации…</p>
+          <p className="text-sm font-medium">Перевірка авторизації…</p>
         </div>
       </div>
     );
@@ -35,14 +35,14 @@ export const LoginScreen: React.FC = () => {
               <Lock className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-[#111827]">Доступ ограничен</h1>
-              <p className="text-xs text-slate-500">База клауз защищена правилами Firebase Auth</p>
+              <h1 className="text-lg font-bold text-[#111827]">Доступ обмежено</h1>
+              <p className="text-xs text-slate-500">Базу пунктів захищено правилами Firebase Auth</p>
             </div>
           </div>
 
           <div className="p-3.5 rounded-xl bg-[#F7F9FC] border border-[#E6EAF0] space-y-2 text-xs">
             <div className="flex justify-between items-center">
-              <span className="text-slate-500">Аккаунт:</span>
+              <span className="text-slate-500">Акаунт:</span>
               <span className="font-semibold text-[#111827]">{user.email || 'Без email'}</span>
             </div>
             <div className="flex justify-between items-center gap-2 pt-2 border-t border-[#E6EAF0]">
@@ -55,7 +55,7 @@ export const LoginScreen: React.FC = () => {
                   type="button"
                   onClick={handleCopyUid}
                   className="p-1 text-slate-500 hover:text-[#2563EB] rounded hover:bg-[#EEF4FF] transition-colors cursor-pointer"
-                  title="Скопировать UID"
+                  title="Скопіювати UID"
                 >
                   {copiedUid ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
@@ -64,7 +64,7 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           <p className="text-xs text-slate-600 leading-relaxed">
-            Войдите под аккаунтом владельца или передайте свой <strong>UID</strong> владельцу, чтобы он добавил вас в список доступа.
+            Увійдіть під акаунтом власника або передайте свій <strong>UID</strong> власнику, щоб він додав вас до списку доступу.
           </p>
 
           <button
@@ -73,7 +73,7 @@ export const LoginScreen: React.FC = () => {
             className="w-full h-11 px-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-sm font-semibold flex items-center justify-center space-x-2 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
-            <span>Выйти и сменить аккаунт</span>
+            <span>Вийти і змінити акаунт</span>
           </button>
         </div>
       </div>
@@ -88,18 +88,18 @@ export const LoginScreen: React.FC = () => {
           <div className="flex items-center gap-3">
             <BrandLogoMark className="w-9 h-9 shrink-0" />
             <h1 className="font-bold text-[19px] tracking-tight text-[#111827]">
-              Конструктор Договоров
+              Конструктор договорів
             </h1>
           </div>
           <p className="text-[13px] text-slate-500 leading-relaxed">
-            Войдите, чтобы работать с облачной библиотекой клауз, шаблонами и договорами.
+            Увійдіть, щоб працювати з хмарною бібліотекою пунктів, шаблонами та договорами.
           </p>
         </div>
 
         <div className="flex items-start space-x-3 p-3.5 rounded-xl bg-[#EEF4FF]/70 border border-[#DBEAFE]">
           <ShieldCheck className="w-5 h-5 text-[#2563EB] shrink-0 mt-0.5" />
           <p className="text-[12.5px] text-[#1E3A8A] leading-relaxed">
-            Данные защищены правилами безопасности Firestore. Используйте Google-аккаунт с правами доступа.
+            Дані захищено правилами безпеки Firestore. Використовуйте Google-акаунт із правами доступу.
           </p>
         </div>
 
@@ -120,7 +120,7 @@ export const LoginScreen: React.FC = () => {
           ) : (
             <LogIn className="w-4 h-4" />
           )}
-          <span>{isSigningIn ? 'Выполняется вход…' : 'Войти через Google'}</span>
+          <span>{isSigningIn ? 'Виконується вхід…' : 'Увійти через Google'}</span>
         </button>
       </div>
     </div>

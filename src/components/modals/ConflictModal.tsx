@@ -30,7 +30,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
     try {
       await fn();
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Ошибка при разрешении конфликта');
+      setErrorMsg(err?.message || 'Помилка під час розв’язання конфлікту');
     } finally {
       setBusyAction(null);
     }
@@ -51,13 +51,13 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-[#111827]">
-                Конфликт версий при сохранении пункта
+                Конфлікт версій під час збереження пункту
               </h2>
               <p className="text-xs text-amber-950 mt-0.5 leading-relaxed">
-                Пункт изменён другим пользователем (
+                Пункт змінив інший користувач (
                 <strong className="font-mono">{remoteUpdatedBy}</strong>,{' '}
-                <strong>{remoteUpdatedAt}</strong>). Ваша редакция основана на версии{' '}
-                <span className="font-mono font-bold">rev {baseRev}</span>, а в базе уже{' '}
+                <strong>{remoteUpdatedAt}</strong>). Ваша редакція ґрунтується на версії{' '}
+                <span className="font-mono font-bold">rev {baseRev}</span>, а в базі вже{' '}
                 <span className="font-mono font-bold">rev {remoteRev}</span>.
               </p>
             </div>
@@ -67,7 +67,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
             onClick={onCancel}
             disabled={busyAction !== null}
             className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-amber-100 transition-colors cursor-pointer"
-            title="Закрыть"
+            title="Закрити"
           >
             <X className="w-5 h-5" />
           </button>
@@ -87,7 +87,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
               <div className="px-4 py-2.5 bg-[#EEF4FF] border-b border-[#BFDBFE] flex items-center justify-between">
                 <div className="text-xs font-extrabold text-blue-900 flex items-center gap-1.5">
                   <Download className="w-3.5 h-3.5 text-[#2563EB]" />
-                  <span>Версия в базе (rev {remoteRev})</span>
+                  <span>Версія в базі (rev {remoteRev})</span>
                 </div>
                 <span className="text-[11px] font-mono text-[#1D4ED8] truncate max-w-[200px]">
                   {remoteUpdatedBy}
@@ -96,7 +96,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
               <div className="p-4 space-y-3 text-xs">
                 <div>
                   <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
-                    Название (name)
+                    Назва (name)
                   </span>
                   <div className="p-2 rounded bg-[#F7F9FC] border border-[#E6EAF0] font-semibold text-slate-800">
                     {remoteClause.name || '—'}
@@ -107,7 +107,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                     Заголовок (titleRu)
                   </span>
                   <div className="p-2 rounded bg-[#F7F9FC] border border-[#E6EAF0] text-slate-800 whitespace-pre-wrap font-mono text-[11px]">
-                    {remoteClause.titleRu || '(пусто)'}
+                    {remoteClause.titleRu || '(порожньо)'}
                   </div>
                 </div>
                 <div>
@@ -115,7 +115,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                     Текст (contentRu)
                   </span>
                   <pre className="p-2.5 rounded bg-[#F7F9FC] border border-[#E6EAF0] text-slate-800 whitespace-pre-wrap break-words font-mono text-[11px] max-h-64 overflow-y-auto leading-relaxed">
-                    {remoteClause.contentRu || '(пусто)'}
+                    {remoteClause.contentRu || '(порожньо)'}
                   </pre>
                 </div>
                 {hasEnglish && (
@@ -125,7 +125,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                         Заголовок EN (titleEn)
                       </span>
                       <div className="p-2 rounded bg-[#F7F9FC] border border-[#E6EAF0] text-slate-800 whitespace-pre-wrap font-mono text-[11px]">
-                        {remoteClause.titleEn || '(пусто)'}
+                        {remoteClause.titleEn || '(порожньо)'}
                       </div>
                     </div>
                     <div>
@@ -133,14 +133,14 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                         Текст EN (contentEn)
                       </span>
                       <pre className="p-2.5 rounded bg-[#F7F9FC] border border-[#E6EAF0] text-slate-800 whitespace-pre-wrap break-words font-mono text-[11px] max-h-48 overflow-y-auto leading-relaxed">
-                        {remoteClause.contentEn || '(пусто)'}
+                        {remoteClause.contentEn || '(порожньо)'}
                       </pre>
                     </div>
                   </>
                 )}
                 {remoteClause.deleted && (
                   <div className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-800 font-semibold">
-                    Внимание: в базе этот пункт помечен как удалённый (в корзине).
+                    Увага: у базі цей пункт позначено як видалений (у кошику).
                   </div>
                 )}
               </div>
@@ -151,14 +151,14 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
               <div className="px-4 py-2.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between">
                 <div className="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
                   <Save className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Ваша версия (на базе rev {baseRev})</span>
+                  <span>Ваша версія (на основі rev {baseRev})</span>
                 </div>
-                <span className="text-[11px] text-amber-800 font-semibold">Не сохранена</span>
+                <span className="text-[11px] text-amber-800 font-semibold">Не збережено</span>
               </div>
               <div className="p-4 space-y-3 text-xs">
                 <div>
                   <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
-                    Название (name)
+                    Назва (name)
                   </span>
                   <div
                     className={`p-2 rounded border font-semibold text-slate-800 ${
@@ -181,7 +181,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                         : 'bg-[#F7F9FC] border-[#E6EAF0]'
                     }`}
                   >
-                    {localClause.titleRu || '(пусто)'}
+                    {localClause.titleRu || '(порожньо)'}
                   </div>
                 </div>
                 <div>
@@ -195,7 +195,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                         : 'bg-[#F7F9FC] border-[#E6EAF0]'
                     }`}
                   >
-                    {localClause.contentRu || '(пусто)'}
+                    {localClause.contentRu || '(порожньо)'}
                   </pre>
                 </div>
                 {hasEnglish && (
@@ -211,7 +211,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                             : 'bg-[#F7F9FC] border-[#E6EAF0]'
                         }`}
                       >
-                        {localClause.titleEn || '(пусто)'}
+                        {localClause.titleEn || '(порожньо)'}
                       </div>
                     </div>
                     <div>
@@ -225,7 +225,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
                             : 'bg-[#F7F9FC] border-[#E6EAF0]'
                         }`}
                       >
-                        {localClause.contentEn || '(пусто)'}
+                        {localClause.contentEn || '(порожньо)'}
                       </pre>
                     </div>
                   </>
@@ -244,7 +244,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
             className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>Взять его версию</span>
+            <span>Взяти його версію</span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -255,7 +255,7 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
               className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
             >
               <Copy className="w-3.5 h-3.5" />
-              <span>{busyAction === 'copy' ? 'Создание копии...' : 'Сохранить свою копией'}</span>
+              <span>{busyAction === 'copy' ? 'Створення копії...' : 'Зберегти свою як копію'}</span>
             </button>
 
             <button
@@ -267,8 +267,8 @@ export const ConflictModal: React.FC<ConflictModalProps> = ({
               <Check className="w-3.5 h-3.5" />
               <span>
                 {busyAction === 'overwrite'
-                  ? 'Сохранение...'
-                  : `Сохранить свою поверх (rev ${remoteRev + 1})`}
+                  ? 'Збереження...'
+                  : `Зберегти свою поверх (rev ${remoteRev + 1})`}
               </span>
             </button>
           </div>

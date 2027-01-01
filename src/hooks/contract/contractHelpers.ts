@@ -68,12 +68,12 @@ export function createBlankDocument(): ContractDocument {
   });
   return {
     id: generateContractId(),
-    title: 'НОВЫЙ ДОГОВОР',
+    title: 'НОВИЙ ДОГОВІР',
     number: 'Б/Н',
-    date: new Date().toISOString().split('T')[0],
-    city: 'г. Москва',
-    partyA: blankParty('Сторона А', 'Поставщик'),
-    partyB: blankParty('Сторона Б', 'Покупатель'),
+    date: new Date().toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' }),
+    city: 'м. Київ',
+    partyA: blankParty('Сторона А', 'Постачальник'),
+    partyB: blankParty('Сторона Б', 'Покупець'),
     clauses: [],
     customVariables: {},
     bilingual: false,
@@ -89,7 +89,9 @@ export function createBlankDocument(): ContractDocument {
 
 /** Title of a new contract created from a template. */
 export function contractTitleForTemplate(tpl: SampleTemplate, now: Date = new Date()): string {
-  return `ДОГОВОР (${tpl.name.toUpperCase()}) № ${now.getFullYear()}/01`;
+  const name = tpl.name.toUpperCase();
+  const title = /ДОГОВ[ІО]Р|КОНТРАКТ|УГОДА|СОГЛАШЕНИЕ/.test(name) ? name : `ДОГОВІР (${name})`;
+  return `${title} № ${now.getFullYear()}/01`;
 }
 
 /** Adds questions that are not yet present (by id); existing ones are kept as they are. */

@@ -40,10 +40,10 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
 
         <div className="space-y-1.5">
           <h1 className="text-[24px] font-bold text-[#111827] tracking-tight">
-            Договор успешно создан
+            Договір успішно створено
           </h1>
           <p className="text-[14px] text-slate-500">
-            Ваш документ сохранён и готов к скачиванию.
+            Ваш документ збережено, його можна завантажити.
           </p>
         </div>
 
@@ -54,10 +54,10 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-semibold text-[#111827] truncate">
-              {document.title || 'Договор'}
+              {document.title || 'Договір'}
             </div>
             <div className="text-[12px] text-slate-500 tabular-nums mt-0.5">
-              DOCX · {clauseCount} {clauseCount === 1 ? 'пункт' : clauseCount > 1 && clauseCount < 5 ? 'пункта' : 'пунктов'}
+              DOCX · {clauseCount} {clauseCount === 1 ? 'пункт' : clauseCount > 1 && clauseCount < 5 ? 'пункти' : 'пунктів'}
             </div>
           </div>
         </div>
@@ -69,7 +69,7 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
             onClick={onDownloadDocx}
             className="w-full h-11 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[14px] font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer"
           >
-            Скачать договор (.docx)
+            Завантажити договір (.docx)
           </button>
 
           <button
@@ -77,7 +77,7 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
             onClick={onCreateAnother}
             className="w-full h-11 bg-white hover:bg-[#F5F8FF] text-[#2563EB] border border-[#BFDBFE] text-[14px] font-semibold rounded-lg transition-colors cursor-pointer"
           >
-            Создать ещё один договор
+            Створити ще один договір
           </button>
 
           <button
@@ -85,7 +85,7 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
             onClick={onBackToDashboard}
             className="w-full py-2 text-[13.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
           >
-            Вернуться к списку договоров
+            Повернутися до списку договорів
           </button>
         </div>
       </div>

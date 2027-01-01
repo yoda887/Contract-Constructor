@@ -93,11 +93,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } catch (err: any) {
       const code = err?.code || '';
       if (code === 'auth/popup-closed-by-user') {
-        setAuthError('Окно входа было закрыто. Попробуйте снова.');
+        setAuthError('Вікно входу було закрито. Спробуйте ще раз.');
       } else if (code === 'auth/popup-blocked') {
-        setAuthError('Браузер заблокировал всплывающее окно. Разрешите pop-up для этого сайта.');
+        setAuthError('Браузер заблокував спливне вікно. Дозвольте спливні вікна для цього сайту.');
       } else {
-        setAuthError(err?.message || 'Ошибка входа через Google.');
+        setAuthError(err?.message || 'Помилка входу через Google.');
       }
     } finally {
       setIsSigningIn(false);

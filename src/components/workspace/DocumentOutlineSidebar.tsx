@@ -1,6 +1,8 @@
 import React from 'react';
-import { Plus, Trash2, Check } from 'lucide-react';
+import { Trash2, Check } from 'lucide-react';
 import { ContractDocument, Clause } from '../../types';
+import { CreateClauseButton } from '../common/CreateClauseButton';
+import type { InsertPosition } from '../common/InsertPositionMenu';
 import { getHierarchicalNumber, getClauseTitle } from '../../utils/numbering';
 import { getExpandedRenderedClauses } from '../../utils/variableResolver';
 
@@ -10,7 +12,7 @@ interface DocumentOutlineSidebarProps {
   selectedClauseId?: string | null;
   onSelectClause?: (clauseId: string) => void;
   onRemoveClause?: (clauseId: string) => void;
-  onAddClause?: () => void;
+  onAddClause?: (position: InsertPosition, relativeToClauseId?: string) => void;
   showCheckmarks?: boolean;
   /** Show clauses whose condition is not met. Must match the paper next to it, or the numbers differ. */
   includeDisabled?: boolean;
@@ -19,7 +21,7 @@ interface DocumentOutlineSidebarProps {
 
 export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
   document,
-  title = 'Структура договора',
+  title = 'Структура договору',
   selectedClauseId,
   onSelectClause,
   onRemoveClause,
@@ -48,7 +50,7 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
       <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pb-3 space-y-0.5">
         {expandedItems.length === 0 ? (
           <div className="px-2.5 py-6 text-center text-[12px] text-slate-400">
-            Добавьте пункты из библиотеки справа
+            Додайте пункти з бібліотеки
           </div>
         ) : (
           expandedItems.map((item, idx) => {
@@ -91,7 +93,7 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
                       e.stopPropagation();
                       onRemoveClause(clause.id);
                     }}
-                    title="Удалить из договора"
+                    title="Видалити з договору"
                     className="p-0.5 text-slate-300 hover:text-rose-600 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -105,14 +107,13 @@ export const DocumentOutlineSidebar: React.FC<DocumentOutlineSidebarProps> = ({
 
       {onAddClause && (
         <div className="p-3 border-t border-[#F1F5F9] shrink-0">
-          <button
-            type="button"
-            onClick={onAddClause}
-            className="w-full h-9 bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[2.2]" />
-            <span>Добавить раздел</span>
-          </button>
+          <CreateClauseButton
+            label="Додати пункт"
+            hasClauses={document.clauses.length > 0}
+            selectedClauseId={selectedClauseId}
+            selectedClauseNumber={document.clauses.findIndex((c) => c.id === selectedClauseId) + 1 || null}
+            onCreate={onAddClause}
+          />
         </div>
       )}
     </div>

@@ -322,7 +322,7 @@ export function composeNumber(clauseNum: string | undefined, rawNum: string): st
 // ----------------------------------------------------------------- поиск (как в библиотеке Word)
 /** Сравнение без регистра, ё = е (как cbFold в Word). */
 export function fold(s: string): string {
-  return String(s || '').toLowerCase().replace(/ё/g, 'е');
+  return String(s || '').toLowerCase().replace(/ё/g, 'і');
 }
 
 /** Где искать — как список «везде / в названиях / в тексте» в Word. */

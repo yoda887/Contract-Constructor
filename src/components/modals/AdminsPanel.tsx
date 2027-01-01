@@ -28,7 +28,7 @@ export const AdminsPanel: React.FC = () => {
         setLoading(false);
       },
       (err) => {
-        setErrorMsg(`Не удалось загрузить список администраторов: ${err.message}`);
+        setErrorMsg(`Не вдалося завантажити список адміністраторів: ${err.message}`);
         setLoading(false);
       }
     );
@@ -46,7 +46,7 @@ export const AdminsPanel: React.FC = () => {
       setNewLabel('');
       setNewEmail('');
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Не удалось добавить администратора');
+      setErrorMsg(err?.message || 'Не вдалося додати адміністратора');
     } finally {
       setSubmitting(false);
     }
@@ -58,7 +58,7 @@ export const AdminsPanel: React.FC = () => {
     try {
       await removeWorkspaceAdmin(uid);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Не удалось снять права администратора');
+      setErrorMsg(err?.message || 'Не вдалося зняти права адміністратора');
     }
   };
 
@@ -68,11 +68,9 @@ export const AdminsPanel: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="p-4 rounded-xl bg-[#EEF4FF]/70 border border-[#BFDBFE]/80 text-xs text-slate-700 space-y-1">
-        <p className="font-bold text-[#111827]">Как добавить администратора</p>
+        <p className="font-bold text-[#111827]">Як додати адміністратора</p>
         <p>
-          Попросите человека войти в приложение через Google. Если у него нет доступа, на экране входа
-          будет показан его UID — пусть пришлёт его вам. Администраторы управляют доступом ботов,
-          другими администраторами и миграцией базы.
+          Попросіть людину увійти в застосунок через Google. Якщо вона не має доступу, на екрані входу буде показано її UID — нехай надішле його вам. Адміністратори керують доступом ботів, іншими адміністраторами та міграцією бази.
         </p>
       </div>
 
@@ -88,11 +86,11 @@ export const AdminsPanel: React.FC = () => {
           <input className={`${input} font-mono`} value={newUid} onChange={(e) => setNewUid(e.target.value)} placeholder="напр. 9xQ2…" required />
         </label>
         <label className="space-y-1">
-          <span className="text-[10px] font-bold uppercase text-slate-500">Имя</span>
-          <input className={input} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Иван Петров" />
+          <span className="text-[10px] font-bold uppercase text-slate-500">Ім’я</span>
+          <input className={input} value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Іван Петренко" />
         </label>
         <label className="space-y-1">
-          <span className="text-[10px] font-bold uppercase text-slate-500">Email (для справки)</span>
+          <span className="text-[10px] font-bold uppercase text-slate-500">Email (для довідки)</span>
           <input className={input} type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} placeholder="ivan@example.com" />
         </label>
         <button
@@ -101,13 +99,13 @@ export const AdminsPanel: React.FC = () => {
           className="px-3 py-2 rounded-xl text-xs font-bold bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
         >
           {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-          Добавить
+          Додати
         </button>
       </form>
 
       <div className="space-y-1.5">
         <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-          Администраторы ({admins.length})
+          Адміністратори ({admins.length})
         </h3>
         {loading ? (
           <div className="py-6 flex justify-center text-slate-400">
@@ -115,7 +113,7 @@ export const AdminsPanel: React.FC = () => {
           </div>
         ) : admins.length === 0 ? (
           <div className="p-5 text-center text-xs text-slate-500 bg-[#F7F9FC] rounded-xl border border-dashed border-[#E6EAF0]">
-            Список пуст.
+            Список порожній.
           </div>
         ) : (
           admins.map((a) => {
@@ -126,13 +124,13 @@ export const AdminsPanel: React.FC = () => {
                   <div className="flex items-center gap-1.5">
                     <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     <span className="text-xs font-bold text-[#111827] truncate">{a.label}</span>
-                    {isMe && <span className="text-[9px] font-bold text-[#1D4ED8] bg-blue-100 px-1.5 py-0.5 rounded">это вы</span>}
+                    {isMe && <span className="text-[9px] font-bold text-[#1D4ED8] bg-blue-100 px-1.5 py-0.5 rounded">це ви</span>}
                   </div>
                   <p className="text-[10px] text-slate-500 truncate font-mono">
                     {a.uid}{a.email ? ` · ${a.email}` : ''}
                   </p>
                   {a.createdAt && (
-                    <p className="text-[10px] text-slate-400">Добавлен {formatTimestampRu(a.createdAt)}</p>
+                    <p className="text-[10px] text-slate-400">Додано {formatTimestampRu(a.createdAt)}</p>
                   )}
                 </div>
                 {!isMe && (
@@ -143,14 +141,14 @@ export const AdminsPanel: React.FC = () => {
                         onClick={() => handleRemove(a.uid)}
                         className="px-2 py-1 rounded-lg text-[10px] font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
                       >
-                        Снять права
+                        Зняти права
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmRemoveUid(null)}
                         className="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200 hover:bg-slate-300 text-slate-700 cursor-pointer"
                       >
-                        Отмена
+                        Скасувати
                       </button>
                     </div>
                   ) : (
@@ -158,8 +156,8 @@ export const AdminsPanel: React.FC = () => {
                       type="button"
                       onClick={() => setConfirmRemoveUid(a.uid)}
                       className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 shrink-0 cursor-pointer"
-                      title="Снять права администратора"
-                      aria-label="Снять права администратора"
+                      title="Зняти права адміністратора"
+                      aria-label="Зняти права адміністратора"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -169,7 +167,7 @@ export const AdminsPanel: React.FC = () => {
             );
           })
         )}
-        <p className="text-[10px] text-slate-400">Снять права с самого себя нельзя — так в системе всегда остаётся хотя бы один администратор.</p>
+        <p className="text-[10px] text-slate-400">Зняти права із самого себе не можна — так у системі завжди лишається принаймні один адміністратор.</p>
       </div>
     </div>
   );

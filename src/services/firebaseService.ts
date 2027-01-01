@@ -448,7 +448,7 @@ function buildCreateFolderPayload(
 ): Record<string, any> {
   const payload: Record<string, any> = {
     id: folder.id,
-    name: (folder.name || 'Папка').slice(0, 200),
+    name: (folder.name || 'Папка ').slice(0, 200),
     parentId: (folder.parentId || '').slice(0, 128),
     order: folder.order,
     rev: 1,
@@ -475,7 +475,7 @@ function prepareTemplatePayload(template: SampleTemplate): Record<string, any> {
     ...template,
     id: safeId,
     name: (template.name || 'Шаблон').slice(0, 500),
-    category: (template.category || 'Общие').slice(0, 200),
+    category: (template.category || 'Загальні').slice(0, 200),
     description: template.description ? template.description.slice(0, 5000) : '',
     clauseIds: template.clauseIds ? template.clauseIds.slice(0, 500) : [],
     clauses: template.clauses ? template.clauses.slice(0, 500) : undefined,
@@ -505,7 +505,7 @@ function prepareContractPayload(contract: ContractDocument): Record<string, any>
   const raw = sanitizeForFirestore({
     ...contract,
     id: safeId,
-    title: (contract.title || 'ДОГОВОР').slice(0, 1000),
+    title: (contract.title || 'ДОГОВІР').slice(0, 1000),
     clauses: contract.clauses ? contract.clauses.slice(0, 500) : [],
     questionnaire: contract.questionnaire ? contract.questionnaire.slice(0, 200) : [],
   }) as Record<string, any>;
@@ -592,7 +592,7 @@ export async function saveAttributeDefsTransactional(
         return {
           status: 'conflict' as const,
           remoteRev,
-          remoteUpdatedBy: String(remote.updatedBy || 'неизвестно'),
+          remoteUpdatedBy: String(remote.updatedBy || 'невідомо'),
         };
       }
 
@@ -819,7 +819,7 @@ export async function updateClauseTransactional(
     return await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists()) {
-        throw new Error('Документ не найден в базе данных (возможно, был удалён навсегда).');
+        throw new Error('Документ не знайдено в базі даних (можливо, його видалено назавжди).');
       }
 
       const rawRemote = snap.data() as Record<string, any>;
@@ -837,7 +837,7 @@ export async function updateClauseTransactional(
             remoteClause,
             baseRev: expectedRev,
             remoteRev,
-            remoteUpdatedBy: remoteClause.updatedBy || 'другой пользователь',
+            remoteUpdatedBy: remoteClause.updatedBy || 'інший користувач',
             remoteUpdatedAt: formatTimestampRu(remoteClause.updatedAt),
           },
         };
@@ -987,8 +987,8 @@ export async function duplicateClauseAsCopy(
   existingClauses: Clause[]
 ): Promise<Clause> {
   const copyName = clause.name
-    ? `${clause.name} (копия)`
-    : `${clause.titleRu || 'Пункт'} (копия)`;
+    ? `${clause.name} (копія)`
+    : `${clause.titleRu || 'Пункт'} (копія)`;
 
   return createClauseInDb(
     {
@@ -1036,7 +1036,7 @@ export async function createFolderInDb(
 ): Promise<FolderNode> {
   const cleanName = name.trim().slice(0, 200);
   if (!cleanName) {
-    throw new Error('Имя папки не может быть пустым.');
+    throw new Error('Назва папки не може бути порожньою.');
   }
   const cleanParentId = (parentId || '').slice(0, 128);
   const siblings = allFolders.filter((f) => !f.deleted && (f.parentId || '') === cleanParentId);
@@ -1073,7 +1073,7 @@ export async function renameOrMoveFolderTransactional(
   allFolders: FolderNode[]
 ): Promise<void> {
   if (updates.parentId !== undefined && isDescendantFolder(updates.parentId, folder.id, allFolders)) {
-    throw new Error('Нельзя переместить папку в саму себя или в свою подпапку.');
+    throw new Error('Не можна перемістити папку в саму себе або у свою підпапку.');
   }
 
   const ref = doc(db, FOLDERS_COLLECTION, folder.id);
@@ -1084,7 +1084,7 @@ export async function renameOrMoveFolderTransactional(
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(ref);
       if (!snap.exists()) {
-        throw new Error('Папка не найдена в базе данных.');
+        throw new Error('Папку не знайдено в базі даних.');
       }
       const remote = snap.data() as Record<string, any>;
       const remoteRev = typeof remote.rev === 'number' ? remote.rev : 0;
@@ -1092,7 +1092,7 @@ export async function renameOrMoveFolderTransactional(
 
       if (remoteRev > 0 && expectedRev > 0 && remoteRev !== expectedRev) {
         throw new Error(
-          `Папка изменена другим пользователем (${remote.updatedBy || 'неизвестно'}). Обновите список и повторите действие.`
+          `Папку змінив інший користувач (${remote.updatedBy || 'невідомо'}). Оновіть список і повторіть дію.`
         );
       }
 
@@ -1103,7 +1103,7 @@ export async function renameOrMoveFolderTransactional(
       };
       if (updates.name !== undefined) {
         const trimmed = updates.name.trim().slice(0, 200);
-        if (!trimmed) throw new Error('Имя папки не может быть пустым.');
+        if (!trimmed) throw new Error('Назва папки не може бути порожньою.');
         patch.name = trimmed;
       }
       if (updates.parentId !== undefined) {
@@ -1425,7 +1425,7 @@ export async function purgeExpiredDeletedItem(
   if (!isItemPurgeable(item)) {
     const remaining = daysUntilPurgeable(item);
     throw new Error(
-      `Окончательное удаление разрешено только через ${PURGE_RETENTION_DAYS} дней после помещения в корзину (осталось ${remaining} дн.). Это защищает офлайн-копии ClauseBuddy.`
+      `Остаточне видалення дозволено лише через ${PURGE_RETENTION_DAYS} днів після переміщення в кошик (залишилося ${remaining} дн.). Це захищає офлайн-копії ClauseBuddy.`
     );
   }
 
@@ -1532,7 +1532,7 @@ export async function batchImportClausesAndFolders(
 
       const payload: Record<string, any> = {
         id: safeId,
-        name: (folder.name || 'Папка').slice(0, 200),
+        name: (folder.name || 'Папка ').slice(0, 200),
         parentId,
         order,
         rev: nextRev,
@@ -1770,7 +1770,7 @@ export async function runMigrationToV2(
       const nextRev = typeof data.rev === 'number' && data.rev >= 1 ? data.rev + 1 : 1;
       const patch: Record<string, any> = {
         id: item.id,
-        name: typeof data.name === 'string' && data.name.length > 0 ? data.name.slice(0, 200) : 'Папка',
+        name: typeof data.name === 'string' && data.name.length > 0 ? data.name.slice(0, 200) : 'Папка ',
         parentId,
         order: typeof data.order === 'number' ? data.order : nextIdx * 1000,
         rev: nextRev,
@@ -2139,7 +2139,7 @@ export function subscribeToContracts(
         const d = docSnap.data() as Partial<ContractDocument>;
         items.push({
           id: docSnap.id,
-          title: d.title || 'Без названия',
+          title: d.title || 'Без назви',
           number: d.number || '',
           date: d.date || '',
           partyAName: d.partyA?.name || '',
@@ -2212,11 +2212,11 @@ export async function createApiAccessClient(input: {
 }) {
   const uid = input.uid.trim();
   if (!VALID_ID_REGEX.test(uid)) {
-    throw new Error('UID должен содержать только латинские буквы, цифры, "_" или "-" (до 128 символов).');
+    throw new Error('UID має містити лише латинські літери, цифри, "_" або "-" (до 128 символів).');
   }
   const currentUserUid = auth.currentUser?.uid;
   if (!currentUserUid) {
-    throw new Error('Требуется авторизация владельца.');
+    throw new Error('Потрібна авторизація власника.');
   }
   const path = `${API_ACCESS_COLLECTION}/${uid}`;
   const payload: Record<string, any> = {
@@ -2318,11 +2318,11 @@ export function subscribeToAdmins(
 export async function addWorkspaceAdmin(input: { uid: string; label: string; email?: string | null }) {
   const uid = input.uid.trim();
   if (!VALID_ID_REGEX.test(uid)) {
-    throw new Error('UID должен содержать только латинские буквы, цифры, "_" или "-" (до 128 символов).');
+    throw new Error('UID має містити лише латинські літери, цифри, "_" або "-" (до 128 символів).');
   }
   const currentUserUid = auth.currentUser?.uid;
   if (!currentUserUid) {
-    throw new Error('Требуется авторизация администратора.');
+    throw new Error('Потрібна авторизація адміністратора.');
   }
   const payload: Record<string, any> = {
     uid,
@@ -2344,7 +2344,7 @@ export async function addWorkspaceAdmin(input: { uid: string; label: string; ema
 /** Removes an administrator. Rules forbid removing yourself, so one admin always remains. */
 export async function removeWorkspaceAdmin(uid: string) {
   if (uid === auth.currentUser?.uid) {
-    throw new Error('Нельзя снять права администратора с самого себя.');
+    throw new Error('Не можна зняти права адміністратора із самого себе.');
   }
   const path = `${ADMINS_COLLECTION}/${uid}`;
   try {

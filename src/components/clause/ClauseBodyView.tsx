@@ -61,7 +61,7 @@ export function renderInline(
     }
     if (sg.type === 'ref') {
       out.push(
-        <span key={k} className="cb-ref" title="Перекрёстная ссылка">
+        <span key={k} className="cb-ref" title="Перехресне посилання">
           {sg.inner.replace(/^ref:\s*/i, '')}
         </span>
       );
@@ -80,7 +80,7 @@ export function renderInline(
           key={k}
           className={`cb-chip${filled ? ' filled' : ''}${opts.activeField === w ? ' active' : ''}`}
           onClick={opts.onFieldClick ? () => opts.onFieldClick!(w) : undefined}
-          title={filled ? `Поле: ${placeholderLabel(w)}` : 'Нажмите, чтобы заполнить поле'}
+          title={filled ? `Поле: ${placeholderLabel(w)}` : 'Натисніть, щоб заповнити поле'}
         >
           {filled ? v : placeholderLabel(w)}
         </span>

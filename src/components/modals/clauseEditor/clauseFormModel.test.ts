@@ -36,10 +36,10 @@ describe('clauseFormModel: text transforms', () => {
   });
 
   it('builds insertions for variables, conditions and tags', () => {
-    expect(buildInsertion('[', ']', '')).toBe('[Переменная]');
+    expect(buildInsertion('[', ']', '')).toBe('[Змінна]');
     expect(buildInsertion('[', ']', 'Цена')).toBe('[Цена]');
-    expect(buildInsertion('{IF}', '', 'x')).toBe("{IF [ПЕРЕМЕННАЯ] == 'ЗНАЧЕНИЕ'} x {ENDIF}");
-    expect(buildInsertion('{IF_ELSE}', '', '')).toContain('{ELSE} Альтернативный текст');
+    expect(buildInsertion('{IF}', '', 'x')).toBe("{IF [ЗМІННА] == 'ЗНАЧЕННЯ'} x {ENDIF}");
+    expect(buildInsertion('{IF_ELSE}', '', '')).toContain('{ELSE} Альтернативний текст');
     expect(buildInsertion('<b>', '</b>', 'x')).toBe('<b>x</b>');
   });
 

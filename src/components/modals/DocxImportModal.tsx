@@ -17,15 +17,13 @@ interface DocxImportModalProps {
   onClose: () => void;
   onSaveAsTemplate: (template: SampleTemplate, clauses: Clause[]) => void;
   onApplyToDocument: (clauses: Clause[], title: string, customVars: Record<string, string>, roles: { partyA: string; partyB: string }) => void;
-  showToast?: (msg: string) => void;
 }
 
 export const DocxImportModal: React.FC<DocxImportModalProps> = ({
   isOpen,
   onClose,
   onSaveAsTemplate,
-  onApplyToDocument,
-  showToast
+  onApplyToDocument
 }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,8 +32,8 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
   // Editable settings in preview
   const [templateName, setTemplateName] = useState('');
   const [category, setCategory] = useState('Поставка');
-  const [partyARole, setPartyARole] = useState('Поставщик');
-  const [partyBRole, setPartyBRole] = useState('Покупатель');
+  const [partyARole, setPartyARole] = useState('Постачальник');
+  const [partyBRole, setPartyBRole] = useState('Покупець');
   const [selectedClauses, setSelectedClauses] = useState<ParsedClauseDraft[]>([]);
   const [editingClauseId, setEditingClauseId] = useState<string | null>(null);
   const [editClauseContent, setEditClauseContent] = useState('');
@@ -48,7 +46,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
   const handleProcessFile = async (file: File) => {
     if (!file.name.toLowerCase().endsWith('.docx')) {
-      setError('Пожалуйста, выберите файл в формате .docx (Microsoft Word)');
+      setError('Виберіть файл у форматі .docx (Microsoft Word)');
       return;
     }
 
@@ -58,7 +56,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
     try {
       const result = await parseDocxFile(file);
       if (result.clauses.length === 0) {
-        setError('Не удалось распознать разделы договора в файле. Проверьте содержимое документа.');
+        setError('Не вдалося розпізнати розділи договору у файлі. Перевірте вміст документа.');
         setIsLoading(false);
         return;
       }
@@ -72,7 +70,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
       setIsLoading(false);
     } catch (err: any) {
       console.error('DOCX Import Error:', err);
-      setError(err?.message || 'Ошибка при разборе файла .docx. Убедитесь, что файл не поврежден.');
+      setError(err?.message || 'Помилка під час розбору файлу .docx. Переконайтеся, що файл не пошкоджено.');
       setIsLoading(false);
     }
   };
@@ -113,9 +111,6 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
     const { template, clauses } = convertImportResultToTemplate(modifiedResult, templateName, category);
     onSaveAsTemplate(template, clauses);
-    if (showToast) {
-      showToast(`Шаблон «${template.name}» успешно создан (${clauses.length} клауз)`);
-    }
     handleReset();
     onClose();
   };
@@ -139,9 +134,6 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
       partyB: partyBRole
     });
 
-    if (showToast) {
-      showToast(`Договор «${templateName}» загружен в редактор (${clauses.length} пунктов)`);
-    }
     handleReset();
     onClose();
   };
@@ -158,10 +150,10 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
             </div>
             <div>
               <h3 className="font-extrabold text-sm tracking-wide">
-                Импорт договора из Word (.docx)
+                Імпорт договору з Word (.docx)
               </h3>
               <p className="text-[11px] text-slate-400">
-                Автоматическая конвертация файла в шаблон и структурированные клаузы
+                Автоматичне перетворення файлу на договір або шаблон зі структурованими пунктами
               </p>
             </div>
           </div>
@@ -205,10 +197,10 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                   <div className="flex flex-col items-center space-y-3 py-6">
                     <Loader2 className="w-10 h-10 text-[#2563EB] animate-spin" />
                     <span className="text-xs font-bold text-slate-700">
-                      Анализ структуры документа Word...
+                      Аналіз структури документа Word...
                     </span>
                     <span className="text-[11px] text-slate-400">
-                      Выделение заголовков, разделов, сторон и переменных
+                      Виділення заголовків, розділів, сторін і змінних
                     </span>
                   </div>
                 ) : (
@@ -219,10 +211,10 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
                     <div className="space-y-1">
                       <h4 className="text-sm font-extrabold text-[#111827]">
-                        Перетащите сюда файл .docx или нажмите для выбора
+                        Перетягніть сюди файл .docx або натисніть, щоб вибрати
                       </h4>
                       <p className="text-xs text-slate-500 max-w-sm">
-                        Поддерживаются любые договоры Microsoft Word с нумерацией разделов
+                        Підтримуються будь-які договори Microsoft Word із нумерацією розділів
                       </p>
                     </div>
 
@@ -230,7 +222,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                       type="button"
                       className="mt-2 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl text-xs font-extrabold shadow-2xs transition-colors pointer-events-none"
                     >
-                      Выбрать файл на компьютере
+                      Вибрати файл на комп’ютері
                     </button>
                   </>
                 )}
@@ -246,13 +238,13 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
               <div className="bg-white p-4 rounded-xl border border-[#E6EAF0] text-xs space-y-2 text-slate-600 shadow-2xs">
                 <div className="font-extrabold text-slate-800 flex items-center space-x-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                  <span>Что делает конвертер:</span>
+                  <span>Що робить конвертер:</span>
                 </div>
                 <ul className="list-disc list-inside space-y-1 text-[11px] text-slate-500">
-                  <li>Автоматически разделяет документ на статьи и пункты (1.1, 1.2 и т.д.)</li>
-                  <li>Определяет роли сторон договора (Поставщик/Покупатель, Заказчик/Исполнитель)</li>
-                  <li>Находит переменные в квадратных скобках вида <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700">[Сумма]</code></li>
-                  <li>Позволяет отредактировать распознанный текст перед сохранением</li>
+                  <li>Автоматично розділяє документ на статті та пункти (1.1, 1.2 тощо)</li>
+                  <li>Визначає ролі сторін договору (Постачальник/Покупець, Замовник/Виконавець)</li>
+                  <li>Знаходить змінні у квадратних дужках на зразок <code className="bg-slate-100 px-1 py-0.5 rounded text-slate-700">[Сума]</code></li>
+                  <li>Дає змогу відредагувати розпізнаний текст перед збереженням</li>
                 </ul>
               </div>
             </div>
@@ -266,7 +258,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
               <div className="bg-white p-4 rounded-xl border border-[#E6EAF0] shadow-2xs grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-2 space-y-1">
                   <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                    Название шаблона / документа
+                    Назва шаблону / документа
                   </label>
                   <input
                     type="text"
@@ -278,7 +270,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                    Категория
+                    Категорія
                   </label>
                   <input
                     type="text"
@@ -290,7 +282,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                    Роль Стороны 1
+                    Роль Сторони 1
                   </label>
                   <input
                     type="text"
@@ -302,7 +294,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
-                    Роль Стороны 2
+                    Роль Сторони 2
                   </label>
                   <input
                     type="text"
@@ -318,7 +310,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                     onClick={handleReset}
                     className="px-3 py-1.5 text-xs font-bold text-slate-600 hover:text-[#111827] hover:bg-slate-100 rounded-lg transition-colors"
                   >
-                    Загрузить другой файл
+                    Завантажити інший файл
                   </button>
                 </div>
               </div>
@@ -328,7 +320,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                 <div className="bg-amber-50/70 border border-amber-200/80 p-3 rounded-xl space-y-1.5">
                   <div className="flex items-center space-x-1.5 text-[11px] font-extrabold text-amber-900">
                     <Tag className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Распознанные переменные ({Object.keys(importResult.detectedVariables).length}):</span>
+                    <span>Розпізнані змінні ({Object.keys(importResult.detectedVariables).length}):</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {Object.keys(importResult.detectedVariables).map(vKey => (
@@ -348,10 +340,10 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                 <div className="flex items-center justify-between text-xs font-extrabold text-slate-700 px-1">
                   <div className="flex items-center space-x-1.5">
                     <ListChecks className="w-4 h-4 text-[#2563EB]" />
-                    <span>Распознанные разделы и клаузы ({selectedClauses.length}):</span>
+                    <span>Розпізнані розділи та пункти ({selectedClauses.length}):</span>
                   </div>
                   <span className="text-[11px] font-normal text-slate-500">
-                    Вы можете отредактировать текст перед сохранением
+                    Ви можете відредагувати текст перед збереженням
                   </span>
                 </div>
 
@@ -399,7 +391,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                                   setEditClauseContent(clause.content);
                                 }}
                                 className="p-1 text-slate-400 hover:text-[#2563EB] rounded hover:bg-slate-100 transition-colors cursor-pointer"
-                                title="Редактировать текст пункта"
+                                title="Редагувати текст пункту"
                               >
                                 <Edit2 className="w-3.5 h-3.5" />
                               </button>
@@ -409,7 +401,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                               type="button"
                               onClick={() => handleRemoveClause(clause.id)}
                               className="p-1 text-slate-400 hover:text-red-600 rounded hover:bg-red-50 transition-colors cursor-pointer"
-                              title="Исключить пункт"
+                              title="Виключити пункт"
                             >
                               <X className="w-3.5 h-3.5" />
                             </button>
@@ -449,7 +441,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
             }}
             className="px-4 py-2 bg-white border border-[#E6EAF0] hover:bg-[#F7F9FC] text-slate-700 font-bold rounded-xl text-xs transition-colors cursor-pointer"
           >
-            Отмена
+            Скасувати
           </button>
 
           {importResult && (
@@ -460,7 +452,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                 className="px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-extrabold rounded-xl text-xs shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer"
               >
                 <Layers className="w-4 h-4" />
-                <span>Сохранить в шаблоны</span>
+                <span>Зберегти в шаблони</span>
               </button>
 
               <button
@@ -469,7 +461,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                 className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-blue-800 text-white font-extrabold rounded-xl text-xs shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer"
               >
                 <ArrowRight className="w-4 h-4" />
-                <span>Открыть в редакторе</span>
+                <span>Відкрити як новий договір</span>
               </button>
             </div>
           )}

@@ -10,7 +10,7 @@ export const ModalLoading: React.FC = () => (
   >
     <div className="bg-white rounded-xl border border-[#E6EAF0] shadow-[0_12px_36px_rgba(15,23,42,0.12)] px-4 py-3 flex items-center gap-2.5 text-[13px] font-medium text-[#111827]">
       <Loader2 className="w-4 h-4 animate-spin text-[#2563EB]" />
-      Загрузка…
+      Завантаження…
     </div>
   </div>
 );

@@ -2,7 +2,7 @@
 export function formatDateTimeRu(ms: number | null | undefined, options: { seconds?: boolean } = {}): string {
   if (!ms) return '—';
   try {
-    return new Date(ms).toLocaleString('ru-RU', {
+    return new Date(ms).toLocaleString('uk-UA', {
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
