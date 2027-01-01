@@ -6,14 +6,22 @@ export interface QuestionDraft {
   type?: QuestionnaireAnswer['type'];
   /** Variable name as typed, with or without brackets. Case is kept. */
   affectsVariable?: string;
-  /** Comma-separated options for a `select` question. */
+  /** Options of a `select` question, one per line. */
   options?: string;
   affectsClauseId?: string;
 }
 
-/** Splits "а, б, , в" into ["а", "б", "в"]. */
+export const QUESTION_TYPE_LABELS: Record<QuestionnaireAnswer['type'], string> = {
+  text: 'Текст',
+  number: 'Число',
+  boolean: 'Так / Ні',
+  date: 'Дата',
+  select: 'Вибір зі списку',
+};
+
+/** One option per line, so that an option can have a comma ("0,5%"). Blank and repeated lines are dropped. */
 export function parseQuestionOptions(raw?: string): string[] {
-  return (raw || '').split(',').map((s) => s.trim()).filter(Boolean);
+  return [...new Set((raw || '').split('\n').map((s) => s.trim()).filter(Boolean))];
 }
 
 /**
