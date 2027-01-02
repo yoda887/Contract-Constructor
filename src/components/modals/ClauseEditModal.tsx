@@ -58,7 +58,7 @@ const Checkbox: React.FC<{ label: string; checked: boolean; onChange: (checked: 
 );
 
 /**
- * Редактор пункту (бібліотека або відкритий договір): текст займає головне місце,
+ * Редактор пункту (бібліотека або відкритий шаблон): текст займає головне місце,
  * налаштування — у колонці праворуч, на телефоні — в окремій вкладці.
  */
 export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
@@ -187,10 +187,10 @@ export const ClauseEditModal: React.FC<ClauseEditModalProps> = ({
   const isNew = !clause;
 
   const heading = isNew
-    ? (targetMode === 'document' ? 'Новий пункт договору' : 'Новий пункт')
-    : targetMode === 'document' ? 'Редагування пункту в договорі' : 'Редагування пункту';
+    ? (targetMode === 'document' ? 'Новий пункт шаблону' : 'Новий пункт')
+    : targetMode === 'document' ? 'Редагування пункту в шаблоні' : 'Редагування пункту';
   const subtitle = targetMode === 'document'
-    ? (isAdHocMode ? 'Індивідуальний пункт: є лише в цьому договорі' : 'Зміни лише в цьому договорі, бібліотека не зміниться')
+    ? (isAdHocMode ? 'Індивідуальний пункт: є лише в цьому шаблоні' : 'Зміни лише в цьому шаблоні, бібліотека не зміниться')
     : isNew
       ? 'З\'явиться в бібліотеці після збереження'
       : [

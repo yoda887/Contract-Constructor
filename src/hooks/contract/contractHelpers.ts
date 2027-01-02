@@ -1,7 +1,7 @@
 /**
  * Pure helpers and shared types for the contract editor hooks (no React state here).
  */
-import { Clause, ContractDocument, QuestionnaireAnswer, SampleTemplate } from '../../types';
+import { Clause, ContractDocument, QuestionnaireAnswer, SampleTemplate, TemplateDocumentDefaults } from '../../types';
 import { generateContractId } from '../../services/firebaseService';
 import { answerFromText, questionFillsField } from '../../utils/questions';
 
@@ -88,11 +88,17 @@ export function createBlankDocument(): ContractDocument {
   };
 }
 
+/** Contract title without its number: set in the template or made from the template name. */
+export function templateTitle(tpl: SampleTemplate): string {
+  const own = tpl.defaultAnswers?.document?.title?.trim();
+  if (own) return own;
+  const name = tpl.name.toUpperCase();
+  return /ДОГОВ[ІО]Р|КОНТРАКТ|УГОДА|СОГЛАШЕНИЕ/.test(name) ? name : `ДОГОВІР (${name})`;
+}
+
 /** Title of a new contract created from a template. */
 export function contractTitleForTemplate(tpl: SampleTemplate, now: Date = new Date()): string {
-  const name = tpl.name.toUpperCase();
-  const title = /ДОГОВ[ІО]Р|КОНТРАКТ|УГОДА|СОГЛАШЕНИЕ/.test(name) ? name : `ДОГОВІР (${name})`;
-  return `${title} № ${now.getFullYear()}/01`;
+  return `${templateTitle(tpl)} № ${now.getFullYear()}/01`;
 }
 
 /** Adds questions that are not yet present (by id); existing ones are kept as they are. */
@@ -129,6 +135,11 @@ export function buildTemplateDraft(tpl: SampleTemplate, libraryClauses: Clause[]
   const customVariables: Record<string, string> = { ...tpl.customVariables };
   const hasAnswer = (value: unknown) => value !== undefined && value !== null && String(value).trim() !== '';
   questionnaire.forEach((q) => {
+    if (isClauseSwitch(q)) {
+      // The switch shows what the text really has, not a preset that may differ from it
+      initialAnswers[q.id] = clauses.some((c) => isSwitchedClause(c, q));
+      return;
+    }
     const filled = Object.entries(customVariables).find(([name, value]) => hasAnswer(value) && questionFillsField(q, name));
     if (filled) {
       initialAnswers[q.id] = answerFromText(q, filled[1]);
@@ -139,6 +150,98 @@ export function buildTemplateDraft(tpl: SampleTemplate, libraryClauses: Clause[]
   });
 
   return { clauses, questionnaire, initialAnswers, customVariables };
+}
+
+const DOCUMENT_DEFAULT_KEYS = [
+  'city', 'partyA', 'partyB', 'bilingual', 'includeTitleInClause', 'includeNumbering',
+  'bulletFormat', 'printTitle', 'showSystemPreamble', 'repeatingLists',
+] as const;
+
+/** A new contract (new id) as the template defines it, with the preset answers. */
+export function buildContractFromTemplate(
+  tpl: SampleTemplate,
+  libraryClauses: Clause[]
+): { document: ContractDocument; qaAnswers: Record<string, any> } {
+  const blank = createBlankDocument();
+  const { title: _title, ...defaults } = tpl.defaultAnswers?.document ?? {};
+  const draft = buildTemplateDraft(tpl, libraryClauses);
+  return {
+    document: {
+      ...blank,
+      ...defaults,
+      title: contractTitleForTemplate(tpl),
+      partyA: { ...blank.partyA, ...defaults.partyA, role: tpl.partyARole },
+      partyB: { ...blank.partyB, ...defaults.partyB, role: tpl.partyBRole },
+      clauses: draft.clauses,
+      questionnaire: draft.questionnaire,
+      customVariables: draft.customVariables,
+    },
+    qaAnswers: draft.initialAnswers,
+  };
+}
+
+/** The template as it is after editing its text in the constructor (the reverse of the above). */
+export function templateFromDocument(tpl: SampleTemplate, document: ContractDocument): SampleTemplate {
+  const defaults: TemplateDocumentDefaults = Object.fromEntries(DOCUMENT_DEFAULT_KEYS.map((key) => [key, document[key]]));
+  const { title: _old, ...otherDefaults } = tpl.defaultAnswers?.document ?? {};
+  // A title that follows from the template name is not stored, so it changes together with the name
+  const automaticTitle = templateTitle({ ...tpl, defaultAnswers: undefined });
+  const title = document.title.trim();
+  return {
+    ...tpl,
+    partyARole: document.partyA.role,
+    partyBRole: document.partyB.role,
+    clauseIds: document.clauses.map((c) => c.id),
+    clauses: document.clauses,
+    questionnaire: document.questionnaire,
+    customVariables: document.customVariables,
+    defaultAnswers: {
+      ...tpl.defaultAnswers,
+      document: { ...otherDefaults, ...defaults, ...(title && title !== automaticTitle ? { title } : {}) },
+    },
+  };
+}
+
+/** A yes/no question that turns a clause on and off. */
+export function isClauseSwitch(q: QuestionnaireAnswer): boolean {
+  return q.type === 'boolean' && Boolean(q.affectsClauseId);
+}
+
+function isSwitchedClause(c: Clause, q: QuestionnaireAnswer): boolean {
+  return c.id === q.affectsClauseId || c.libraryClauseId === q.affectsClauseId;
+}
+
+/**
+ * Turns the clause of a switch question on or off. A clause that is turned on again comes back
+ * as the template has it and to its place there; one the template does not have is taken from
+ * the library and goes to the end. Returns null if the clause is not found anywhere.
+ */
+export function switchClause(
+  clauses: Clause[],
+  q: QuestionnaireAnswer,
+  isOn: boolean,
+  templateClauses: Clause[],
+  libraryClauses: Clause[]
+): Clause[] | null {
+  const isPresent = clauses.some((c) => isSwitchedClause(c, q));
+  if (!isOn) return isPresent ? clauses.filter((c) => !isSwitchedClause(c, q)) : clauses;
+  if (isPresent) return clauses;
+
+  const place = templateClauses.findIndex((c) => isSwitchedClause(c, q));
+  if (place === -1) {
+    const fromLibrary = libraryClauses.find((c) => c.id === q.affectsClauseId);
+    return fromLibrary ? [...clauses, fromLibrary] : null;
+  }
+  // After the nearest clause that stands before it in the template
+  let insertAt = 0;
+  for (let i = place - 1; i >= 0; i--) {
+    const index = clauses.findIndex((c) => c.id === templateClauses[i].id);
+    if (index !== -1) {
+      insertAt = index + 1;
+      break;
+    }
+  }
+  return [...clauses.slice(0, insertAt), templateClauses[place], ...clauses.slice(insertAt)];
 }
 
 /** Replaces questions with the same id and appends new ones. */

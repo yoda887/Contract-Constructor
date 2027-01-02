@@ -22,10 +22,8 @@ import {
 
 export interface ClauseLibraryCallbacks {
   showToast: (msg: string) => void;
-  /** A library clause was created/updated: propagate it into the contract and templates. */
+  /** A library clause was created/updated: propagate it into the templates. */
   onLibraryClauseSaved: (clause: Clause, noChanges?: boolean) => void;
-  /** A library clause was moved to the trash: remove it from the open contract. */
-  onLibraryClauseDeleted: (clauseId: string) => void;
   /** Show the other user's version of a clause in the editor (conflict → "take theirs"). */
   onShowRemoteClause: (clause: Clause) => void;
   onCloseClauseEditor: () => void;
@@ -36,7 +34,7 @@ export interface ClauseLibraryCallbacks {
  * library UI state, versioned clause saves with conflict resolution, folders, trash.
  */
 export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibraryCallbacks) {
-  const { showToast, onLibraryClauseSaved, onLibraryClauseDeleted, onShowRemoteClause, onCloseClauseEditor } = callbacks;
+  const { showToast, onLibraryClauseSaved, onShowRemoteClause, onCloseClauseEditor } = callbacks;
 
   // Raw Library State (includes soft-deleted docs for Trash)
   const [allFolders, setAllFolders] = useState<FolderNode[]>([]);
@@ -190,7 +188,6 @@ export function useClauseLibrary(isAuthorized: boolean, callbacks: ClauseLibrary
     if (!target) return;
     try {
       await softDeleteClause(target);
-      onLibraryClauseDeleted(clauseId);
       showToast(`Пункт «${target.name || target.titleRu}» переміщено в кошик`);
     } catch (err: any) {
       console.error('Soft delete clause error:', err);

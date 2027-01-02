@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Check, X } from 'lucide-react';
 import { emitVariableHover, onVariableHover, variableHoverKey } from '../../utils/variableHover';
+import { isSameField } from '../../utils/clauseFields';
 
 interface EditableVariableSpanProps {
   varKey: string;
@@ -42,7 +43,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
   useEffect(() => {
     const targetKey = variableHoverKey(varKey);
     return onVariableHover((key, hovered) => {
-      if (key === targetKey) setIsHoveredExternally(hovered);
+      if (key === targetKey || isSameField(key, targetKey)) setIsHoveredExternally(hovered);
     });
   }, [varKey]);
 
@@ -116,7 +117,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
       if (isRole) {
         return (
           <span
-            onMouseEnter={() => triggerHover(true)}
+            data-field={varKey}
+      onMouseEnter={() => triggerHover(true)}
             onMouseLeave={() => triggerHover(false)}
             className={`font-semibold text-slate-900 transition-all rounded px-0.5 ${className} ${
               isHoveredExternally ? 'bg-blue-200 text-blue-950 scale-105 shadow-xs ring-2 ring-blue-400' : ''
@@ -128,7 +130,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
       }
       return (
         <span
-          onMouseEnter={() => triggerHover(true)}
+          data-field={varKey}
+      onMouseEnter={() => triggerHover(true)}
           onMouseLeave={() => triggerHover(false)}
           className={`var-highlight transition-all rounded px-1 ${className} ${
             isHoveredExternally ? 'ring-2 ring-[#2563EB] bg-[#DBEAFE]' : ''
@@ -142,7 +145,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
     if (isRole) {
       return (
         <span
-          onMouseEnter={() => triggerHover(true)}
+          data-field={varKey}
+      onMouseEnter={() => triggerHover(true)}
           onMouseLeave={() => triggerHover(false)}
           className={`font-semibold text-slate-700 bg-slate-100 px-1 rounded border border-slate-200 transition-all ${className} ${
             isHoveredExternally ? 'bg-blue-200 text-blue-950 scale-105 shadow-xs ring-2 ring-blue-400' : ''
@@ -155,7 +159,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
 
     return (
       <span
-        onMouseEnter={() => triggerHover(true)}
+        data-field={varKey}
+      onMouseEnter={() => triggerHover(true)}
         onMouseLeave={() => triggerHover(false)}
         className={`cb-field-empty transition-all ${className} ${
           isHoveredExternally ? 'ring-2 ring-[#2563EB]' : ''
@@ -172,7 +177,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
     if (isRole) {
       return (
         <span
-          onMouseEnter={() => triggerHover(true)}
+          data-field={varKey}
+      onMouseEnter={() => triggerHover(true)}
           onMouseLeave={() => triggerHover(false)}
           onClick={(e) => {
             e.stopPropagation();
@@ -190,7 +196,8 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
 
     return (
       <span
-        onMouseEnter={() => triggerHover(true)}
+        data-field={varKey}
+      onMouseEnter={() => triggerHover(true)}
         onMouseLeave={() => triggerHover(false)}
         onClick={(e) => {
           e.stopPropagation();
@@ -209,6 +216,7 @@ export const EditableVariableSpan: React.FC<EditableVariableSpanProps> = ({
   // Unresolved variable interactive mode
   return (
     <span
+      data-field={varKey}
       onMouseEnter={() => triggerHover(true)}
       onMouseLeave={() => triggerHover(false)}
       onClick={(e) => {

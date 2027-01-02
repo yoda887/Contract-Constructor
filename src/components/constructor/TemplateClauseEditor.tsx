@@ -5,7 +5,7 @@ import {
   ListOrdered, ArrowRight, CornerDownRight, Variable, FileText, RefreshCw, Combine, Search,
   X, Check, Share2, Users
 } from 'lucide-react';
-import { ContractDocument, Clause, QuestionnaireAnswer } from '../../types';
+import { ContractDocument, Clause, QuestionnaireAnswer, SampleTemplate } from '../../types';
 import { alignPartyVariablesWithPreamble } from '../../utils/variableResolver';
 import { extractClauseVariablesFromClause, extractClauseVariablesFromText, normalizeVariableRef } from '../../utils/clauseFields';
 import { QUESTION_TYPE_LABELS, buildQuestion } from '../../utils/questions';
@@ -16,6 +16,8 @@ import { PartyForm } from '../common/PartyForm';
 interface TemplateClauseEditorProps {
   document: ContractDocument;
   onUpdateDocument: (doc: ContractDocument) => void;
+  template: SampleTemplate;
+  onTemplateChange: (info: Partial<Pick<SampleTemplate, 'category' | 'description'>>) => void;
   onEditClause: (clause: Clause) => void;
   onSwitchToLibrary: () => void;
   selectedClauseId?: string | null;
@@ -26,6 +28,8 @@ interface TemplateClauseEditorProps {
 export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
   document,
   onUpdateDocument,
+  template,
+  onTemplateChange,
   onEditClause,
   onSwitchToLibrary,
   selectedClauseId,
@@ -550,26 +554,25 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
     if (showToast) showToast('Питання анкети оновлено');
   };
 
-  if (document.clauses.length === 0) {
-    return (
-      <div className="p-8 text-center bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
-        <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 mx-auto mb-3">
-          <Layers className="w-6 h-6" />
-        </div>
-        <h3 className="font-bold text-slate-800 text-sm mb-1">Пунктів поки немає</h3>
-        <p className="text-xs text-slate-500 mb-4 max-w-xs mx-auto">
-          Додайте пункти з бібліотеки, щоб налаштувати зв’язки між ними, умови та питання анкети.
-        </p>
-        <button
-          onClick={onSwitchToLibrary}
-          className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shadow-xs cursor-pointer inline-flex items-center space-x-1.5"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Перейти до бібліотеки пунктів</span>
-        </button>
+  const isEmpty = document.clauses.length === 0;
+  const emptyState = (
+    <div className="p-8 text-center bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+      <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center text-blue-600 mx-auto mb-3">
+        <Layers className="w-6 h-6" />
       </div>
-    );
-  }
+      <h3 className="font-bold text-slate-800 text-sm mb-1">Пунктів поки немає</h3>
+      <p className="text-xs text-slate-500 mb-4 max-w-xs mx-auto">
+        Додайте пункти з бібліотеки, щоб налаштувати зв’язки між ними, умови та питання анкети.
+      </p>
+      <button
+        onClick={onSwitchToLibrary}
+        className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors shadow-xs cursor-pointer inline-flex items-center space-x-1.5"
+      >
+        <Plus className="w-4 h-4" />
+        <span>Перейти до бібліотеки пунктів</span>
+      </button>
+    </div>
+  );
 
   // Collect all questions across clauses & document
   const allQuestions: { question: QuestionnaireAnswer; clauseTitle?: string; clauseId?: string }[] = [];
@@ -666,7 +669,9 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       {/* ========================================================================= */}
       {/* SUB-TAB 2: RULES & DEPENDENCIES (Конструктор сценариев и связей) */}
       {/* ========================================================================= */}
-      {activeSubTab === 'rules' && (
+      {isEmpty && activeSubTab !== 'document' && emptyState}
+
+      {!isEmpty && activeSubTab === 'rules' && (
         <div className="space-y-4">
           <div className="p-3 bg-[#EEF4FF]/70 border border-[#BFDBFE]/80 rounded-xl text-xs text-[#1E3A8A] flex items-start space-x-2.5">
             <GitFork className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
@@ -942,7 +947,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       {/* ========================================================================= */}
       {/* SUB-TAB 3: QUESTIONNAIRE MANAGER (Управление анкетными вопросами) */}
       {/* ========================================================================= */}
-      {activeSubTab === 'questions' && (
+      {!isEmpty && activeSubTab === 'questions' && (
         <div className="space-y-4">
           <div className="p-3 bg-emerald-50/70 border border-emerald-200/60 rounded-xl text-xs text-emerald-900 flex items-start space-x-2.5">
             <HelpCircle className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -1224,7 +1229,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
       {/* ========================================================================= */}
       {/* SUB-TAB 4: VARIABLE UNIFICATION & DICTIONARY MANAGER */}
       {/* ========================================================================= */}
-      {activeSubTab === 'variables' && (
+      {!isEmpty && activeSubTab === 'variables' && (
         <div className="space-y-4">
           <div className="p-3 bg-amber-50/80 border border-amber-200/80 rounded-xl text-xs text-amber-950 flex items-start space-x-2.5">
             <Variable className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
@@ -1435,7 +1440,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             <div>
               <span className="font-bold">Налаштування документа</span>
               <p className="text-[11px] text-[#1D4ED8]/80 mt-0.5">
-                Налаштуйте реквізити, видимість заголовка та складіть списки, за якими розділи сторін повторюються автоматично.
+                Ці дані матиме кожен новий договір за шаблоном. Дату, номер і решту реквізитів вказують в анкеті.
               </p>
             </div>
           </div>
@@ -1450,7 +1455,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             <div className="space-y-2.5 text-xs">
               <div>
                 <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-                  Назва документа
+                  Назва в договорі (номер додається в анкеті)
                 </label>
                 <input
                   type="text"
@@ -1461,57 +1466,38 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-                    Номер
-                  </label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Категорія шаблону</label>
                   <input
                     type="text"
-                    value={document.number || ''}
-                    onChange={(e) => {
-                      const newNumber = e.target.value;
-                      let baseTitle = document.title;
-                      const noSymbolIndex = document.title.indexOf('№');
-                      if (noSymbolIndex !== -1) {
-                        baseTitle = document.title.substring(0, noSymbolIndex).trim();
-                      } else if (document.number && document.title.includes(document.number)) {
-                        baseTitle = document.title.replace(document.number, '').trim();
-                      }
-                      if (!baseTitle) {
-                        baseTitle = 'Договір';
-                      }
-                      const newTitle = newNumber ? `${baseTitle} № ${newNumber}` : baseTitle;
-                      onUpdateDocument({ ...document, number: newNumber, title: newTitle });
-                    }}
-                    placeholder="123"
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
+                    value={template.category || ''}
+                    onChange={(e) => onTemplateChange({ category: e.target.value })}
+                    placeholder="Поставка"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-                    Місто
-                  </label>
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Місто</label>
                   <input
                     type="text"
                     value={document.city || ''}
                     onChange={(e) => onUpdateDocument({ ...document, city: e.target.value })}
                     placeholder="м. Київ"
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
                   />
                 </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">
-                    Дата
-                  </label>
-                  <input
-                    type="text"
-                    value={document.date || ''}
-                    onChange={(e) => onUpdateDocument({ ...document, date: e.target.value })}
-                    placeholder="«___» _________ 2026 р."
-                    className="w-full px-3 py-1.5 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
-                  />
-                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 mb-1 uppercase tracking-wider">Опис шаблону</label>
+                <textarea
+                  rows={2}
+                  value={template.description || ''}
+                  onChange={(e) => onTemplateChange({ description: e.target.value })}
+                  placeholder="Для чого цей шаблон"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-lg text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/15 focus:border-[#2563EB] transition-all font-sans"
+                />
               </div>
 
               {/* TOGGLES */}
@@ -1550,7 +1536,7 @@ export const TemplateClauseEditor: React.FC<TemplateClauseEditorProps> = ({
             <h4 className="font-bold text-slate-900 text-xs flex items-center space-x-1.5 pb-2 border-b border-slate-100 justify-between">
               <span className="flex items-center space-x-1.5">
                 <Users className="w-3.5 h-3.5 text-[#2563EB]" />
-                <span>Сторони договору</span>
+                <span>Сторони: реквізити за замовчуванням</span>
               </span>
               <button
                 type="button"

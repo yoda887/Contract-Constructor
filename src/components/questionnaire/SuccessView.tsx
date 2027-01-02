@@ -6,14 +6,16 @@ interface SuccessViewProps {
   document: ContractDocument;
   onDownloadDocx: () => void;
   onCreateAnother: () => void;
-  onBackToDashboard: () => void;
+  onBackToContract: () => void;
+  onBackToList: () => void;
 }
 
 export const SuccessView: React.FC<SuccessViewProps> = ({
   document,
   onDownloadDocx,
   onCreateAnother,
-  onBackToDashboard,
+  onBackToContract,
+  onBackToList,
 }) => {
   const clauseCount = document.clauses?.length || 0;
 
@@ -80,13 +82,14 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
             Створити ще один договір
           </button>
 
-          <button
-            type="button"
-            onClick={onBackToDashboard}
-            className="w-full py-2 text-[13.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer"
-          >
-            Повернутися до списку договорів
-          </button>
+          <div className="flex justify-center gap-6">
+            <button type="button" onClick={onBackToContract} className="py-2 text-[13.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer">
+              Повернутися до анкети
+            </button>
+            <button type="button" onClick={onBackToList} className="py-2 text-[13.5px] font-semibold text-[#2563EB] hover:underline cursor-pointer">
+              До списку договорів
+            </button>
+          </div>
         </div>
       </div>
     </div>

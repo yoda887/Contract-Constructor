@@ -43,7 +43,7 @@ function flatOptions(opts: FieldOption[]): string[] {
 const LEVELS = [0, 1, 2, 3, 4, 5];
 
 /**
- * Вікно вставки пункту в договір:
+ * Вікно вставки пункту в шаблон:
  * зверху панель керування (Назад, Вставити, UK/EN, заголовок, нумерація, рівень, позиція),
  * ліворуч — поля для заповнення, праворуч — попередній перегляд на чистому аркуші.
  */
@@ -89,7 +89,7 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
     setLevel(0);
     setActive(null);
     setLanguage('ru');
-    // Значення, уже задані в договорі, підставляються автоматично; решта полів залишаються порожніми
+    // Значення, уже задані в шаблоні, підставляються автоматично; решта полів залишаються порожніми
     const init: Record<string, string> = {};
     fieldsOf(`${clause.titleRu || ''}\n${clause.contentRu || ''}\n${clause.titleEn || ''}\n${clause.contentEn || ''}`, true).forEach((k) => {
       const v = document.customVariables?.[k];
@@ -180,7 +180,7 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
           <button
             type="button"
             onClick={confirm}
-            title="Вставити пункт у договір (Ctrl+Enter)"
+            title="Вставити пункт у шаблон (Ctrl+Enter)"
             className="h-8 px-4 inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold transition-colors cursor-pointer"
           >
             <Check className="w-3.5 h-3.5" />
@@ -288,7 +288,7 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
           {/* Зв'язок із бібліотекою */}
           <label
             className="ml-auto inline-flex items-center gap-1.5 text-[12.5px] font-medium text-slate-600 cursor-pointer select-none px-2.5 h-8 rounded-lg hover:bg-[#F7F9FC] transition-colors"
-            title="Пункт у договорі залишається пов'язаним із пунктом бібліотеки"
+            title="Пункт у шаблоні залишається пов'язаним із пунктом бібліотеки"
           >
             <input
               type="checkbox"
@@ -389,7 +389,7 @@ export const InsertClauseModal: React.FC<InsertClauseModalProps> = ({
             )}
 
             <div className="mt-auto pt-3 border-t border-[#E6EAF0] text-[11.5px] text-slate-500 leading-relaxed">
-              Незаповнені поля залишаються підсвіченими в договорі; введені значення зберігаються в документі.
+              Незаповнені поля залишаються підсвіченими в шаблоні; введені значення зберігаються в документі.
               Клікніть по полю в тексті, щоб перейти до нього. Enter — наступне поле, Ctrl+Enter — вставити.
             </div>
           </aside>

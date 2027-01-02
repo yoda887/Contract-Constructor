@@ -92,12 +92,12 @@ describe('ClauseEditModal: rendering', () => {
 
   it('says that a new contract clause is only in this contract', () => {
     renderModal({ clause: null, targetMode: 'document' });
-    expect(screen.getByText('Індивідуальний пункт: є лише в цьому договорі')).toBeTruthy();
+    expect(screen.getByText('Індивідуальний пункт: є лише в цьому шаблоні')).toBeTruthy();
   });
 
   it('shows the "clause in contract" banner when editing a contract clause', () => {
     renderModal({ targetMode: 'document' });
-    expect(screen.getByText(/Редагування пункту в договорі/)).toBeTruthy();
+    expect(screen.getByText(/Редагування пункту в шаблоні/)).toBeTruthy();
   });
 
   it('lists the [fields] found in the text', () => {
