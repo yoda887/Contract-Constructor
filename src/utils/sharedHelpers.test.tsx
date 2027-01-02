@@ -107,13 +107,13 @@ describe('InsertPositionMenu', () => {
     );
     fireEvent.click(getByText('Вище пункту № 2'));
     fireEvent.click(getByText('Нижче пункту № 2'));
-    fireEvent.click(getByText('На початок договору'));
-    fireEvent.click(getByText('У кінець договору'));
+    fireEvent.click(getByText('На початок шаблону'));
+    fireEvent.click(getByText('У кінець шаблону'));
     expect(onChoose.mock.calls).toEqual([['above', 'c2'], ['below', 'c2'], ['start', undefined], ['end', undefined]]);
   });
   it('asks to choose a position when no clause is selected', () => {
     const { getByText, queryByText } = render(<InsertPositionMenu open variant="toolbar" motionKey="m" onChoose={() => {}} />);
-    expect(getByText('Виберіть місце в договорі')).toBeTruthy();
+    expect(getByText('Виберіть місце в шаблоні')).toBeTruthy();
     expect(queryByText(/Вище пункту/)).toBeNull();
   });
 });

@@ -170,6 +170,18 @@ export interface ContractSummary {
   deletedBy?: string | null;
 }
 
+/**
+ * Contract settings every new contract of a template starts with. They are stored inside
+ * `defaultAnswers`, a map the database rules already allow, so no new rules are needed.
+ */
+export type TemplateDocumentDefaults = Partial<
+  Pick<
+    ContractDocument,
+    | 'title' | 'city' | 'partyA' | 'partyB' | 'bilingual' | 'includeTitleInClause' | 'includeNumbering'
+    | 'bulletFormat' | 'printTitle' | 'showSystemPreamble' | 'repeatingLists'
+  >
+>;
+
 export interface SampleTemplate {
   id: string;
   name: string;
@@ -180,7 +192,7 @@ export interface SampleTemplate {
   clauseIds: string[];
   clauses?: Clause[];
   questionnaire: QuestionnaireAnswer[];
-  defaultAnswers?: Record<string, any>;
+  defaultAnswers?: { document?: TemplateDocumentDefaults } & Record<string, any>;
   customVariables?: Record<string, string>;
   rev?: number; // Optimistic concurrency revision (incremented on every write)
   updatedAt?: FirestoreTimestampLike;

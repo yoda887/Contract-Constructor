@@ -104,3 +104,28 @@ export function writeContractField(doc: ContractDocument, field: ContractField, 
   if (key === 'name' && !party.shortName) party.shortName = value;
   return { ...doc, [field.party]: party };
 }
+
+/**
+ * Contract with a field of the text set to a value. An emptied field is removed: with an empty
+ * value it would be printed as plain text (its own name) instead of showing as not filled in.
+ */
+export function setFieldValue(doc: ContractDocument, name: string, value: string): ContractDocument {
+  const { [name]: _old, ...rest } = doc.customVariables;
+  return { ...doc, customVariables: value === '' ? rest : { ...doc.customVariables, [name]: value } };
+}
+
+/**
+ * After the contract details or a party were changed in a form: brings the values typed earlier
+ * for the same fields right in the text in line, otherwise the text would keep showing the old ones.
+ */
+export function dropOutdatedFieldValues(prev: ContractDocument, next: ContractDocument): ContractDocument {
+  const customVariables: Record<string, string> = {};
+  Object.entries(next.customVariables).forEach(([name, value]) => {
+    const field = findContractField(name);
+    if (field && readContractField(prev, field) !== readContractField(next, field)) return;
+    // "[Сторона А]" typed in the text is the party's full name, although the field shows the short one
+    const isPartyName = field?.kind === 'party' && field.key === 'displayName' && value === prev[field.party].name;
+    customVariables[name] = isPartyName ? next[field.party].name : value;
+  });
+  return { ...next, customVariables };
+}

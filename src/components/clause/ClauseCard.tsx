@@ -94,8 +94,8 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
       {onToggleAdd && <div className="cb-add-anchor" ref={popoverRef}>
         <button
           type="button"
-          aria-label="Вставити в договір"
-          title="Вставити в договір"
+          aria-label="Вставити в шаблон"
+          title="Вставити в шаблон"
           className="cb-add-button"
           onClick={(e) => {
             e.preventDefault();
@@ -120,7 +120,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
       </div>}
 
       <div className="cb-card">
-        <div className="cb-card-head" onDoubleClick={insert} title={onToggleAdd ? 'Подвійне клацання — вставити в договір' : undefined}>
+        <div className="cb-card-head" onDoubleClick={insert} title={onToggleAdd ? 'Подвійне клацання — вставити в шаблон' : undefined}>
           {clause.isFavorite && <Star className="cb-fav" />}
           <span className="cb-card-name">{highlightMatches(clause.name || clause.titleRu || `Пункт #${clause.id}`, highlight)}</span>
           {typeof clause.rev === 'number' && clause.rev > 0 && (
@@ -145,7 +145,7 @@ export const ClauseCard: React.FC<ClauseCardProps> = ({
             </button>
             {showMenu && (
               <div className="cb-dropdown">
-                {onToggleAdd && <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); insert(); }}>+ Вставити в договір</a>}
+                {onToggleAdd && <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); insert(); }}>+ Вставити в шаблон</a>}
                 <a href="#" onClick={(e) => { e.preventDefault(); setShowMenu(false); onEdit(clause); }}>&#9998; Редагувати</a>
                 <div className="sep" />
                 <a href="#" className="danger" onClick={(e) => { e.preventDefault(); setShowMenu(false); onDelete(clause.id); }}>&#10005; Видалити пункт</a>

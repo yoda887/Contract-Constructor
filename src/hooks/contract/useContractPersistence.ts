@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { ContractDocument, ContractSummary } from '../../types';
 import {
   generateContractId,
@@ -27,11 +27,6 @@ export interface ContractPersistenceOptions {
   setQaAnswers: Dispatch<SetStateAction<Record<string, any>>>;
   selectedTemplateId: string;
   setSelectedTemplateId: (id: string) => void;
-  setQaStepIndex: (index: number) => void;
-  /** True once the default template has been applied to a fresh contract on startup. */
-  isDefaultContractReady: boolean;
-  /** Fills a freshly created blank contract (e.g. applies the active template). */
-  onStartFreshContractRef: MutableRefObject<(() => void) | null>;
   showToast: (msg: string) => void;
 }
 
@@ -43,8 +38,7 @@ export interface ContractPersistenceOptions {
 export function useContractPersistence(options: ContractPersistenceOptions) {
   const {
     isAuthorized, canWrite, document, setDocument, qaAnswers, setQaAnswers,
-    selectedTemplateId, setSelectedTemplateId, setQaStepIndex,
-    isDefaultContractReady, onStartFreshContractRef, showToast,
+    selectedTemplateId, setSelectedTemplateId, showToast,
   } = options;
 
   // Saved contracts list ("Мои договоры"); soft-deleted ones go to the Trash
@@ -52,8 +46,10 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
   const contracts = useMemo(() => allContracts.filter((c) => !c.deleted), [allContracts]);
   const deletedContracts = useMemo(() => allContracts.filter((c) => c.deleted), [allContracts]);
 
-  // Restore of the last opened contract: runs once per sign-in, before the default template is applied.
-  const [restoreState, setRestoreState] = useState<'pending' | 'restored' | 'none'>('pending');
+  // The contract opened last time is opened again once per sign-in
+  const [isRestored, setIsRestored] = useState(false);
+  // False while there is only the empty placeholder: nothing to show or save
+  const [hasOpenContract, setHasOpenContract] = useState(false);
 
   // Autosave bookkeeping
   const [saveStatus, setSaveStatus] = useState<ContractSaveStatus>('pristine');
@@ -69,15 +65,14 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
 
   /**
    * Marks the editor content as a brand-new, not yet saved contract
-   * (after applying a template). Nothing is written until the user edits something,
-   * unless `save` is set: the content itself is the user's work (e.g. an imported file).
+   * (after applying a template). Nothing is written until the user fills something in.
    */
-  const markFreshContract = ({ save = false } = {}) => {
+  const markFreshContract = () => {
+    setHasOpenContract(true);
     setLastSavedAt(null);
     baseRevRef.current = 0;
     setContractConflict(null);
-    baselinePendingRef.current = !save;
-    if (save) lastSavedJsonRef.current = null;
+    baselinePendingRef.current = true;
   };
 
   /** Puts a contract loaded from Firestore into the editor without triggering a save. */
@@ -96,7 +91,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     });
     setQaAnswers(loadedAnswers || {});
     setSelectedTemplateId(templateId || '');
-    setQaStepIndex(0);
+    setHasOpenContract(true);
     baselinePendingRef.current = true;
     baseRevRef.current = typeof rev === 'number' ? rev : 0;
     setContractConflict(null);
@@ -118,8 +113,6 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
   latestContractRef.current = { ...document, qaAnswers, templateId: selectedTemplateId || undefined };
   const latestJsonRef = useRef(contractPayloadJson);
   latestJsonRef.current = contractPayloadJson;
-
-  const isContractHydrated = restoreState === 'restored' || (restoreState === 'none' && isDefaultContractReady);
 
   const performSave = useCallback(async (): Promise<boolean> => {
     if (saveInFlightRef.current) return false;
@@ -158,7 +151,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
 
   // Debounced autosave
   useEffect(() => {
-    if (!isContractHydrated) return;
+    if (!hasOpenContract) return;
 
     if (baselinePendingRef.current) {
       baselinePendingRef.current = false;
@@ -181,12 +174,12 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     }, AUTOSAVE_DELAY_MS);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contractPayloadJson, isContractHydrated, canWrite, saveTick, performSave, contractConflict]);
+  }, [contractPayloadJson, hasOpenContract, canWrite, saveTick, performSave, contractConflict]);
 
   // Warn before closing the tab with unsaved edits
   useEffect(() => {
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (canWrite && isContractHydrated && !contractConflict && latestJsonRef.current !== lastSavedJsonRef.current) {
+      if (canWrite && hasOpenContract && !contractConflict && latestJsonRef.current !== lastSavedJsonRef.current) {
         void performSave();
         e.preventDefault();
         e.returnValue = '';
@@ -194,7 +187,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [canWrite, isContractHydrated, performSave, contractConflict]);
+  }, [canWrite, hasOpenContract, performSave, contractConflict]);
 
   /** Saves pending edits of the current contract before switching to another one. */
   const flushBeforeSwitch = async (): Promise<boolean> => {
@@ -204,9 +197,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     }
     // An autosave may be running: let it finish, then save what it did not include.
     await saveInFlightRef.current;
-    if (!canWrite || latestJsonRef.current === lastSavedJsonRef.current) return true;
-    // The empty placeholder shown before any contract or template was loaded is not a contract.
-    if (!isContractHydrated && latestContractRef.current.clauses.length === 0) return true;
+    if (!hasOpenContract || !canWrite || latestJsonRef.current === lastSavedJsonRef.current) return true;
     // Repeat if something was typed while the previous write was running.
     while (latestJsonRef.current !== lastSavedJsonRef.current) {
       if (!(await performSave())) {
@@ -219,7 +210,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
 
   /** Returns true when the requested contract is in the editor. */
   const handleOpenContract = async (contractId: string): Promise<boolean> => {
-    if (contractId === document.id) return true;
+    if (hasOpenContract && contractId === document.id) return true;
     if (!(await flushBeforeSwitch())) return false;
     try {
       const loaded = await getContractFromDb(contractId);
@@ -237,23 +228,19 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     }
   };
 
-  /** Replaces the editor with a fresh contract (from the active template if there is one). */
-  const startFreshContract = () => {
+  /** Leaves no contract open; what was in the editor is dropped. */
+  const closeContract = () => {
+    writeLastContractId(null);
+    lastSavedJsonRef.current = null;
+    baselinePendingRef.current = false;
+    baseRevRef.current = 0;
+    setContractConflict(null);
+    setLastSavedAt(null);
+    setHasOpenContract(false);
+    setSaveStatus('pristine');
+    setSelectedTemplateId('');
+    setQaAnswers({});
     setDocument(createBlankDocument());
-    markFreshContract();
-    if (onStartFreshContractRef.current) {
-      onStartFreshContractRef.current(); // e.g. apply the active template
-    } else {
-      setQaAnswers({});
-    }
-  };
-
-  /** Returns false when the current contract could not be saved and stays open. */
-  const handleNewContract = async (): Promise<boolean> => {
-    if (!(await flushBeforeSwitch())) return false;
-    startFreshContract();
-    showToast('Створено новий договір');
-    return true;
   };
 
   /**
@@ -281,11 +268,7 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
   const handleDeleteContract = async (contractId: string) => {
     try {
       await softDeleteDocument('contracts', contractId);
-      if (contractId === document.id) {
-        writeLastContractId(null);
-        lastSavedJsonRef.current = null;
-        startFreshContract();
-      }
+      if (contractId === document.id) closeContract();
       showToast('Договір переміщено в кошик');
     } catch (err) {
       showToast(`Не вдалося видалити договір: ${errorMessage(err)}`);
@@ -307,9 +290,8 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
       setSaveStatus('saved');
       showToast('Завантажено актуальну версію договору');
     } else {
-      writeLastContractId(null);
-      startFreshContract();
-      showToast('Договір видалив інший користувач — відкрито новий договір');
+      closeContract();
+      showToast('Договір видалив інший користувач, його закрито');
     }
   };
 
@@ -352,7 +334,8 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
 
   useEffect(() => {
     if (!isAuthorized) {
-      setRestoreState('pending');
+      setIsRestored(false);
+      setHasOpenContract(false);
       setAllContracts([]);
       return;
     }
@@ -365,19 +348,18 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     // Try to reopen the contract the user worked on last time.
     const lastId = readLastContractId();
     if (!lastId) {
-      setRestoreState('none');
+      setIsRestored(true);
     } else {
       getContractFromDb(lastId)
         .then((loaded) => {
           if (loaded && !loaded.deleted) {
             loadContractIntoState(loaded);
-            setRestoreState('restored');
           } else {
             writeLastContractId(null);
-            setRestoreState('none');
           }
         })
-        .catch(() => setRestoreState('none'));
+        .catch(() => {}) // the list of contracts is still there
+        .finally(() => setIsRestored(true));
     }
 
     return () => unsubContracts();
@@ -387,7 +369,8 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
   return {
     contracts,
     deletedContracts,
-    restoreState,
+    isRestored,
+    hasOpenContract,
     saveStatus,
     saveError,
     lastSavedAt,
@@ -395,7 +378,6 @@ export function useContractPersistence(options: ContractPersistenceOptions) {
     markFreshContract,
     flushBeforeSwitch,
     handleOpenContract,
-    handleNewContract,
     handleDeleteContract,
     handleSaveContractNow,
     handleRetrySave,

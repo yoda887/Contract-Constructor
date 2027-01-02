@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Clause, SampleTemplate } from '../../types';
-import { saveTemplateToDb, softDeleteDocument, subscribeToTemplates } from '../../services/firebaseService';
+import { saveTemplateToDb, softDeleteDocument, subscribeToTemplates, type VersionedSaveResult } from '../../services/firebaseService';
 import { applyLibraryClauseToTemplate, errorMessage } from './contractHelpers';
 
 export const templateConflictMessage = (name: string) =>
@@ -27,29 +27,30 @@ export function useTemplates(isAuthorized: boolean, showToast: (msg: string) => 
 
   /**
    * Saves a template with optimistic concurrency and puts the stored version
-   * (with its new rev) into local state. Returns false on conflict or error.
+   * (with its new rev) into local state. Returns null if the write failed (a toast says why).
    */
-  const saveTemplateVersioned = async (tpl: SampleTemplate, successMessage: string): Promise<boolean> => {
+  const storeTemplate = async (
+    tpl: SampleTemplate,
+    options: { force?: boolean } = {}
+  ): Promise<VersionedSaveResult<SampleTemplate> | null> => {
     try {
-      const result = await saveTemplateToDb(tpl);
-      if (result.status === 'conflict') {
-        showToast(templateConflictMessage(tpl.name));
-        return false;
+      const result = await saveTemplateToDb(tpl, options);
+      if (result.status === 'saved') {
+        const stored: SampleTemplate = { ...tpl, rev: result.rev, deleted: false };
+        setTemplates((prev) =>
+          prev.some((t) => t.id === tpl.id) ? prev.map((t) => (t.id === tpl.id ? stored : t)) : [stored, ...prev]
+        );
       }
-      const stored: SampleTemplate = { ...tpl, rev: result.rev, deleted: false };
-      setTemplates((prev) =>
-        prev.some((t) => t.id === tpl.id) ? prev.map((t) => (t.id === tpl.id ? stored : t)) : [stored, ...prev]
-      );
-      showToast(successMessage);
-      return true;
+      return result;
     } catch (err) {
       showToast(`Не вдалося зберегти шаблон «${tpl.name}»: ${errorMessage(err)}`);
-      return false;
+      return null;
     }
   };
 
   const handleSaveTemplate = async (tpl: SampleTemplate) => {
-    await saveTemplateVersioned(tpl, `Шаблон "${tpl.name}" збережено`);
+    const result = await storeTemplate(tpl);
+    if (result) showToast(result.status === 'saved' ? `Шаблон «${tpl.name}» збережено` : templateConflictMessage(tpl.name));
   };
 
   /** Moves a template to the trash (restorable for 30 days). Returns false on error. */
@@ -68,9 +69,12 @@ export function useTemplates(isAuthorized: boolean, showToast: (msg: string) => 
   /**
    * Propagates a saved library clause into every template that contains it.
    * On a version conflict the change is re-applied once on top of the other user's version.
-   * Returns the number of templates updated.
+   * Returns the number of templates updated. `onStored` gets the version each one was based on and the new one.
    */
-  const syncLibraryClauseIntoTemplates = (savedClause: Clause): number => {
+  const syncLibraryClauseIntoTemplates = (
+    savedClause: Clause,
+    onStored?: (templateId: string, baseRev: number, rev: number) => void
+  ): number => {
     const templatesToSync = templates
       .map((tpl) => applyLibraryClauseToTemplate(tpl, savedClause))
       .filter((tpl): tpl is SampleTemplate => tpl !== null);
@@ -80,14 +84,18 @@ export function useTemplates(isAuthorized: boolean, showToast: (msg: string) => 
       setTemplates((prev) => prev.map((t) => synced.get(t.id) ?? t));
       templatesToSync.forEach(async (updatedTpl) => {
         try {
+          let baseRev = updatedTpl.rev ?? 0;
           let result = await saveTemplateToDb(updatedTpl);
           if (result.status === 'conflict' && result.remote && !result.remote.deleted) {
             const reapplied = applyLibraryClauseToTemplate(result.remote, savedClause);
             if (!reapplied) return; // the other version no longer contains the clause
+            baseRev = reapplied.rev ?? 0;
             result = await saveTemplateToDb(reapplied);
           }
           if (result.status === 'conflict') {
             showToast(templateConflictMessage(updatedTpl.name));
+          } else {
+            onStored?.(updatedTpl.id, baseRev, result.rev);
           }
         } catch (err) {
           showToast(`Не вдалося синхронізувати шаблон "${updatedTpl.name}": ${errorMessage(err)}`);
@@ -101,7 +109,7 @@ export function useTemplates(isAuthorized: boolean, showToast: (msg: string) => 
     templates,
     deletedTemplates,
     setTemplates,
-    saveTemplateVersioned,
+    storeTemplate,
     handleSaveTemplate,
     moveTemplateToTrash,
     syncLibraryClauseIntoTemplates,

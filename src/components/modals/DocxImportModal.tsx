@@ -16,14 +16,15 @@ interface DocxImportModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSaveAsTemplate: (template: SampleTemplate, clauses: Clause[]) => void;
-  onApplyToDocument: (clauses: Clause[], title: string, customVars: Record<string, string>, roles: { partyA: string; partyB: string }) => void;
+  /** Opens the result in the constructor without saving it. */
+  onOpenInConstructor: (template: SampleTemplate) => void;
 }
 
 export const DocxImportModal: React.FC<DocxImportModalProps> = ({
   isOpen,
   onClose,
   onSaveAsTemplate,
-  onApplyToDocument
+  onOpenInConstructor
 }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -115,8 +116,8 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
     onClose();
   };
 
-  // Action 2: Apply to current working document
-  const handleApplyToDocumentAction = () => {
+  // Action 2: open in the constructor
+  const handleOpenInConstructorAction = () => {
     if (!importResult) return;
 
     const modifiedResult: DocxImportResult = {
@@ -128,11 +129,8 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
       clauses: selectedClauses
     };
 
-    const { clauses } = convertImportResultToTemplate(modifiedResult, templateName, category);
-    onApplyToDocument(clauses, templateName, importResult.detectedVariables, {
-      partyA: partyARole,
-      partyB: partyBRole
-    });
+    const { template } = convertImportResultToTemplate(modifiedResult, templateName, category);
+    onOpenInConstructor(template);
 
     handleReset();
     onClose();
@@ -153,7 +151,7 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
                 Імпорт договору з Word (.docx)
               </h3>
               <p className="text-[11px] text-slate-400">
-                Автоматичне перетворення файлу на договір або шаблон зі структурованими пунктами
+                Автоматичне перетворення файлу на шаблон зі структурованими пунктами
               </p>
             </div>
           </div>
@@ -457,11 +455,11 @@ export const DocxImportModal: React.FC<DocxImportModalProps> = ({
 
               <button
                 type="button"
-                onClick={handleApplyToDocumentAction}
+                onClick={handleOpenInConstructorAction}
                 className="px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] active:bg-blue-800 text-white font-extrabold rounded-xl text-xs shadow-xs transition-colors flex items-center space-x-1.5 cursor-pointer"
               >
                 <ArrowRight className="w-4 h-4" />
-                <span>Відкрити як новий договір</span>
+                <span>Відкрити в конструкторі</span>
               </button>
             </div>
           )}

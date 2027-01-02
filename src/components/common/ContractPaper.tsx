@@ -167,7 +167,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
       <div className="pt-2 divide-y divide-slate-200/70">
         {expandedItems.length === 0 ? (
           <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs">
-            <p className="text-slate-500 font-medium">У договорі немає пунктів (або всі пункти приховано за умовами активації).</p>
+            <p className="text-slate-500 font-medium">Тут поки немає пунктів.</p>
           </div>
         ) : (
           <div className="space-y-1">
@@ -426,7 +426,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                             }`}
                             title={
                               (clause.isLinkedToLibrary !== false && !clause.isAdHoc && !clause.id?.startsWith('adhoc-'))
-                                ? "Пункт пов’язаний із бібліотекою (редагування в договорі заблоковано). Натисніть, щоб переглянути або відв’язати."
+                                ? "Пункт пов’язаний із бібліотекою (редагування в шаблоні заблоковано). Натисніть, щоб переглянути або відв’язати."
                                 : "Редагувати пункт"
                             }
                           >
@@ -442,7 +442,7 @@ export const ContractPaper: React.FC<ContractPaperProps> = ({
                           <button
                             onClick={() => onRemove(clause.id)}
                             className="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50 transition-colors"
-                            title="Виключити з договору"
+                            title="Вилучити з шаблону"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>

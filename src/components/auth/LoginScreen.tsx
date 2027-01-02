@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ShieldCheck, LogIn, LogOut, Copy, Check, Lock, Loader2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { BrandLogoMark } from '../common/Header';
+import { BrandLogoMark } from '../common/BrandLogoMark';
 
 export const LoginScreen: React.FC = () => {
   const { user, isAuthReady, isAuthorized, isSigningIn, authError, signInWithGoogle, logout } = useAuth();

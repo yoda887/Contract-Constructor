@@ -52,9 +52,9 @@ vi.mock('../services/firebaseService', () => ({
     if (target[id]) target[id] = { ...target[id], deleted: true, rev: (target[id].rev ?? 0) + 1 };
   }),
   restoreDocument: vi.fn(async () => {}),
-  saveTemplateToDb: vi.fn(async (t: any) => {
+  saveTemplateToDb: vi.fn(async (t: any, opts?: { force?: boolean }) => {
     if (failTemplateSaves) throw new Error(JSON.stringify({ error: 'Missing or insufficient permissions.' }));
-    return versionedSave(templateStore, t, t.rev ?? 0);
+    return versionedSave(templateStore, t, t.rev ?? 0, opts?.force);
   }),
   updateClauseTransactional: vi.fn(async (_orig: any, updated: any) =>
     nextClauseUpdateResult ?? { status: 'saved', clause: { ...updated, rev: (updated.rev ?? 1) + 1 } }
@@ -80,6 +80,14 @@ function loadLibrary(templates: any[] = [tpl, tpl2]) {
   act(() => { clausesCb([clause]); templatesCb(templates); foldersCb([]); });
 }
 
+type Hook = { current: ReturnType<typeof useContractManager> };
+
+/** Opens a new contract from a template, as the questionnaire does. */
+async function startContract(result: Hook, template: any = tpl) {
+  await act(async () => { await result.current.handleApplyTemplate(template); });
+  await advance(100);
+}
+
 describe('useContractManager: contract autosave', () => {
   beforeEach(() => {
     saved.length = 0;
@@ -99,6 +107,12 @@ describe('useContractManager: contract autosave', () => {
     const { result } = renderHook(() => useContractManager(true, true));
     await advance();
     loadLibrary();
+    await advance(2000);
+    // No template is put in by itself
+    expect(result.current.hasOpenContract).toBe(false);
+    expect(result.current.document.clauses).toEqual([]);
+
+    await startContract(result);
     await advance(2000);
     expect(saved).toHaveLength(0);
     expect(result.current.saveStatus).toBe('pristine');
@@ -120,7 +134,7 @@ describe('useContractManager: contract autosave', () => {
     const { result } = renderHook(() => useContractManager(true, true));
     await advance();
     loadLibrary();
-    await advance(100);
+    await startContract(result);
     act(() => result.current.handleVariableChange('Сторона А', 'ООО Ромашка'));
     await advance(2000);
     const firstId = saved[0].id;
@@ -140,7 +154,7 @@ describe('useContractManager: contract autosave', () => {
     const { result } = renderHook(() => useContractManager(true, true));
     await advance();
     loadLibrary();
-    await advance(100);
+    await startContract(result);
     const works = { id: 'works', label: 'Які роботи?', type: 'text', value: 'Монтаж', affectsVariable: 'Вид робіт' };
     await act(async () => {
       await result.current.handleApplyTemplate({
@@ -156,28 +170,7 @@ describe('useContractManager: contract autosave', () => {
     expect(result.current.qaAnswers).toEqual({ works: 'Фарбування' });
   });
 
-  it('an imported contract is saved as a new one, without a template', async () => {
-    const { result } = renderHook(() => useContractManager(true, true));
-    await advance();
-    loadLibrary();
-    await advance(100);
-    act(() => result.current.handleVariableChange('Сторона А', 'ООО Ромашка')); // not saved yet
-    const imported = { id: 'imp1', name: 'Импорт', titleRu: 'Импорт', contentRu: 'Текст', category: '', tags: [], variables: [] };
-    await act(async () => {
-      await result.current.handleImportContract([imported as any], 'Из Word', { Цена: '5' }, { partyA: 'Продавец', partyB: '' });
-    });
-    await advance(3000);
-
-    expect(saved).toHaveLength(2);
-    expect(saved[0].partyA.name).toBe('ООО Ромашка'); // the open contract kept its edit and its clauses
-    expect(saved[0].clauses.some((c: any) => c.id === 'imp1')).toBe(false);
-    expect(saved[1].id).not.toBe(saved[0].id);
-    expect(saved[1]).toMatchObject({ title: 'Из Word', clauses: [{ id: 'imp1' }], customVariables: { Цена: '5' } });
-    expect(saved[1].partyA).toMatchObject({ name: '', role: 'Продавец' });
-    expect(saved[1].templateId).toBeUndefined();
-  });
-
-  it('restores the last contract on startup instead of applying the default template', async () => {
+  it('restores the last contract on startup', async () => {
     store['ctr_old'] = {
       id: 'ctr_old', title: 'Старый', clauses: [], partyA: { name: 'ООО Альфа' }, partyB: {},
       customVariables: {}, questionnaire: [], qaAnswers: { q: 1 }, templateId: 't2',
@@ -199,7 +192,7 @@ describe('useContractManager: contract autosave', () => {
     const { result } = renderHook(() => useContractManager(true, false));
     await advance();
     loadLibrary([tpl]);
-    await advance(100);
+    await startContract(result);
     act(() => result.current.handleVariableChange('Сторона А', 'X'));
     await advance(3000);
     expect(saved).toHaveLength(0);
@@ -210,7 +203,7 @@ describe('useContractManager: contract autosave', () => {
     const { result } = renderHook(() => useContractManager(true, true));
     await advance();
     loadLibrary();
-    await advance(100);
+    await startContract(result);
     failNextContractSave = true;
     act(() => result.current.handleVariableChange('Сторона А', 'X'));
     await advance(2000);
@@ -229,7 +222,7 @@ async function renderWithSavedContract() {
   const hook = renderHook(() => useContractManager(true, true));
   await advance();
   loadLibrary();
-  await advance(100);
+  await startContract(hook.result);
   act(() => hook.result.current.handleVariableChange('Сторона А', 'ООО Ромашка'));
   await advance(2000);
   return hook;
@@ -332,7 +325,10 @@ describe('useContractManager: contract versions and conflicts', () => {
     await act(async () => { await result.current.handleDeleteContract(id); });
     expect(softDeleted).toEqual([`contracts/${id}`]);
     expect(store[id]).toBeDefined();
-    expect(result.current.document.id).not.toBe(id);
+    expect(result.current.hasOpenContract).toBe(false);
+    expect(result.current.document.clauses).toEqual([]); // nothing takes its place
+    await advance(3000);
+    expect(saved).toHaveLength(1);
   });
 
   it('does not reopen a trashed contract on startup', async () => {
@@ -386,7 +382,7 @@ describe('useContractManager: templates', () => {
     const { result } = renderHook(() => useContractManager(true, true));
     await advance();
     loadLibrary();
-    await advance(100);
+    await startContract(result);
     act(() => result.current.handleVariableChange('Сторона А', 'ООО Ромашка'));
     const clausesBefore = result.current.document.clauses.length;
     expect(clausesBefore).toBeGreaterThan(0);
@@ -417,21 +413,22 @@ describe('useContractManager: clause library', () => {
     await advance();
     act(() => { clausesCb([libClause]); templatesCb([tpl]); foldersCb([]); });
     await advance(100);
+    act(() => hook.result.current.templateEditor.open(hook.result.current.templates[0]));
     return hook;
   }
 
-  it('updates linked clauses in the open contract when a library clause is saved', async () => {
+  it('updates linked clauses in the open template when a library clause is saved', async () => {
     const { result } = await renderWithLibrary();
-    expect(result.current.document.clauses[0].contentRu).toBe('Старый текст');
+    expect(result.current.templateEditor.document.clauses[0].contentRu).toBe('Старый текст');
 
     let ok = false;
     await act(async () => {
       ok = await result.current.handleSaveClauseToLibrary({ ...libClause, contentRu: 'Новый текст' } as any, libClause as any);
     });
     expect(ok).toBe(true);
-    expect(result.current.document.clauses[0].contentRu).toBe('Новый текст');
+    expect(result.current.templateEditor.document.clauses[0].contentRu).toBe('Новый текст');
+    expect(result.current.templateEditor.status).toBe('saved');
     expect(result.current.clauses[0].contentRu).toBe('Новый текст');
-    expect(result.current.toastMessage).toMatch(/в активному документі: 1/);
   });
 
   it('opens the conflict dialog when the clause was changed by someone else', async () => {
@@ -453,11 +450,10 @@ describe('useContractManager: clause library', () => {
     expect(result.current.clauseToEdit?.contentRu).toBe('Чужой текст');
   });
 
-  it('removes a clause from the open contract when it is moved to the trash', async () => {
+  it('a clause moved to the trash stays in the templates that have it', async () => {
     const { result } = await renderWithLibrary();
-    expect(result.current.document.clauses).toHaveLength(1);
     await act(async () => { await result.current.handleDeleteClauseFromLibrary('c1'); });
-    expect(result.current.document.clauses).toHaveLength(0);
+    expect(result.current.templateEditor.document.clauses).toHaveLength(1);
     expect(result.current.toastMessage).toMatch(/переміщено в кошик/);
   });
 });
@@ -484,3 +480,126 @@ describe('useContractManager: editing contract-bound variables in the text', () 
   });
 });
 
+describe('useContractManager: the constructor and the questionnaire are separate', () => {
+  const own = { id: 'own', name: 'Ціна', titleRu: 'Ціна', contentRu: 'Ціна: [Ціна].', isAdHoc: true };
+  const last = { id: 'last', name: 'Строк', titleRu: 'Строк', contentRu: 'До [Строк].', isAdHoc: true };
+  const price = { id: 'q-price', label: 'Ціна?', type: 'text', value: '', affectsVariable: 'Ціна' };
+  const withPrice = { id: 'q-own', label: 'З ціною?', type: 'boolean', affectsClauseId: 'own' };
+  const full = { ...tpl, rev: 1, clauseIds: ['own', 'last'], clauses: [own, last], questionnaire: [price, withPrice] };
+
+  beforeEach(() => {
+    saved.length = 0;
+    for (const k of Object.keys(store)) delete store[k];
+    for (const k of Object.keys(templateStore)) delete templateStore[k];
+    nextClauseUpdateResult = null;
+    failTemplateSaves = false;
+    localStorage.clear();
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function renderEditor() {
+    const hook = renderHook(() => useContractManager(true, true));
+    await advance();
+    templateStore['t1'] = { ...full };
+    loadLibrary([full, tpl2]);
+    await advance(100);
+    act(() => hook.result.current.templateEditor.open(hook.result.current.templates[0]));
+    return hook;
+  }
+  const edit = (result: Hook, contentRu: string) =>
+    act(() => result.current.templateEditor.handleSaveClauseToDocument({ ...own, contentRu } as any));
+
+  it('a new template is empty', async () => {
+    const { result } = await renderEditor();
+    act(() => result.current.templateEditor.openNew());
+    expect(result.current.templateEditor.document.clauses).toEqual([]);
+    expect(result.current.templateEditor.document.questionnaire).toEqual([]);
+    expect(result.current.templateEditor.status).toBe('new');
+    expect(result.current.templateEditor.hasUnsavedWork).toBe(false); // nothing to lose yet
+  });
+
+  it('contracts are made from the saved version of a template', async () => {
+    const { result } = await renderEditor();
+    expect(result.current.templateEditor.status).toBe('saved');
+    edit(result, 'Нова ціна: [Ціна].');
+    expect(result.current.templateEditor.status).toBe('dirty');
+    await startContract(result, result.current.templates[0]);
+    expect(generateFullText(result.current.document)).not.toContain('Нова ціна');
+
+    await act(async () => { await result.current.templateEditor.save(); });
+    expect(result.current.templateEditor.status).toBe('saved');
+    expect(templateStore['t1'].rev).toBe(2);
+    await startContract(result, result.current.templates[0]);
+    expect(generateFullText(result.current.document)).toContain('Нова ціна');
+  });
+
+  it('answers of the trial do not get into the template and survive its editing', async () => {
+    const { result } = await renderEditor();
+    const editor = () => result.current.templateEditor;
+    act(() => editor().trial.refresh());
+    act(() => editor().trial.handleQaAnswerChange('q-price', '100 грн'));
+    expect(generateFullText(editor().trial.document)).toContain('Ціна: 100 грн.');
+    expect(editor().status).toBe('saved');
+    expect(editor().document.customVariables).toEqual({});
+
+    edit(result, 'Нова ціна: [Ціна].');
+    act(() => editor().trial.refresh());
+    expect(generateFullText(editor().trial.document)).toContain('Нова ціна: 100 грн.');
+    act(() => editor().trial.clear());
+    expect(editor().trial.qaAnswers['q-price']).toBeUndefined();
+  });
+
+  it('a switch question turns a clause of the template off and back on in its place', async () => {
+    const { result } = await renderEditor();
+    await startContract(result, result.current.templates[0]);
+    expect(result.current.qaAnswers['q-own']).toBe(true); // the clause is in the text
+    act(() => result.current.handleQaAnswerChange('q-own', false));
+    expect(result.current.document.clauses.map((c) => c.id)).toEqual(['last']);
+    act(() => result.current.handleQaAnswerChange('q-own', true));
+    expect(result.current.document.clauses.map((c) => c.id)).toEqual(['own', 'last']);
+  });
+
+  it('settings of the template reach its contracts', async () => {
+    const { result } = await renderEditor();
+    act(() => result.current.templateEditor.setDocument((prev) => ({
+      ...prev, city: 'м. Львів', bilingual: true, title: 'ОСОБЛИВИЙ ДОГОВІР', partyA: { ...prev.partyA, name: 'ТОВ «Наше»' },
+    })));
+    await act(async () => { await result.current.templateEditor.save(); });
+    await startContract(result, result.current.templates[0]);
+    expect(result.current.document).toMatchObject({ city: 'м. Львів', bilingual: true, partyA: { name: 'ТОВ «Наше»', role: 'Поставщик' } });
+    expect(result.current.document.title).toMatch(/^ОСОБЛИВИЙ ДОГОВІР № /);
+  });
+
+  it('asks what to do when somebody else changed the template, and can save a copy', async () => {
+    const { result } = await renderEditor();
+    edit(result, 'Моя ціна');
+    templateStore['t1'] = { ...templateStore['t1'], rev: 5, name: 'Їхня версія' };
+    await act(async () => { expect(await result.current.templateEditor.save()).toBe(false); });
+    expect(result.current.templateEditor.conflict?.remote?.name).toBe('Їхня версія');
+
+    await act(async () => { result.current.templateEditor.conflictActions.saveCopy(); });
+    const copyId = result.current.templateEditor.template!.id;
+    expect(copyId).not.toBe('t1');
+    expect(templateStore[copyId].clauses[0].contentRu).toBe('Моя ціна');
+    expect(templateStore['t1'].name).toBe('Їхня версія');
+    expect(result.current.templateEditor.status).toBe('saved');
+  });
+
+  it('saving a library clause does not clash with unsaved changes of the open template', async () => {
+    const linked = { ...full, clauses: [{ ...clause, libraryClauseId: 'c1' }, own] };
+    const { result } = await renderEditor();
+    templateStore['t1'] = { ...linked };
+    loadLibrary([linked]);
+    act(() => result.current.templateEditor.open(result.current.templates[0]));
+    edit(result, 'Моя ціна');
+    await act(async () => {
+      await result.current.handleSaveClauseToLibrary({ ...clause, contentRu: 'З бібліотеки' } as any, clause as any);
+    });
+    expect(templateStore['t1'].rev).toBe(2);
+    await act(async () => { expect(await result.current.templateEditor.save()).toBe(true); });
+    expect(templateStore['t1'].clauses.map((c: any) => c.contentRu)).toEqual(['З бібліотеки', 'Моя ціна']);
+  });
+});

@@ -89,7 +89,7 @@ describe('TemplateClauseEditor', () => {
     customVariables: { 'Аванс': '10' }, questionnaire: [],
   } as any);
   const renderEditor = (doc: ContractDocument, onUpdate = vi.fn()) => {
-    render(<TemplateClauseEditor document={doc} onUpdateDocument={onUpdate} onEditClause={() => {}} onSwitchToLibrary={() => {}} />);
+    render(<TemplateClauseEditor document={doc} template={{ id: 't', name: 'Т', category: '', description: '', partyARole: '', partyBRole: '', clauseIds: [], questionnaire: [] }} onTemplateChange={() => {}} onUpdateDocument={onUpdate} onEditClause={() => {}} onSwitchToLibrary={() => {}} />);
     return onUpdate;
   };
 

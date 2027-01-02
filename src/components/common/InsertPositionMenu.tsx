@@ -90,19 +90,19 @@ export const InsertPositionMenu: React.FC<InsertPositionMenuProps> = ({
           ) : (
             <div className={`${c.header} bg-[#F7F9FC] rounded-lg border border-[#E6EAF0] mb-1`}>
               <div className="text-[11px] font-semibold text-slate-600 truncate">
-                Виберіть місце в договорі
+                Виберіть місце в шаблоні
               </div>
             </div>
           )}
 
           <button type="button" onClick={choose('start')} className={c.edge}>
             <ArrowUpToLine className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-            <span>На початок договору</span>
+            <span>На початок шаблону</span>
           </button>
 
           <button type="button" onClick={choose('end')} className={c.edge}>
             <ArrowDownToLine className="w-3.5 h-3.5 text-slate-500 shrink-0" />
-            <span>У кінець договору</span>
+            <span>У кінець шаблону</span>
           </button>
         </motion.div>
       )}
